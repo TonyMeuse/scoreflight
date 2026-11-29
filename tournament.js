@@ -211,7 +211,7 @@ function tResults(upto){
    SERVER
    ===================================================================================== */
 async function tLoadList(){ const {data,error}=await sb.rpc('tourn_list'); if(error) throw error; T.list=data; return data; }
-async function tOpen(id,code){
+async function tOpen(id,code){ T.codeOpen=false;
   const {data,error}=await sb.rpc('tourn_open',{tid:id,code:code||''});
   if(error) return {error};
   T.id=id; T.code=code||''; T.ver=data.version; T.meta=data; T.d=tNormalize(data.data&&data.data.settings?data.data:tDefault(data.name,data.year));
@@ -346,9 +346,12 @@ function tSetupHTML(){
     <h2>Skins</h2><div class="card">${seg([['off','Off'],['on','On']],s.skins?'on':'off','tSetSkins')}
       ${s.skins&&s.purse?`<br><label>Skins money per golfer, each round ($)</label><input type="number" min="0" step="1" value="${s.skinsFee||0}" style="width:160px" onchange="tSetNum('skinsFee',this.value)">`:''}
       <p class="muted" style="margin-bottom:0">Gross skins in each flight, every hole, each round. A tie means nobody wins the hole.</p></div>
-    <h2>Access code</h2><div class="card"><p class="muted" style="margin-top:0">The tournament manager types this code to open the tournament (start screen → Open a Tournament).</p>
+    <h2>Access code</h2><div class="card">${T.codeOpen
+      ?`<p class="muted" style="margin-top:0">Type the new code. The tournament manager will need it to open this tournament.</p>
       <div class="row"><div><label>New access code</label><span class="pwwrap"><input id="tNewCode" type="password" style="width:260px;padding-right:64px" autocomplete="off"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span></div>
-      <button class="btn big" onclick="tChangeCode()">Save Access Code</button></div></div>
+      <button class="btn big" onclick="tChangeCode()">Save New Code</button><button class="btn ghost" onclick="T.codeOpen=false;tRender()">Cancel</button></div>`
+      :`<div class="row" style="align-items:center;justify-content:space-between"><div><b>✓ Access code is set.</b> <span class="muted">Forgotten or shared by mistake? You can change it.</span></div>
+      <button class="btn ghost" onclick="T.codeOpen=true;tRender();document.getElementById('tNewCode').focus()">Change code</button></div>`}</div>
     ${T.meta.owner&&!T.manager?`<h2>Delete</h2><div class="card"><button class="btn danger" onclick="tDelete()">Delete this tournament</button></div>`:''}`;
 }
 function tSetTop(k,v){ if(k==='name'){ v=v.trim(); if(!v) return tRender(); T.d.name=v; } else T.d.year=+v||null; tSave(); tRender(); }
@@ -364,7 +367,7 @@ function tSetNum(k,v){ const n=parseFloat(v); if(isNaN(n)||n<0) return alert('Pl
 function tSetPct(i,v){ T.d.settings.pct[T.d.settings.places][i]=parseFloat(v)||0; tSave(); tRender(); }
 async function tChangeCode(){ const v=document.getElementById('tNewCode').value.trim(); if(v.length<4) return alert('Please type a code of at least 4 characters.');
   const {error}=await sb.rpc('tourn_set_code',{tid:T.id,code:T.code,new_code:v}); if(error) return alert('Could not change the code. Please check the internet.');
-  if(T.manager) T.code=v; alert('Access code changed.'); tRender(); }
+  if(T.manager) T.code=v; T.codeOpen=false; alert('Access code changed.'); tRender(); }
 async function tDelete(){ if(!confirm(`Delete "${T.d.name} ${T.d.year||''}" and all its scores? This cannot be undone.`)) return;
   const {error}=await sb.rpc('tourn_delete',{tid:T.id}); if(error) return alert('Could not delete it. Please check the internet.');
   T.dirty=false; clearTimeout(T.timer); tToList(); }
