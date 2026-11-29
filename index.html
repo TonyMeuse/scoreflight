@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261129135041';</script>
+<script>window.APP_VERSION='20261129195006';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -403,7 +403,10 @@ function rTourn(){
       const m=f.rows.some(r=>mine(r.gcn));
       h+=`<details ${m||R.flights.length===1?'open':''}><summary>${esc(f.name)}${m?' · you':''}</summary><div class="inner"><table><tr><th>Golfer</th>${Array.from({length:R.upto},(_,i)=>`<th class="num">R${i+1}</th>`).join('')}${st.mode!=='net'?'<th class="num">Gross</th>':''}${st.mode!=='gross'?'<th class="num">Net</th>':''}</tr>
         ${rows.map(r=>{ const a=aw[r.gcn]; return `<tr class="${mine(r.gcn)?'me':''}"><td>${esc(r.name)}${a?`<br><span class="pill">${a.place} ${a.cat}</span>${a.prize?` <span class="muted" style="font-size:.85rem">🎁 ${esc(a.prize)}</span>`:''}${st.purse&&a.amount?` <span class="money">${money(a.amount)}</span>`:''}`:''}</td>
-          ${r.rounds.map(x=>`<td class="num">${x?x.gross:'—'}</td>`).join('')}${st.mode!=='net'?`<td class="num"><b>${r.totG??'—'}</b></td>`:''}${st.mode!=='gross'?`<td class="num"><b>${r.totN==null?'—':num1(r.totN)}</b></td>`:''}</tr>`; }).join('')}</table></div></details>`; }); }
+          ${r.rounds.map(x=>`<td class="num">${x?x.gross:'—'}</td>`).join('')}${st.mode!=='net'?`<td class="num"><b>${r.totG??'—'}</b></td>`:''}${st.mode!=='gross'?`<td class="num"><b>${r.totN==null?'—':num1(r.totN)}</b></td>`:''}</tr>`; }).join('')}</table>
+          ${(f.skins||[]).length?`<h3>Flight skins</h3>${f.skins.map(x=>`<p style="margin:4px 0">${st.rounds>1?`<b>Round ${x.round}:</b> `:''}${x.holes.length?x.holes.map(o=>`#${o.hole} ${mine(o.gcn)?`<b style="background:var(--gold-light)">${esc(o.name)}</b>`:esc(o.name)} (${o.low})`).join(' · ')+(st.purse&&x.value?` – ${money(x.value)} each`:''):'<span class="muted">No skins won</span>'}</p>`).join('')}`:''}</div></details>`; });
+    if(st.par3Skins&&(R.par3||[]).length) h+=`<h2>Par 3 skins</h2><div class="card"><table><tr>${st.rounds>1?'<th>Round</th>':''}<th>Hole</th><th>Winner</th></tr>
+      ${R.par3.map(p=>`<tr class="${mine(p.gcn)?'me':''}">${st.rounds>1?`<td>${p.round}</td>`:''}<td><b>#${p.hole}</b></td><td>${p.name?`${esc(p.name)} (${p.low})${p.pot?` <span class="money">${money(p.pot)}</span>`:''}`:'<span class="muted">No skin</span>'}</td></tr>`).join('')}</table></div>`; }
   t.rounds.forEach((r,i)=>{ if(!r.draw) return;
     h+=`<h2>Round ${i+1} ${r.draw.mode==='shotgun'?'starting holes':'tee times'}</h2><p class="muted" style="margin-top:-6px">${r.date?fmtDate(r.date,true):''}${r.course?' · '+esc(r.course):''}</p>
       <div class="card">${r.draw.groups.map(g=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)" class="${g.players.some(p=>mine(p.gcn))?'me':''}"><b>${esc(g.label)}</b><br>${g.players.map(p=>mine(p.gcn)?`<b style="background:var(--gold-light)">${esc(p.name)}</b>`:esc(p.name)).join(' · ')}</div>`).join('')}</div>`; });
