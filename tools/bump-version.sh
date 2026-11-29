@@ -4,4 +4,5 @@ cd "$(dirname "$0")/.." || exit 1
 V=$(date +%Y%m%d%H%M%S)
 printf '%s\n' "$V" > version.txt
 sed -i '' "s/window.APP_VERSION='[0-9]*'/window.APP_VERSION='$V'/" admin.html index.html
+sed -i '' "s/tournament.js?v=[0-9]*/tournament.js?v=$V/" admin.html
 echo "version $V"

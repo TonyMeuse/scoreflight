@@ -1,4 +1,5 @@
-// Sends a phone alert to the golfers who played, when a league admin publishes results.
+// Sends a phone alert to the golfers who played, when a league admin publishes results
+// or a tournament's draw / results are published.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
@@ -17,9 +18,19 @@ Deno.serve(async (req) => {
     const asCaller = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     });
-    const { leagueId, golferIds, title, body, url: link } = await req.json();
-    const { data: isOwner } = await asCaller.rpc("is_owner", { lid: leagueId });
-    if (!isOwner) return json({ error: "not allowed" }, 403);
+    const { leagueId: lidIn, tournamentId, code, golferIds, title, body, url: link } = await req.json();
+    let leagueId = lidIn;
+    if (tournamentId) {
+      // A tournament: the league admin, or the tournament manager with the tournament's access code
+      const { data: ok } = await asCaller.rpc("tourn_ok", { tid: tournamentId, code: code ?? "" });
+      if (!ok) return json({ error: "not allowed" }, 403);
+      const svc = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const { data: t } = await svc.from("tournaments").select("league_id").eq("id", tournamentId).single();
+      leagueId = t?.league_id;
+    } else {
+      const { data: isOwner } = await asCaller.rpc("is_owner", { lid: leagueId });
+      if (!isOwner) return json({ error: "not allowed" }, 403);
+    }
 
     webpush.setVapidDetails(
       Deno.env.get("VAPID_SUBJECT")!,

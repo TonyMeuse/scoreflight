@@ -5,7 +5,7 @@
 create extension if not exists pgcrypto with schema extensions;
 
 -- Remove the earlier single-league setup, if present
-drop table if exists public.course_directory, public.push_subs, public.public_roster, public.published_weeks,
+drop table if exists public.golfer_accounts, public.tournaments, public.course_directory, public.push_subs, public.public_roster, public.published_weeks,
   public.league_secret, public.league_state, public.admins, public.leagues cascade;
 drop function if exists public.is_admin(), public.claim_admin(), public.admin_exists(),
   public.set_league_password(text), public.league_pw_ok(text), public.get_league_data(text),
@@ -168,3 +168,9 @@ grant execute on function public.league_info(text) to anon, authenticated;
 grant execute on function public.get_league_data(text, text) to anon, authenticated;
 grant execute on function public.save_push_sub(text, text, text, jsonb) to anon, authenticated;
 grant execute on function public.remove_push_sub(text, text, text) to anon, authenticated;
+
+-- ============================================================================================
+-- Tournaments and personal golfer accounts were added later: see
+-- supabase/migrations/2026-11-29-tournaments-and-golfer-accounts.sql (run it after this file).
+-- (Course Directory: supabase/migrations/2026-11-26-course-directory.sql is already included above.)
+-- ============================================================================================

@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261126101016';</script>
+<script>window.APP_VERSION='20261129135041';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -144,7 +144,7 @@ const TABS = [
   ['checkin','1. Check-In'],['flights','2. Flights'],['scores','3. Scores'],['results','4. Results'],
   ['roster','Roster'],['history','History'],['settings','Settings']
 ];
-let db, state = {tab:'checkin', search:'', scoreId:null, editCourse:null, viewWeek:null, dir:{q:'',g:'',club:'',r:''}};
+let db, state = {area:'league', tab:'checkin', search:'', scoreId:null, editCourse:null, viewWeek:null, dir:{q:'',g:'',club:'',r:''}};
 
 function todayStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
@@ -186,7 +186,7 @@ async function flush(){
 // Keep the golfers' name list on phones up to date whenever the roster changes
 let rosterSent='';
 async function syncRoster(){
-  const list=db.golfers.map(g=>({id:g.id,name:g.name})), sig=league.id+JSON.stringify(list);
+  const list=db.golfers.map(g=>({id:g.id,name:g.name,...(g.gcn?{gcn:String(g.gcn)}:{})})), sig=league.id+JSON.stringify(list);
   if(sig===rosterSent) return;
   const {error}=await sb.from('public_roster').upsert({league_id:league.id,data:list});
   if(!error) rosterSent=sig;
@@ -353,15 +353,20 @@ function computeResults(){
 
 /* ======================= RENDER: SHELL ======================= */
 function render(){
-  document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button class="${state.tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
+  if(state.area==='tourn') return tRender();
+  document.querySelector('header h1').textContent='⛳ '+league.name;
+  document.getElementById('nav').innerHTML=`<span class="areas"><button class="area on" onclick="goArea('league')">⛳ ${esc(league.name)}</button><button class="area" onclick="tToList()">🏆 Tournaments</button></span>`
+    +TABS.map(([k,l])=>`<button class="${state.tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
   const c=getCourse(db.week.courseId);
   document.getElementById('hdrInfo').textContent=`${fmtDate(db.week.date)}${c?' · '+c.name:''} · ${Object.keys(db.week.players).length} playing`;
   const fn={checkin:rCheckin,flights:rFlights,scores:rScores,results:rResults,roster:rRoster,history:rHistory,settings:rSettings,directory:rDirectory}[state.tab];
   document.getElementById('app').innerHTML=fn();
   if(state.tab==='scores') focusFirstEmpty();
   if(state.tab==='directory') dirFilter();
+  if(state.tab==='settings') sb.rpc('golfer_account_count',{lid:league.id}).then(({data})=>{ const e=document.getElementById('acctCount'); if(e&&data!=null) e.textContent=`${data} golfer${data===1?' has':'s have'} an account so far.`; });
 }
 function go(t){ state.tab=t; state.viewWeek=null; render(); window.scrollTo(0,0); }
+async function goArea(a){ if(a==='league'){ if(window.T&&T.dirty) await tFlush(); state.area='league'; T.view='list'; T.id=null; render(); window.scrollTo(0,0); } }
 function needCourse(){ return `<div class="card empty">First, add your course in <b>Settings</b>.<br><br><button class="btn big" onclick="go('settings')">Go to Settings</button></div>`; }
 
 /* ======================= CHECK-IN ======================= */
@@ -396,10 +401,13 @@ function gridHTML(){
   const q=state.search.trim().toLowerCase();
   const list=db.golfers.filter(g=>g.active!==false && (!q||g.name.toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
   if(!list.length) return '<p class="muted">No golfers match.</p>';
-  return list.map(g=>`<button class="namebtn ${db.week.players[g.id]?'on':''}" onclick="togglePlay('${g.id}')">${db.week.players[g.id]?'✓ ':''}${esc(g.name)}<small>Index ${showIndex(g.index)}</small></button>`).join('');
+  return list.map(g=>`<button class="namebtn ${db.week.players[g.id]?'on':''}" onclick="togglePlay('${g.id}')">${db.week.players[g.id]?'✓ ':''}${esc(g.name)}<small>${(()=>{ const m=db.week.players[g.id]?[]:playMissing(g); return m.length?'⚠ Missing '+esc(m.join(', ')):'Index '+showIndex(g.index); })()}</small></button>`).join('');
 }
 function drawGrid(){ document.getElementById('grid').innerHTML=gridHTML(); }
-function togglePlay(id){ const w=db.week; if(w.players[id]) delete w.players[id]; else w.players[id]={skins:true}; save(); render(); const s=document.getElementById('search'); if(s&&state.search){s.focus();} }
+function togglePlay(id){ const w=db.week;
+  if(!w.players[id]){ const g=golfer(id), miss=playMissing(g);
+    if(miss.length) return alert(`${g.name} can't be checked in: ${miss[0]==='not in the Course Directory'?'he is not in the Course Directory':'missing '+miss.join(', ')+' in the Course Directory'}.\n\nUpdate the master list (Settings → Course Directory → Load Newer Spreadsheet), or turn this rule off in Settings → Who can play.`); }
+  if(w.players[id]) delete w.players[id]; else w.players[id]={skins:true}; save(); render(); const s=document.getElementById('search'); if(s&&state.search){s.focus();} }
 const showStrokes=n=>n<0?'+'+num1(-n):num1(n);
 // Strokes for this week only (e.g. the course handicap from the pro shop). Blank = worked out from the handicap.
 function setStrokes(id,v){ v=String(v).trim(); const wp=db.week.players[id];
@@ -425,7 +433,12 @@ function rFlights(){
   <div class="flights">${fl.map((ids,fi)=>`<div class="card flight"><h3><span>Flight ${String.fromCharCode(65+fi)}</span><span class="muted">${ids.length} players</span></h3>
     ${ids.map(id=>P[id]).filter(Boolean).sort((a,b)=>a.ch-b.ch).map(p=>`<div class="fl-row"><span class="nm">${esc(p.name)}</span><span class="muted">${showStrokes(p.ch)}</span>
       <span class="noprint">${fi>0?`<button class="btn small ghost" onclick="moveFlight('${p.id}',${fi},-1)">▲</button>`:''}${fi<fl.length-1?` <button class="btn small ghost" onclick="moveFlight('${p.id}',${fi},1)">▼</button>`:''}</span></div>`).join('')}
-  </div>`).join('')}</div>`;
+  </div>`).join('')}</div>`+(db.settings.leagueDraw?leagueDrawHTML(ps):'');
+}
+function leagueDrawHTML(ps){
+  const w=db.week; if(!w.draw) w.draw={mode:'tee',size:4,first:'17:00',interval:10,order:'hcp',best:'last',groups:null}; if(!w.together) w.together=[];
+  return `<h2 class="noprint">Draw &amp; tee times</h2><div class="noprint">`+drawUI({title:`${league.name} – ${fmtDate(w.date)}`,players:ps.map(p=>({id:p.id,name:p.name,ch:p.ch,sub:showStrokes(p.ch)})),
+    draw:w.draw,together:w.together,standings:null,canStandings:false,save:save,rerender:render})+'</div>';
 }
 function moveFlight(id,fi,d){ const f=db.week.flights; f[fi]=f[fi].filter(x=>x!==id); f[fi+d].push(id); save(); render(); }
 
@@ -524,7 +537,6 @@ function busy(msg){ document.getElementById('app').innerHTML=`<div class="card e
 // Saves the week to History, posts it for golfers, and alerts the golfers who played.
 async function publishWeek(){
   const res=computeResults(); if(!res) return;
-  if(!db.settings.leaguePassword) return alert('Please set a League Password in Settings first, so golfers can open the app.');
   if(res.warnings.some(w=>w.includes('18 scores')) && !confirm('Some golfers do not have all 18 scores. Publish anyway?')) return;
   const later=db.history.filter(x=>x.courseId===res.courseId && x.date>res.date);
   if(later.length && !confirm('There are already saved weeks AFTER this date. Par 3 carryovers on those weeks will not match. Publish anyway?')) return;
@@ -544,7 +556,7 @@ async function publishWeek(){
 
   busy('Publishing…');
   const r1=await sb.from('published_weeks').upsert({league_id:league.id,week_date:res.date,data:pub,published_at:new Date().toISOString()});
-  const r2=await sb.from('public_roster').upsert({league_id:league.id,data:db.golfers.map(g=>({id:g.id,name:g.name}))});
+  const r2=await sb.from('public_roster').upsert({league_id:league.id,data:db.golfers.map(g=>({id:g.id,name:g.name,...(g.gcn?{gcn:String(g.gcn)}:{})}))});
   if(r1.error||r2.error){ console.error(r1.error||r2.error); alert('Could not publish. Please check the internet connection and try again.'); return render(); }
 
   if(same) db.history=db.history.filter(x=>x!==same);
@@ -554,7 +566,7 @@ async function publishWeek(){
   let msg='Results are published for golfers.';
   if(sendAlert){
     busy('Sending alerts…');
-    const {data,error}=await sb.functions.invoke('send-push',{body:{leagueId:league.id,golferIds:Object.keys(players),title:`⛳ ${league.name} results are posted`,body:`Results for ${fmtDate(res.date)} are up. Tap to see how you did.`,url:golferUrl()}});
+    const {data,error}=await sb.functions.invoke('send-push',{body:{leagueId:league.id,golferIds:[...Object.keys(players),...Object.keys(players).map(id=>(golfer(id)||{}).gcn).filter(Boolean)],title:`⛳ ${league.name} results are posted`,body:`Results for ${fmtDate(res.date)} are up. Tap to see how you did.`,url:golferUrl()}});
     if(error) { console.error(error); msg+='\n\nThe phone alerts could not be sent this time.'; }
     else msg+=`\n\nAlert sent to ${data.sent} phone${data.sent===1?'':'s'}.`+(Object.keys(players).length>data.sent?` (Golfers who haven't turned on alerts won't get one.)`:'');
   }
@@ -709,10 +721,15 @@ function rSettings(){
   <h2>Golfer app</h2><div class="card">
     <label>Web address for golfers</label><div style="font-size:1.4rem;font-weight:800;word-break:break-all;margin-bottom:14px">${esc(golferUrl())}</div>
     <div class="row"><button class="btn big" onclick="printQR()">🖨 Print QR Code Sheet</button><button class="btn big ghost" onclick="window.open(golferUrl(),'_blank')">Open Golfer App</button></div>
-    <h3 style="margin-top:24px">League password</h3>
-    <p class="muted" style="margin-top:0">Golfers type this once on their phone to open the app. ${db.settings.leaguePassword?`It is now: <b style="color:var(--ink);font-size:1.2rem">${esc(db.settings.leaguePassword)}</b>`:'<b style="color:var(--red)">Not set yet.</b>'}</p>
-    <div class="row"><div><label>${db.settings.leaguePassword?'New':'Set'} league password</label><input id="lpw" style="width:260px" autocomplete="off" placeholder="e.g. birdie26"></div>
-    <button class="btn big" onclick="setLeaguePw()">Save League Password</button></div></div>
+    <h3 style="margin-top:24px">Golfer accounts</h3>
+    <p class="muted" style="margin:0">Each golfer signs up once on the app with <b>his email and Golf Canada #</b> (both must match the Course Directory) and makes his own password.
+      Everyone signed in sees the results; only he sees his own scorecards and stats. <b id="acctCount"></b></p></div>
+  <h2>Who can play</h2><div class="card"><label>Golfers need an email, a Golf Canada # and a handicap index in the Course Directory to be checked in</label>
+    <div class="seg">${[['on','Yes'],['off','No']].map(([k,l])=>`<button class="${(db.settings.requireInfo!==false?'on':'off')===k?'on':''}" onclick="db.settings.requireInfo=${k==='on'};save();render()">${l}</button>`).join('')}</div>
+    <p class="muted" style="margin-bottom:0">Golfers who are missing something are shown on Check-In and can't be checked in until the Course Directory is updated.</p></div>
+  <h2>Draw &amp; tee times on league nights</h2><div class="card">
+    <div class="seg">${[['off','Off – golfers pick their own group'],['on','On']].map(([k,l])=>`<button class="${(db.settings.leagueDraw?'on':'off')===k?'on':''}" onclick="db.settings.leagueDraw=${k==='on'};save();render()">${l}</button>`).join('')}</div>
+    <p class="muted" style="margin-bottom:0">When on, the <b>2. Flights</b> page also makes the draw (groups and tee times) for the night.</p></div>
   <h2>Test golfers</h2><div class="card"><p class="muted" style="margin-top:0">${db.golfers.filter(g=>g.test).length} test golfers are on the roster (marked <span class="pill no">TEST</span>). Remove them before the season starts.</p>
     <div class="row"><button class="btn big danger" onclick="removeTestGolfers()">Remove Test Golfers</button><button class="btn big ghost" onclick="addTestGolfersBtn()">Add 100 Test Golfers</button></div></div>
   <h2>Back up &amp; restore</h2><div class="card"><p class="muted" style="margin-top:0">Everything is saved online automatically. A backup file is extra safety: make one now and then and keep it on a USB stick or in your email.</p>
@@ -809,9 +826,23 @@ function dRoster(p){ const gc=String(dGcn(p)||''), n=normName(dName(p));
 async function loadDir(){
   dirErr=false;
   const {data,error}=await sb.from('course_directory').select('data').eq('league_id',league.id).maybeSingle();
-  if(error){ console.error(error); dirErr=true; } else dir=data?data.data:null;
-  if(state.tab==='directory') render();
+  if(error){ console.error(error); dirErr=true; } else { dir=data?data.data:null; dirMaps=null; fillGcn(); }
+  if(state.area==='league'&&['directory','checkin'].includes(state.tab)) render();
 }
+// Quick lookups into the Course Directory, and the Golf Canada # of each roster golfer
+let dirMaps=null;
+function dirIndexes(){ if(dirMaps||!dir) return dirMaps; const byG={}, byN={};
+  dir.people.forEach(p=>{ const g=String(dGcn(p)||'').replace(/\D/g,''); if(g) byG[g]=p; const n=normName(p._name); if(!byN[n]) byN[n]=p; });
+  return dirMaps={byG,byN}; }
+function dirFor(g){ const m=dirIndexes(); if(!m) return null; const gc=String(g.gcn||'').replace(/\D/g,''); return (gc&&m.byG[gc])||m.byN[normName(g.name)]||null; }
+function fillGcn(){ if(!dir||!db) return; let n=0;
+  db.golfers.forEach(g=>{ if(g.gcn) return; const p=dirFor(g), gc=p&&String(dGcn(p)||'').replace(/\D/g,''); if(gc){ g.gcn=gc; n++; } });
+  if(n) save(); }
+// What a golfer is missing to be allowed to play (empty = OK). Only when the rule is on and a directory is loaded.
+function playMissing(g){ if(db.settings.requireInfo===false||!dir) return [];
+  const p=dirFor(g); if(!p) return ['not in the Course Directory'];
+  const m=[]; if(!String(dEmail(p)).includes('@')) m.push('email'); if(!dGcn(p)) m.push('Golf Canada #');
+  if(g.index==null&&parseIndex(dIndex(p))==null) m.push('handicap'); return m; }
 function openDirectory(){ state.tab='directory'; render(); window.scrollTo(0,0); }
 
 // ---- reading the spreadsheet ----
@@ -1003,7 +1034,8 @@ function showStart(){
   app().innerHTML=box(`<h2 style="margin-top:0">⛳ League Manager</h2>
     <p class="muted">Check-in, flights, scores, payouts, and results on your golfers' phones.</p>
     <button class="btn big" style="width:100%" onclick="showLogin()">Sign In</button><br><br>
-    <button class="btn big ghost" style="width:100%" onclick="showCreate()">+ Create a New League</button>`);
+    <button class="btn big ghost" style="width:100%" onclick="showCreate()">+ Create a New League</button><br><br>
+    <button class="btn big ghost" style="width:100%" onclick="showTournamentPicker()">🏆 Open a Tournament (access code)</button>`);
 }
 function showLogin(msg){
   signedOutLook();
@@ -1106,8 +1138,9 @@ async function createLeague(name){
 }
 async function openLeague(l){
   if(dirty) await flush();
-  league=l; lsSet('ml.lastLeague',l.id); dir=undefined; dirErr=false;
-  state={tab:'checkin',search:'',scoreId:null,editCourse:null,viewWeek:null,dir:{q:'',g:'',club:'',r:''}};
+  league=l; lsSet('ml.lastLeague',l.id); dir=undefined; dirErr=false; dirMaps=null;
+  state={area:'league',tab:'checkin',search:'',scoreId:null,editCourse:null,viewWeek:null,dir:{q:'',g:'',club:'',r:''}};
+  if(window.T){ T.view='list'; T.id=null; T.manager=false; }
   document.querySelector('header h1').textContent='⛳ '+l.name;
   document.title=l.name+' – Admin';
   busy('Opening '+l.name+'…');
@@ -1116,6 +1149,7 @@ async function openLeague(l){
   if(fresh){ addTestGolfers(); db.testSeeded=true; }
   if(!db.week.courseId && db.courses.length) db.week.courseId=db.courses[0].id;
   if(fresh){ await flush(); state.tab='settings'; } else { setStatus('✓ Saved','ok'); syncRoster(); }
+  loadDir();
   document.getElementById('nav').style.display='';
   render();
   if(fresh) alert(`Welcome to ${l.name}!\n\nStart here in Settings: add your course and set the league password.\n\n100 test golfers have been added so you can try things out. Remove them in Settings when you're ready.`);
@@ -1131,5 +1165,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
+<script src="tournament.js?v=20261129135041"></script>
 </body>
 </html>

@@ -1,0 +1,529 @@
+/* =====================================================================================
+   TOURNAMENTS (stroke play, 1–4 rounds) and the DRAW / TEE TIMES used by tournaments and the league.
+   Loaded by admin.html, after its own script, and uses its helpers (esc, money, ordinal, parseIndex,
+   showIndex, r1, num1, showStrokes, awardPlaces, makeFlights, setStatus, app, box, sb, league, db).
+   Two ways in:
+     • the league admin (signed in): Tournaments area next to the league; no code needed
+     • a tournament manager: "Open a Tournament" on the start screen + that tournament's access code
+   ===================================================================================== */
+
+const T={ list:null, id:null, code:null, ver:0, d:null, meta:null, tab:'setup', round:0, dir:null, dirQ:'',
+          scoreId:null, sel:null, pick:[], dirty:false, saving:false, timer:null, manager:false, view:'list' };
+const DRAW={ ctx:null };   // the draw being edited on screen (a tournament round or the league night)
+
+(function(){ const st=document.createElement('style'); st.textContent=`
+  .areas{display:flex;gap:6px;margin-right:14px;padding-right:14px;border-right:2px solid rgba(255,255,255,.25)}
+  nav button.area{background:rgba(255,255,255,.12)}
+  nav button.area.on{background:var(--gold);color:#fff;border-color:var(--gold)}
+  .tlist button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;margin-bottom:10px}
+  .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+  .grp h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px}
+  .grp .gm{display:flex;justify-content:space-between;align-items:center;width:100%;font-size:1.05rem;padding:10px 12px;margin-bottom:6px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font-family:inherit;color:var(--ink);text-align:left}
+  .grp .gm.sel{border-color:var(--gold);background:#fff6e0;font-weight:700}
+  .grp .gm small{color:var(--muted)}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--green-light);color:var(--green-dark);border-radius:999px;padding:6px 12px;margin:0 6px 6px 0;font-weight:600}
+  .req{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .lb td.pos{font-weight:800;width:48px}
+  .prz{font-size:.95rem;color:var(--green-dark)}
+  #tprint{display:none}
+  body.t-printing header,body.t-printing nav,body.t-printing main{display:none!important}
+  body.t-printing #tprint{display:block}
+  #tprint h1{font-size:1.8rem;margin:0 0 4px} #tprint table{margin-bottom:14px} #tprint h2{margin:14px 0 6px}
+  @media print{ #tprint th,#tprint td{font-size:12px;padding:4px 6px} }`;
+  document.head.appendChild(st);
+  const pr=document.createElement('div'); pr.id='tprint'; document.body.appendChild(pr);
+})();
+
+/* ---------- small helpers ---------- */
+const tPars=c=>c?c.pars.reduce((a,b)=>a+(+b||0),0):72;
+const tFlightName=fi=>'Flight '+String.fromCharCode(65+fi);
+function tTime(hhmm,addMin){ const [h,m]=String(hhmm||'08:00').split(':').map(Number); let t=(h*60+(m||0)+addMin)%(24*60);
+  const H=Math.floor(t/60), M=t%60; return `${(H+11)%12+1}:${String(M).padStart(2,'0')} ${H<12?'AM':'PM'}`; }
+function tPrint(title,html){ const el=document.getElementById('tprint'); el.innerHTML=`<h1>${esc(title)}</h1>${html}`;
+  document.body.classList.add('t-printing'); setTimeout(()=>{ window.print(); document.body.classList.remove('t-printing'); },200); }
+function tBusy(){ return T.dirty||T.saving; }
+const _busyLeague=window.isBusySaving;
+window.isBusySaving=()=>((_busyLeague&&_busyLeague())||tBusy());
+window.addEventListener('beforeunload',e=>{ if(tBusy()){ e.preventDefault(); e.returnValue=''; } });
+
+/* =====================================================================================
+   DRAW ENGINE (shared by tournaments and the league)
+   opt: {mode:'none'|'tee'|'shotgun', size, first:'08:00', interval, order:'hcp'|'standings', best:'last'|'first'}
+   players: [{id,name,ch}]   together: [[id,id],...]   standings: {id: score} (lower is better) or null
+   ===================================================================================== */
+function drawMake(players,opt,together,standings){
+  const P=Object.fromEntries(players.map(p=>[p.id,p]));
+  const key=id=>opt.order==='standings'&&standings?(standings[id]??1e9):(P[id].ch??99);
+  let order=players.map(p=>p.id).sort((a,b)=>key(a)-key(b)||P[a].name.localeCompare(P[b].name));
+  if(opt.best!=='first') order.reverse();                       // best players tee off last
+  const units=[], used=new Set();
+  for(const id of order){ if(used.has(id)) continue;
+    const t=(together||[]).find(s=>s.includes(id)); const u=t?t.filter(x=>P[x]):[id];
+    u.forEach(x=>used.add(x)); units.push(u); }
+  const n=order.length, size=Math.max(2,+opt.size||4); if(!n) return [];
+  const G=Math.ceil(n/size), caps=Array.from({length:G},(_,i)=>Math.floor(n/G)+(i<n%G?1:0)), groups=caps.map(()=>[]);
+  let gi=0;
+  for(const u of units){
+    while(gi<G&&groups[gi].length>=caps[gi]) gi++;
+    let k=-1;
+    for(let j=gi;j<groups.length;j++) if(groups[j].length+u.length<=(caps[j]??size)){ k=j; break; }
+    if(k<0){ for(let j=gi;j<groups.length;j++) if(groups[j].length+u.length<=size){ k=j; break; } }
+    if(k<0){ groups.push([]); caps.push(size); k=groups.length-1; }
+    groups[k].push(...u);
+  }
+  return groups.filter(g=>g.length);
+}
+function drawLabel(opt,i,count){
+  if(opt.mode==='shotgun'){ const hole=(i%18)+1; return 'Hole '+hole+(count>18?(i<18?'A':'B'):''); }
+  return tTime(opt.first,i*(+opt.interval||10));
+}
+
+/* The draw screen. ctx = {title, players:[{id,name,ch,sub}], draw, together, standings, roundNo, save(), rerender(), publish?, canStandings} */
+function drawUI(ctx){
+  DRAW.ctx=ctx; const d=ctx.draw, P=Object.fromEntries(ctx.players.map(p=>[p.id,p]));
+  const seg=(k,opts,cur)=>`<div class="seg">${opts.map(([v,l])=>`<button class="${String(cur)===String(v)?'on':''}" onclick="drawSet('${k}','${v}')">${l}</button>`).join('')}</div>`;
+  let h=`<div class="card"><label>Draw for ${esc(ctx.title)}</label>${seg('mode',[['none','No draw'],['tee','Tee times'],['shotgun','Shotgun start']],d.mode)}
+    <p class="muted" style="margin-bottom:0">${d.mode==='none'?'Golfers pick who they play with and when. Nothing else to do here.':
+      d.mode==='tee'?'Groups go off one after another from the 1st tee.':'Every group starts at the same time on a different hole.'}</p></div>`;
+  if(d.mode==='none') return h;
+  h+=`<div class="card"><div class="row">
+      <div><label>Golfers per group</label>${seg('size',[[2,'2'],[3,'3'],[4,'4']],d.size)}</div>
+      <div><label>${d.mode==='tee'?'First tee time':'Start time'}</label><input type="time" value="${esc(d.first||'08:00')}" onchange="drawSet('first',this.value)" style="width:170px"></div>
+      ${d.mode==='tee'?`<div><label>Minutes between groups</label><input type="number" min="5" max="20" value="${d.interval||10}" onchange="drawSet('interval',this.value)" style="width:120px"></div>`:''}</div><br>
+    <div class="row"><div><label>Sort the groups</label>${seg('order',ctx.canStandings?[['hcp','By handicap'],['standings','By standings']]:[['hcp','By handicap']],d.order)}</div>
+      <div><label>Best players tee off</label>${seg('best',[['last','Last'],['first','First']],d.best||'last')}</div></div></div>`;
+  // requests
+  const tg=ctx.together||[];
+  h+=`<div class="card"><h3>Requests: golfers who play together</h3>
+    ${tg.length?tg.map((s,i)=>`<div class="req">${s.filter(id=>P[id]).map(id=>`<span class="chip">${esc(P[id].name)}</span>`).join('')}<button class="btn small danger" onclick="drawUntogether(${i})">Remove</button></div>`).join(''):'<p class="muted" style="margin-top:0">None yet.</p>'}
+    <details style="margin-top:12px" ${T.reqOpen?'open':''} ontoggle="T.reqOpen=this.open"><summary style="cursor:pointer;font-weight:700">+ Add a request</summary>
+      <p class="muted">Tap the golfers who asked to play together, then press <b>Keep Together</b>.</p>
+      <div class="namegrid">${[...ctx.players].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<button class="namebtn ${T.pick.includes(p.id)?'on':''}" onclick="drawPick('${p.id}')">${esc(p.name)}</button>`).join('')}</div><br>
+      <button class="btn" onclick="drawTogether()">Keep Together${T.pick.length?` (${T.pick.length})`:''}</button></details></div>`;
+  const groups=d.groups;
+  h+=`<div class="row noprint" style="margin-bottom:14px"><button class="btn big" onclick="drawBuild()">${groups?'↻ Make the Draw Again':'Make the Draw'}</button>
+    ${groups?`<button class="btn big ghost" onclick="drawPrint()">🖨 Print Tee Sheet</button>${ctx.publish?`<button class="btn big ghost" onclick="DRAW.ctx.publish()">📲 ${d.published?'Update':'Publish'} on Golfer App</button>`:''}`:''}</div>`;
+  if(!groups) return h+`<p class="muted">Set the options above, then press <b>Make the Draw</b>.</p>`;
+  const placed=new Set(groups.flat()), missing=ctx.players.filter(p=>!placed.has(p.id));
+  h+=`<p class="muted">To change the draw: tap a golfer, then tap another golfer to swap them, or tap <b>Move here</b> on a group.${d.published?' <b>Published on the golfer app.</b> Press Update after changes.':''}</p>`;
+  if(missing.length) h+=`<div class="warn"><b>Not in the draw yet:</b> ${missing.map(p=>`<button class="btn small ${T.sel===p.id?'':'ghost'}" style="margin:4px" onclick="drawTap('${p.id}')">${esc(p.name)}</button>`).join('')}
+    <br><span class="muted">Tap a name, then tap Move here on a group.</span></div>`;
+  h+=`<div class="groups">${groups.map((g,i)=>`<div class="card grp"><h3><span>${drawLabel(d,i,groups.length)}</span>
+      ${T.sel&&!g.includes(T.sel)?`<button class="btn small" onclick="drawMoveTo(${i})">Move here</button>`:`<span class="muted">${g.length} golfers</span>`}</h3>
+      ${g.filter(id=>P[id]).map(id=>`<button class="gm ${T.sel===id?'sel':''}" onclick="drawTap('${id}')"><span>${esc(P[id].name)}</span><small>${esc(P[id].sub||'')}</small></button>`).join('')}</div>`).join('')}</div>`;
+  return h;
+}
+function drawSet(k,v){ const d=DRAW.ctx.draw; d[k]=(k==='size'||k==='interval')?+v:v; DRAW.ctx.save(); DRAW.ctx.rerender(); }
+function drawPick(id){ T.pick=T.pick.includes(id)?T.pick.filter(x=>x!==id):[...T.pick,id]; T.reqOpen=true; const y=window.scrollY; DRAW.ctx.rerender(); window.scrollTo(0,y); }
+function drawTogether(){ const c=DRAW.ctx; if(T.pick.length<2) return alert('Tap at least two golfers first.');
+  if(T.pick.length>(c.draw.size||4)) return alert(`A group has ${c.draw.size||4} golfers. Pick ${c.draw.size||4} or fewer.`);
+  c.together.forEach((s,i)=>{ c.together[i]=s.filter(x=>!T.pick.includes(x)); });
+  for(let i=c.together.length-1;i>=0;i--) if(c.together[i].length<2) c.together.splice(i,1);
+  c.together.push([...T.pick]); T.pick=[]; c.save(); c.rerender();
+  if(c.draw.groups) alert('Saved. Press "Make the Draw Again" to put them together (or swap them by hand).'); }
+function drawUntogether(i){ DRAW.ctx.together.splice(i,1); DRAW.ctx.save(); DRAW.ctx.rerender(); }
+function drawBuild(){ const c=DRAW.ctx, d=c.draw;
+  if(d.groups && !confirm('Make the draw again? Changes you made by hand will be replaced.')) return;
+  d.groups=drawMake(c.players,d,c.together,d.order==='standings'?c.standings:null); T.sel=null; c.save(); c.rerender(); }
+function drawTap(id){ const d=DRAW.ctx.draw;
+  if(!T.sel){ T.sel=id; return DRAW.ctx.rerender(); }
+  if(T.sel===id){ T.sel=null; return DRAW.ctx.rerender(); }
+  const g=d.groups, find=x=>g.findIndex(gr=>gr.includes(x)), a=find(T.sel), b=find(id);
+  if(a>=0&&b>=0){ const ia=g[a].indexOf(T.sel), ib=g[b].indexOf(id); g[a][ia]=id; g[b][ib]=T.sel; }
+  else if(b>=0){ g[b][g[b].indexOf(id)]=T.sel; }      // a golfer not yet in the draw takes the other's place
+  T.sel=null; DRAW.ctx.save(); DRAW.ctx.rerender(); }
+function drawMoveTo(gi){ const d=DRAW.ctx.draw, g=d.groups;
+  g.forEach((gr,i)=>{ g[i]=gr.filter(x=>x!==T.sel); }); g[gi].push(T.sel); T.sel=null;
+  d.groups=g.filter(gr=>gr.length); DRAW.ctx.save(); DRAW.ctx.rerender(); }
+function drawPrint(){ const c=DRAW.ctx, d=c.draw, P=Object.fromEntries(c.players.map(p=>[p.id,p]));
+  tPrint(c.title,`<table><tr><th>${d.mode==='shotgun'?'Start':'Tee time'}</th><th>Golfers</th></tr>${d.groups.map((g,i)=>`<tr><td><b>${drawLabel(d,i,d.groups.length)}</b></td><td>${g.filter(id=>P[id]).map(id=>esc(P[id].name)).join(' · ')}</td></tr>`).join('')}</table>`); }
+
+/* =====================================================================================
+   TOURNAMENT DATA
+   ===================================================================================== */
+function tNewRound(i){ return {date:'',course:null,draw:{mode:'none',size:4,first:'08:00',interval:10,order:i?'standings':'hcp',best:'last',groups:null,published:false},scores:{}}; }
+function tDefault(name,year){ return {v:1,name,year,
+  settings:{rounds:1,mode:'both',places:3,hcpMethod:'index',tieFirst:'cardoff',purse:false,entryFee:0,pct:{1:[100],2:[60,40],3:[50,30,20]},skins:false,skinsFee:0},
+  rounds:[tNewRound(0)],players:{},together:[],flights:null,prizes:{},playoff:{},pubResults:false}; }
+function tNormalize(d){ const def=tDefault(d.name,d.year);
+  for(const k in def) if(d[k]===undefined) d[k]=def[k];
+  for(const k in def.settings) if(d.settings[k]===undefined) d.settings[k]=def.settings[k];
+  while(d.rounds.length<d.settings.rounds) d.rounds.push(tNewRound(d.rounds.length));
+  return d; }
+const tD=()=>T.d, tS=()=>T.d.settings;
+function tCH(p,ri){ if(p.index==null) return 0; const c=(T.d.rounds[ri]||T.d.rounds[0]).course;
+  if(tS().hcpMethod==='course'&&c) return Math.round(p.index*c.slope/113+(c.rating-tPars(c)));
+  return r1(p.index); }
+function tPlayers(ri=0){ return Object.entries(T.d.players).map(([id,p])=>({id,name:p.name,index:p.index,ch:tCH(p,ri),chOverride:false,gcn:p.gcn,club:p.club,sub:(p.index==null?'—':showIndex(p.index))})); }
+function tFlights(){
+  const ps=tPlayers(0), ids=new Set(ps.map(p=>p.id));
+  if(T.d.flights){ const f=T.d.flights.map(g=>g.filter(id=>ids.has(id))); const inF=new Set(f.flat());
+    const extra=ps.filter(p=>!inF.has(p.id)).map(p=>p.id); if(extra.length&&f.length) f[f.length-1].push(...extra); return f.filter(g=>g.length); }
+  return makeFlights(ps);
+}
+function tFreezeFlights(){ if(!T.d.flights){ T.d.flights=tFlights(); } }
+const tHole=(ri,id,h)=>{ const v=+((T.d.rounds[ri].scores[id]||[])[h]); return v>0?v:0; };
+const tComplete=(ri,id)=>{ for(let h=0;h<18;h++) if(!tHole(ri,id,h)) return false; return true; };
+const tGross=(ri,id)=>{ let t=0; for(let h=0;h<18;h++) t+=tHole(ri,id,h); return t; };
+function tRoundsPlayed(){ let k=0; T.d.rounds.slice(0,T.d.settings.rounds).forEach((r,i)=>{ if(Object.keys(r.scores).some(id=>tComplete(i,id))) k=i+1; }); return k; }
+
+/* Results after round `upto` (1-based). Returns flights with rows, awards, playoff flags, skins. */
+function tResults(upto){
+  const s=tS(), P=Object.fromEntries(tPlayers(0).map(p=>[p.id,p])), fl=tFlights(), out={upto,flights:[],warnings:[],playoffs:[]};
+  const pct=s.pct[s.places]||[];
+  fl.forEach((ids,fi)=>{
+    const name=tFlightName(fi);
+    const rows=ids.filter(id=>P[id]).map(id=>{
+      const rs=[]; let tg=0,tn=0,done=0;
+      for(let r=0;r<upto;r++){ if(tComplete(r,id)){ const g=tGross(r,id), ch=tCH(P[id],r); rs.push({gross:g,net:r1(g-ch),ch}); tg+=g; tn=r1(tn+g-ch); done++; } else rs.push(null); }
+      return {id,name:P[id].name,gcn:P[id].gcn,index:P[id].index,rounds:rs,totG:done?tg:null,totN:done?tn:null,done,complete:done===upto};
+    });
+    const fin=rows.filter(r=>r.complete&&upto>0);
+    // card-off on the last round played: last 9, 6, 3, 1 (net uses that share of the handicap)
+    const tb=(r,net)=>{ const ri=upto-1, ch=r.rounds[ri]?r.rounds[ri].ch:0; const last=n=>{let t=0;for(let h=18-n;h<18;h++)t+=tHole(ri,r.id,h);return t;};
+      return [[9,1/2],[6,1/3],[3,1/6],[1,1/18]].map(([n,f])=>Math.round((last(n)-(net?ch*f:0))*1000)/1000); };
+    const order=(a,b)=>a.score-b.score||a.tb.reduce((d,v,i)=>d||v-b.tb[i],0);
+    const purse=s.purse?(+s.entryFee||0)*ids.length:0, share=s.mode==='both'?0.5:1, cats=[];
+    const mk=(key,net)=>{ const list=fin.map(r=>({id:r.id,score:net?r.totN:r.totG,tb:tb(r,net)})).sort(order);
+      // Playoff for 1st: the manager picks the winner; until then it is flagged
+      if(s.tieFirst==='playoff'&&list.length>1&&list[0].score===list[1].score){
+        const tied=list.filter(x=>x.score===list[0].score), k=fi+'|'+key, w=T.d.playoff[k];
+        if(w&&tied.some(x=>x.id===w)){ const win=list.find(x=>x.id===w); win.tb=[-1e9]; list.sort(order); }
+        else out.playoffs.push({key:k,flight:name,cat:key,ids:tied.map(x=>x.id),names:tied.map(x=>P[x.id].name)});
+        tied.forEach(x=>{ if(x.id!==w) x.tb=[0,...x.tb]; });   // keep the card-off order among the others
+      }
+      cats.push({key,purse:s.purse?purse*share:100*share,list}); };   // without a purse, the % still decide which prize comes first
+    if(s.mode!=='net') mk('Gross',false);
+    if(s.mode!=='gross') mk('Net',true);
+    const awards=awardPlaces(cats,s.places,pct).map(a=>({...a,amount:s.purse?a.amount:0,name:P[a.id].name,prize:((T.d.prizes[fi]||{})[a.cat]||{})[a.placeNum]||''}));
+    // skins (gross, every hole) per round, if turned on
+    const skins=[];
+    if(s.skins) for(let r=0;r<upto;r++){ const holes=[];
+      for(let h=0;h<18;h++){ const hs=ids.map(id=>({id,v:tHole(r,id,h)})).filter(x=>x.v>0); if(!hs.length) continue;
+        const low=Math.min(...hs.map(x=>x.v)), at=hs.filter(x=>x.v===low); if(at.length===1) holes.push({hole:h+1,low,id:at[0].id,name:P[at[0].id].name}); }
+      const pot=s.purse?(+s.skinsFee||0)*ids.length:0; skins.push({round:r+1,holes,value:holes.length?pot/holes.length:0}); }
+    out.flights.push({name,rows,awards,purse,skins});
+  });
+  return out;
+}
+
+/* =====================================================================================
+   SERVER
+   ===================================================================================== */
+async function tLoadList(){ const {data,error}=await sb.rpc('tourn_list'); if(error) throw error; T.list=data; return data; }
+async function tOpen(id,code){
+  const {data,error}=await sb.rpc('tourn_open',{tid:id,code:code||''});
+  if(error) return {error};
+  T.id=id; T.code=code||''; T.ver=data.version; T.meta=data; T.d=tNormalize(data.data&&data.data.settings?data.data:tDefault(data.name,data.year));
+  T.d.name=data.name; T.d.year=data.year; T.dir=null; T.scoreId=null; T.sel=null; T.pick=[]; T.round=Math.max(0,tRoundsPlayed()-1);
+  return {data};
+}
+function tSave(){ T.dirty=true; setStatus('Saving…'); clearTimeout(T.timer); T.timer=setTimeout(tFlush,800); }
+async function tFlush(){
+  clearTimeout(T.timer); if(!T.id) return true;
+  if(T.saving){ T.again=true; return; }
+  T.saving=true; T.dirty=false;
+  const {data,error}=await sb.rpc('tourn_save',{tid:T.id,code:T.code,tdata:T.d,ver:T.ver});
+  T.saving=false;
+  if(error){
+    if(/conflict/i.test(error.message)){ alert('Someone else just changed this tournament on another computer. It will now reload with their changes. Please check your last change.'); const id=T.id,c=T.code; await tOpen(id,c); return tRender(); }
+    T.dirty=true; console.error(error); setStatus('⚠ NOT SAVED – check internet','bad'); T.timer=setTimeout(tFlush,5000); return false; }
+  T.ver=data; if(T.again){ T.again=false; return tFlush(); }
+  if(!T.dirty) setStatus('✓ Saved','ok'); return true;
+}
+async function tLoadDir(){ const {data,error}=await sb.rpc('tourn_directory',{tid:T.id,code:T.code}); if(error){ console.error(error); T.dir=[]; } else T.dir=data||[]; if(T.tab==='players') tRender(); }
+
+/* =====================================================================================
+   SCREENS
+   ===================================================================================== */
+const T_TABS=[['setup','1. Setup'],['players','2. Players'],['draw','3. Draw & Tee Times'],['scores','4. Scores'],['results','5. Results']];
+function tNav(){
+  const n=document.getElementById('nav'); n.style.display='';
+  const areas=T.manager?'':`<span class="areas"><button class="area" onclick="goArea('league')">⛳ ${esc(league.name)}</button><button class="area on" onclick="tToList()">🏆 Tournaments</button></span>`;
+  if(T.view==='list'){ n.innerHTML=areas; return; }
+  n.innerHTML=areas+T_TABS.map(([k,l])=>`<button class="${T.tab===k?'on':''}" onclick="tGo('${k}')">${l}</button>`).join('')
+    +(T.manager?`<button onclick="tClose()" style="margin-left:auto">✕ Close Tournament</button>`:'');
+}
+function tGo(k){ T.tab=k; T.sel=null; tRender(); window.scrollTo(0,0); }
+function tRender(){
+  tNav();
+  const hi=document.getElementById('hdrInfo');
+  if(T.view==='list'){ document.querySelector('header h1').textContent='⛳ '+league.name; hi.textContent='Tournaments'; app().innerHTML=tListHTML(); return; }
+  document.querySelector('header h1').textContent='🏆 '+T.d.name+(T.d.year?' '+T.d.year:'');
+  hi.textContent=`${Object.keys(T.d.players).length} players · ${T.d.settings.rounds} round${T.d.settings.rounds>1?'s':''}`;
+  app().innerHTML={setup:tSetupHTML,players:tPlayersHTML,draw:tDrawHTML,scores:tScoresHTML,results:tResultsHTML}[T.tab]();
+  if(T.tab==='scores'){ const ins=[...document.querySelectorAll('.card-grid input')]; const e=ins.find(i=>!i.value); if(e) e.focus(); }
+}
+
+/* ---------- list (league admin) ---------- */
+async function tToList(){ if(T.dirty) await tFlush(); state.area='tourn'; T.view='list'; T.id=null; T.list=null; tRender();
+  try{ await tLoadList(); }catch(e){ console.error(e); } if(state.area==='tourn'&&T.view==='list') tRender(); }
+function tListHTML(){
+  if(!T.list) return '<div class="card empty">Loading…</div>';
+  const mine=T.list.filter(t=>t.mine);
+  return `<div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">🏆 Tournaments</h2>
+      <button class="btn big" onclick="tNewForm()">+ New Tournament</button></div><br>
+    <div id="tnew"></div>
+    ${mine.length?`<div class="card tlist">${mine.map(t=>`<div class="row" style="align-items:center;margin-bottom:10px">
+        <button class="btn big ghost" style="flex:1;text-align:left" onclick="tOpenMine('${t.id}')">🏆 ${esc(t.name)} <span class="muted">${t.year||''}</span></button>
+        <button class="btn ghost" onclick="tAgain('${t.id}')">Run Again Next Year</button></div>`).join('')}</div>`
+      :'<div class="card empty">No tournaments yet. Press <b>+ New Tournament</b> to start one.</div>'}
+    <p class="muted">Each tournament has its own access code. A tournament manager opens it from the start screen with <b>Open a Tournament</b>, without your login.</p>`;
+}
+function tNewForm(name,year,fromId){
+  const y=year||new Date().getFullYear()+(new Date().getMonth()>9?1:0);
+  document.getElementById('tnew').innerHTML=`<div class="card"><h3>${fromId?'Run again':'New tournament'}</h3><div class="row">
+    <div style="flex:2;min-width:240px"><label>Tournament name</label><input id="tnName" style="width:100%" value="${esc(name||'')}" placeholder="e.g. Club Championship"></div>
+    <div><label>Year</label><input id="tnYear" type="number" style="width:130px" value="${y}"></div>
+    <div><label>Access code for this tournament</label><span class="pwwrap"><input id="tnCode" type="password" style="width:260px;padding-right:64px" autocomplete="off"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span></div></div>
+    <p class="muted">The tournament manager types the access code to open this tournament. You can use the same code for every tournament, or a different one.</p>
+    <button class="btn big" onclick="tCreate(${fromId?`'${fromId}'`:'null'})">${fromId?'Create '+esc(name||'')+' '+y:'Create Tournament'}</button></div>`;
+  document.getElementById(name?'tnCode':'tnName').focus();
+}
+async function tCreate(fromId){
+  const name=document.getElementById('tnName').value.trim(), year=+document.getElementById('tnYear').value||null, code=document.getElementById('tnCode').value.trim();
+  if(!name) return alert('Please type a name for the tournament.');
+  if(code.length<4) return alert('Please choose an access code of at least 4 characters.');
+  let data=tDefault(name,year);
+  if(fromId){ const r=await sb.rpc('tourn_open',{tid:fromId,code:''}); if(r.error) return alert('Could not read last year\'s tournament.');
+    const old=tNormalize(r.data.data);
+    data={...tDefault(name,year),settings:JSON.parse(JSON.stringify(old.settings)),prizes:JSON.parse(JSON.stringify(old.prizes||{})),
+      rounds:old.rounds.map((x,i)=>({...tNewRound(i),course:x.course,draw:{...tNewRound(i).draw,mode:x.draw.mode,size:x.draw.size,first:x.draw.first,interval:x.draw.interval,order:x.draw.order,best:x.draw.best}}))}; }
+  const {data:id,error}=await sb.rpc('tourn_create',{lid:league.id,tname:name,tyear:year,code,tdata:data});
+  if(error){ console.error(error); return alert('Could not create the tournament. Please check the internet.'); }
+  await tOpenMine(id);
+}
+async function tAgain(id){ const t=T.list.find(x=>x.id===id); tNewForm(t.name,(t.year||new Date().getFullYear())+1,id); window.scrollTo(0,0); }
+async function tOpenMine(id){ app().innerHTML='<div class="card empty">Opening…</div>';
+  const r=await tOpen(id,''); if(r.error) return alert('Could not open the tournament.');
+  T.view='t'; T.tab='setup'; tRender(); }
+
+/* ---------- tournament manager: open with an access code (from the start screen) ---------- */
+async function showTournamentPicker(){
+  signedOutLook(); app().innerHTML=box('<p class="muted">Loading…</p>');
+  let ls; try{ ls=await tLoadList(); }catch(e){ app().innerHTML=box('<p>Could not reach the database. Please check the internet.</p><button class="btn big" onclick="showTournamentPicker()">Try Again</button>'); return; }
+  app().innerHTML=box(`<h2 style="margin-top:0">🏆 Open a Tournament</h2>
+    ${ls.length?ls.map(t=>`<button class="btn big ghost" style="width:100%;margin-bottom:10px;text-align:left" onclick="tAskCode('${t.id}')">🏆 ${esc(t.name)} ${t.year||''}<br><small class="muted" style="font-weight:400">${esc(t.league)}</small></button>`).join(''):'<p class="muted">No tournaments yet.</p>'}
+    <br><button class="btn ghost" onclick="showStart()">◀ Back</button>`);
+}
+function tAskCode(id,msg){ const t=T.list.find(x=>x.id===id);
+  app().innerHTML=box(`<h2 style="margin-top:0">🏆 ${esc(t.name)} ${t.year||''}</h2>${msg?`<div class="warn">${esc(msg)}</div>`:''}
+    <label>Access code</label><span class="pwwrap"><input id="tcode" type="password" style="width:100%;padding-right:64px" autocomplete="off" onkeydown="if(event.key==='Enter')tManagerOpen('${id}')"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br>
+    <button class="btn big" style="width:100%" onclick="tManagerOpen('${id}')">Open Tournament</button><br><br>
+    <button class="btn ghost" onclick="showTournamentPicker()">◀ Back</button>`);
+  document.getElementById('tcode').focus(); }
+async function tManagerOpen(id){ const code=document.getElementById('tcode').value.trim(); if(!code) return;
+  const r=await tOpen(id,code); if(r.error) return tAskCode(id,/wrong code/i.test(r.error.message)?'That access code is not right.':'Could not connect. Please check the internet.');
+  T.manager=true; T.view='t'; T.tab='setup'; state.area='tourn'; tRender(); }
+async function tClose(){ if(T.dirty) await tFlush(); T.id=null; T.d=null; T.manager=false; T.code=null; state.area='league'; showStart(); }
+
+/* ---------- 1. Setup ---------- */
+function tSetupHTML(){
+  const d=T.d, s=d.settings, courses=T.meta.courses||[];
+  const seg=(opts,cur,fn)=>`<div class="seg">${opts.map(([v,l])=>`<button class="${String(cur)===String(v)?'on':''}" onclick="${fn}('${v}')">${l}</button>`).join('')}</div>`;
+  const pctRow=s.pct[s.places].map((p,i)=>`<div><label>${ordinal(i+1)} place %</label><input type="number" min="0" max="100" value="${p}" style="width:120px" onchange="tSetPct(${i},this.value)"></div>`).join('');
+  return `<h2 style="margin-top:0">Tournament</h2><div class="card"><div class="row">
+      <div style="flex:2;min-width:240px"><label>Name</label><input value="${esc(d.name)}" style="width:100%" onchange="tSetTop('name',this.value)"></div>
+      <div><label>Year</label><input type="number" value="${d.year||''}" style="width:130px" onchange="tSetTop('year',this.value)"></div></div></div>
+    <h2>Rounds</h2><div class="card"><label>Number of rounds</label>${seg([[1,'1 round'],[2,'2 rounds'],[3,'3 rounds'],[4,'4 rounds']],s.rounds,'tSetRounds')}<br>
+      ${d.rounds.slice(0,s.rounds).map((r,i)=>`<div class="row" style="margin-bottom:12px"><div style="padding-bottom:14px;font-weight:800;width:90px">Round ${i+1}</div>
+        <div><label>Date</label><input type="date" value="${r.date||''}" onchange="tSetRound(${i},'date',this.value)" style="width:200px"></div>
+        <div style="flex:1;min-width:240px"><label>Course</label><select style="width:100%" onchange="tSetRound(${i},'course',this.value)">
+          <option value="">— choose —</option>${courses.map((c,ci)=>`<option value="${ci}" ${r.course&&r.course.name===c.name?'selected':''}>${esc(c.name)} (par ${tPars(c)})</option>`).join('')}</select></div></div>`).join('')}
+      ${courses.length?'':'<p class="muted">No courses yet: the league admin adds courses in the league\'s Settings → Courses.</p>'}</div>
+    <h2>Scoring</h2><div class="card">
+      <label>Prizes for</label>${seg([['gross','Gross only'],['net','Net only'],['both','Gross & Net']],s.mode,"tSetS.bind(null,'mode')")}
+      ${s.mode==='both'?'<p class="muted">A golfer can only win one prize: he gets the better one.</p>':'<br>'}
+      <label>Places in each flight</label>${seg([[1,'1 place'],[2,'2 places'],[3,'3 places']],s.places,"tSetS.bind(null,'places')")}<br>
+      <label>Handicaps</label>${seg([['index','Golf Canada index (with decimals)'],['course','Course handicap (slope & rating)']],s.hcpMethod,"tSetS.bind(null,'hcpMethod')")}
+      <p class="muted">Each golfer's handicap stays the same for every round.</p>
+      <label>Ties for 1st place</label>${seg([['cardoff','Card-off (last 9, 6, 3, 1)'],['playoff','Playoff']],s.tieFirst,"tSetS.bind(null,'tieFirst')")}
+      <p class="muted" style="margin-bottom:0">${s.tieFirst==='playoff'?'When golfers tie for 1st, the Results page says "Playoff needed" and you tap the winner. Other places use the card-off.':'Ties are broken on the last round: last 9, 6, 3, then the 18th (net uses the same share of the handicap).'}</p></div>
+    <h2>Prize money</h2><div class="card"><label>Purse</label>${seg([['off','Off – donated prizes'],['on','On – money prizes']],s.purse?'on':'off','tSetPurse')}
+      ${s.purse?`<br><div class="row"><div><label>Prize money per golfer ($)</label><input type="number" min="0" step="1" value="${s.entryFee||0}" style="width:160px" onchange="tSetNum('entryFee',this.value)"></div>${pctRow}</div>
+        <p class="muted" style="margin-bottom:0">Each flight's money comes from its own golfers${s.mode==='both'?', split 50/50 between gross and net':''}.</p>`
+        :'<p class="muted" style="margin-bottom:0">No money anywhere. Type the donated prizes on the Results page; they print with the results.</p>'}</div>
+    <h2>Skins</h2><div class="card">${seg([['off','Off'],['on','On']],s.skins?'on':'off','tSetSkins')}
+      ${s.skins&&s.purse?`<br><label>Skins money per golfer, each round ($)</label><input type="number" min="0" step="1" value="${s.skinsFee||0}" style="width:160px" onchange="tSetNum('skinsFee',this.value)">`:''}
+      <p class="muted" style="margin-bottom:0">Gross skins in each flight, every hole, each round. A tie means nobody wins the hole.</p></div>
+    <h2>Access code</h2><div class="card"><p class="muted" style="margin-top:0">The tournament manager types this code to open the tournament (start screen → Open a Tournament).</p>
+      <div class="row"><div><label>New access code</label><span class="pwwrap"><input id="tNewCode" type="password" style="width:260px;padding-right:64px" autocomplete="off"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span></div>
+      <button class="btn big" onclick="tChangeCode()">Save Access Code</button></div></div>
+    ${T.meta.owner&&!T.manager?`<h2>Delete</h2><div class="card"><button class="btn danger" onclick="tDelete()">Delete this tournament</button></div>`:''}`;
+}
+function tSetTop(k,v){ if(k==='name'){ v=v.trim(); if(!v) return tRender(); T.d.name=v; } else T.d.year=+v||null; tSave(); tRender(); }
+function tSetRounds(n){ n=+n; const s=T.d.settings;
+  if(n<s.rounds && T.d.rounds.slice(n,s.rounds).some(r=>Object.keys(r.scores).length) && !confirm('Rounds with scores will be removed. Continue?')) return;
+  s.rounds=n; while(T.d.rounds.length<n) T.d.rounds.push(tNewRound(T.d.rounds.length)); T.d.rounds=T.d.rounds.slice(0,Math.max(n,1));
+  if(T.round>=n) T.round=n-1; tSave(); tRender(); }
+function tSetRound(i,k,v){ const r=T.d.rounds[i]; if(k==='course'){ const c=(T.meta.courses||[])[+v]; r.course=c?JSON.parse(JSON.stringify(c)):null; } else r[k]=v; tSave(); tRender(); }
+function tSetS(k,v){ const s=T.d.settings; s[k]=(k==='places')?+v:v; tSave(); tRender(); }
+function tSetPurse(v){ T.d.settings.purse=v==='on'; tSave(); tRender(); }
+function tSetSkins(v){ T.d.settings.skins=v==='on'; tSave(); tRender(); }
+function tSetNum(k,v){ const n=parseFloat(v); if(isNaN(n)||n<0) return alert('Please enter a number.'); T.d.settings[k]=n; tSave(); tRender(); }
+function tSetPct(i,v){ T.d.settings.pct[T.d.settings.places][i]=parseFloat(v)||0; tSave(); tRender(); }
+async function tChangeCode(){ const v=document.getElementById('tNewCode').value.trim(); if(v.length<4) return alert('Please type a code of at least 4 characters.');
+  const {error}=await sb.rpc('tourn_set_code',{tid:T.id,code:T.code,new_code:v}); if(error) return alert('Could not change the code. Please check the internet.');
+  if(T.manager) T.code=v; alert('Access code changed.'); tRender(); }
+async function tDelete(){ if(!confirm(`Delete "${T.d.name} ${T.d.year||''}" and all its scores? This cannot be undone.`)) return;
+  const {error}=await sb.rpc('tourn_delete',{tid:T.id}); if(error) return alert('Could not delete it. Please check the internet.');
+  T.dirty=false; clearTimeout(T.timer); tToList(); }
+
+/* ---------- 2. Players (from the course's master list) ---------- */
+function tPlayersHTML(){
+  if(T.dir===null){ tLoadDir(); }
+  const ps=tPlayers(0).sort((a,b)=>a.name.localeCompare(b.name)), fl=tFlights(), fOf={}; fl.forEach((g,i)=>g.forEach(id=>fOf[id]=tFlightName(i)));
+  const added=new Set(Object.values(T.d.players).map(p=>p.gcn));
+  let h=`<div class="card"><h3>Add players from the master list</h3>`;
+  if(T.dir===null) h+='<p class="muted">Loading the master list…</p>';
+  else if(!T.dir.length) h+='<p class="muted">The master list is empty. The league admin loads it in the league\'s Settings → Course Directory.</p>';
+  else h+=`<input id="tdq" type="search" style="width:100%" placeholder="🔍  Type a name…" value="${esc(T.dirQ)}" oninput="T.dirQ=this.value;tDrawDir()"><div id="tdres" style="margin-top:10px"></div>
+    <p class="muted" style="margin-bottom:0">To play, a golfer needs an <b>email</b>, a <b>Golf Canada #</b> and a <b>handicap index</b> in the master list.</p>`;
+  h+=`</div><h2>Players (${ps.length})</h2>`;
+  if(!ps.length) return h+'<div class="card empty">No players yet.</div>';
+  h+=`<div class="card"><p class="muted" style="margin-top:0">${T.d.flights?'Flights are set (scores have been entered) and stay the same for the whole tournament.':'Flights are made by handicap and are set once round 1 scores are entered.'}</p>
+    <table><tr><th>Name</th><th>Club</th><th>Handicap index</th><th>Flight</th><th></th></tr>
+    ${ps.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.club||'')}</td>
+      <td><input value="${p.index==null?'':showIndex(p.index)}" style="width:110px" onchange="tSetIndex('${p.id}',this.value)"></td><td>${fOf[p.id]||''}</td>
+      <td><button class="btn small danger" onclick="tRemovePlayer('${p.id}')">Remove</button></td></tr>`).join('')}</table>
+    ${T.d.flights?`<br><button class="btn ghost" onclick="if(confirm('Make the flights again by handicap?')){T.d.flights=null;tFreezeFlights();tSave();tRender()}">Re-make Flights</button>`:''}</div>`;
+  setTimeout(tDrawDir,0);
+  return h;
+}
+function tDrawDir(){ const el=document.getElementById('tdres'); if(!el||!T.dir) return;
+  const q=T.dirQ.trim().toLowerCase(); if(q.length<2){ el.innerHTML='<p class="muted" style="margin:0">Type at least 2 letters.</p>'; return; }
+  const added=new Set(Object.values(T.d.players).map(p=>p.gcn));
+  const list=T.dir.filter(p=>p.name.toLowerCase().includes(q)).slice(0,25);
+  el.innerHTML=list.map((p,i)=>{ const miss=[!p.hasEmail&&'email',!p.gcn&&'Golf Canada #',(p.index==null||p.index==='')&&'handicap'].filter(Boolean);
+    return `<div class="fl-row"><span class="nm">${esc(p.name)} <span class="muted" style="font-weight:400">${esc(p.club||'')}${p.index?' · '+esc(p.index):''}</span></span>
+      ${p.gcn&&added.has(p.gcn)?'<span class="pill yes">✓ Added</span>':miss.length?`<span class="pill no" style="background:var(--red-light);color:var(--red)">Missing ${miss.join(', ')}</span>`:`<button class="btn small" onclick="tAddPlayer('${esc(p.gcn)}')">+ Add</button>`}</div>`; }).join('')||'<p class="muted" style="margin:0">No names match.</p>'; }
+function tAddPlayer(gcn){ const p=T.dir.find(x=>x.gcn===gcn); if(!p) return;
+  const idx=parseIndex(p.index); if(idx==null) return alert(p.name+' has no handicap index in the master list.');
+  T.d.players['p'+gcn]={name:p.name,gcn,index:idx,club:p.club||''}; tSave(); tRender(); const q=document.getElementById('tdq'); if(q){ q.focus(); q.select(); } }
+function tSetIndex(id,v){ const n=parseIndex(v); if(n==null) { alert('Please type a handicap index like 12.4 (or +2.1).'); return tRender(); } T.d.players[id].index=n; tSave(); tRender(); }
+function tRemovePlayer(id){ const p=T.d.players[id];
+  const hasScores=T.d.rounds.some(r=>r.scores[id]&&r.scores[id].some(v=>v>0));
+  if(!confirm(hasScores?`${p.name} has scores entered. Remove him and his scores anyway?`:`Remove ${p.name} from the tournament?`)) return;
+  delete T.d.players[id]; T.d.rounds.forEach(r=>{ delete r.scores[id]; if(r.draw.groups) r.draw.groups=r.draw.groups.map(g=>g.filter(x=>x!==id)).filter(g=>g.length); });
+  T.d.together=T.d.together.map(s=>s.filter(x=>x!==id)).filter(s=>s.length>1); if(T.d.flights) T.d.flights=T.d.flights.map(g=>g.filter(x=>x!==id));
+  tSave(); tRender(); }
+
+/* ---------- round picker ---------- */
+function tRoundSeg(){ const n=T.d.settings.rounds; if(n<2) return '';
+  return `<div class="seg" style="margin-bottom:16px">${T.d.rounds.slice(0,n).map((r,i)=>`<button class="${T.round===i?'on':''}" onclick="T.round=${i};T.scoreId=null;T.sel=null;tRender()">Round ${i+1}${r.date?' · '+fmtDate(r.date).split(',')[0]:''}</button>`).join('')}</div>`; }
+
+/* ---------- 3. Draw & tee times ---------- */
+function tStandings(ri){ const r=tResults(ri), st={}, net=T.d.settings.mode==='net';
+  r.flights.forEach(f=>f.rows.forEach(x=>{ if(x.complete) st[x.id]=net?x.totN:x.totG; })); return st; }
+function tDrawHTML(){
+  const ri=T.round, r=T.d.rounds[ri], ps=tPlayers(ri);
+  if(!ps.length) return tRoundSeg()+'<div class="card empty">Add players first (2. Players).</div>';
+  const c=r.course;
+  return tRoundSeg()+drawUI({title:`${T.d.name} – Round ${ri+1}${r.date?' – '+fmtDate(r.date):''}${c?' – '+c.name:''}`,
+    players:ps,draw:r.draw,together:T.d.together,standings:ri?tStandings(ri):null,canStandings:ri>0,
+    save:tSave,rerender:tRender,publish:()=>tPublish('draw')});
+}
+
+/* ---------- 4. Scores ---------- */
+function tScoresHTML(){
+  const ri=T.round, r=T.d.rounds[ri], c=r.course;
+  if(!c) return tRoundSeg()+`<div class="card empty">Choose the course for Round ${ri+1} first (1. Setup).</div>`;
+  const ps=tPlayers(ri); if(!ps.length) return tRoundSeg()+'<div class="card empty">Add players first (2. Players).</div>';
+  const P=Object.fromEntries(ps.map(p=>[p.id,p]));
+  // order: by the draw's groups when there is one, else by flight then name
+  let blocks;
+  if(r.draw.mode!=='none'&&r.draw.groups) blocks=r.draw.groups.map((g,i)=>({t:drawLabel(r.draw,i,r.draw.groups.length),ids:g.filter(id=>P[id])}));
+  else blocks=tFlights().map((g,i)=>({t:tFlightName(i),ids:g.filter(id=>P[id]).sort((a,b)=>P[a].name.localeCompare(P[b].name))}));
+  const inB=new Set(blocks.flatMap(b=>b.ids)), rest=ps.filter(p=>!inB.has(p.id)).map(p=>p.id); if(rest.length) blocks.push({t:'Others',ids:rest});
+  const order=blocks.flatMap(b=>b.ids);
+  if(!T.scoreId||!P[T.scoreId]) T.scoreId=order[0];
+  const sc=id=>r.scores[id]||[], filled=id=>sc(id).filter(v=>v>0).length, tot=id=>sc(id).reduce((a,b)=>a+(+b||0),0);
+  const list=blocks.map(b=>`<h4>${esc(b.t)}</h4>`+b.ids.map(id=>`<button class="${id===T.scoreId?'on':''}" onclick="T.scoreId='${id}';tRender()"><span>${esc(P[id].name)}</span>${filled(id)===18?`<span class="ok">${tot(id)} ✓</span>`:`<span class="muted">${filled(id)}/18</span>`}</button>`).join('')).join('');
+  const p=P[T.scoreId], s=sc(p.id);
+  const half=(start,lbl)=>{ let h=`<div class="h lbl">Hole</div>`; for(let i=start;i<start+9;i++) h+=`<div class="h">${i+1}</div>`; h+=`<div class="h">${lbl}</div>`;
+    h+=`<div class="par lbl">Par</div>`; for(let i=start;i<start+9;i++) h+=`<div class="par">${c.pars[i]}</div>`; h+=`<div class="par">${c.pars.slice(start,start+9).reduce((a,b)=>a+b,0)}</div>`;
+    h+=`<div class="lbl">Score</div>`; for(let i=start;i<start+9;i++) h+=`<input id="h${i}" class="${c.pars[i]===3?'p3':''}" inputmode="numeric" autocomplete="off" value="${s[i]||''}" oninput="tScoreInput(this,${i})" onfocus="this.select()">`;
+    h+=`<div class="tot" id="t${start}">${sumRange(s,start)||''}</div>`; return h; };
+  const idx=order.indexOf(p.id);
+  return tRoundSeg()+`<div class="scoreLayout"><div class="plist card">${list}</div>
+  <div><div class="card"><h2 style="margin-top:0">${esc(p.name)} <span class="muted" style="font-size:1rem">Round ${ri+1} · Handicap ${showStrokes(p.ch)}</span></h2>
+    <div class="card-grid">${half(0,'Out')}</div><div class="card-grid">${half(9,'In')}</div>
+    <p class="muted" style="margin:0">Type a score and it jumps to the next hole (for a 1 on a hole, press Tab). Leave holes blank if the golfer did not finish.</p>
+    <div class="bigtotals"><div>Gross<b id="tg">${tot(p.id)||'—'}</b></div><div>Handicap<b>${showStrokes(p.ch)}</b></div><div>Net<b id="tn">${filled(p.id)===18?num1(r1(tot(p.id)-p.ch)):'—'}</b></div></div></div>
+  <div class="row">${idx>0?`<button class="btn big ghost" onclick="T.scoreId='${order[idx-1]}';tRender()">◀ Previous Golfer</button>`:''}
+  <div style="flex:1"></div>${idx<order.length-1?`<button class="btn big" onclick="T.scoreId='${order[idx+1]}';tRender()">Next Golfer ▶</button>`:`<button class="btn big" onclick="tGo('results')">See Results ▶</button>`}</div></div></div>`;
+}
+function tScoreInput(el,h){
+  const v=el.value.replace(/\D/g,'').slice(0,2); el.value=v;
+  const ri=T.round, r=T.d.rounds[ri], id=T.scoreId; if(!r.scores[id]) r.scores[id]=Array(18).fill(null);
+  if(v) tFreezeFlights();
+  r.scores[id][h]=v?+v:null; tSave();
+  const s=r.scores[id], tot=s.reduce((a,b)=>a+(+b||0),0), filled=s.filter(x=>x>0).length, ch=tCH(T.d.players[id],ri);
+  document.getElementById('t0').textContent=sumRange(s,0)||''; document.getElementById('t9').textContent=sumRange(s,9)||'';
+  document.getElementById('tg').textContent=tot||'—'; document.getElementById('tn').textContent=filled===18?num1(r1(tot-ch)):'—';
+  const btn=document.querySelector('.plist button.on span:last-child'); if(btn){ btn.className=filled===18?'ok':'muted'; btn.textContent=filled===18?tot+' ✓':filled+'/18'; }
+  if(v&&(v.length===2||v!=='1')&&h<17) document.getElementById('h'+(h+1)).focus();
+}
+
+/* ---------- 5. Results / leaderboard ---------- */
+function tResultsHTML(){
+  const played=tRoundsPlayed(), n=T.d.settings.rounds, s=T.d.settings;
+  if(!played) return '<div class="card empty">No complete scorecards yet.</div>';
+  const upto=Math.min(Math.max(1,T.resUpto||played),played); const R=tResults(upto), final=upto===n;
+  let h=`${played>1?`<div class="seg" style="margin-bottom:14px">${Array.from({length:played},(_,i)=>`<button class="${upto===i+1?'on':''}" onclick="T.resUpto=${i+1};tRender()">After round ${i+1}</button>`).join('')}</div>`:''}
+    <div class="row noprint" style="margin-bottom:14px"><p style="flex:1;margin:0;font-size:1.15rem"><b>${final?'Final results':'Leaderboard after round '+upto+' of '+n}</b></p>
+      <button class="btn big ghost" onclick="tPrintResults(${upto})">🖨 Print</button>
+      <button class="btn big" onclick="tPublish('results')">📲 ${T.d.pubResults?'Update':'Publish'} on Golfer App</button></div>`;
+  R.playoffs.forEach(p=>{ h+=`<div class="warn"><b>Playoff needed: 1st ${p.cat}, ${p.flight}</b> – ${p.names.map(esc).join(', ')} are tied. Who won the playoff?<br>
+    ${p.ids.map((id,i)=>`<button class="btn small" style="margin:6px 6px 0 0" onclick="T.d.playoff['${p.key}']='${id}';tSave();tRender()">${esc(p.names[i])}</button>`).join('')}</div>`; });
+  const sk=s.mode==='gross'?'totG':'totN';
+  R.flights.forEach((f,fi)=>{
+    const aw=Object.fromEntries(f.awards.map(a=>[a.id,a]));
+    const rows=[...f.rows].sort((a,b)=>(b.done-a.done)||((a[sk]??1e9)-(b[sk]??1e9))||((a.totG??1e9)-(b.totG??1e9)));
+    h+=`<h2>${f.name}</h2><div class="card lb"><table><tr><th>Golfer</th>${Array.from({length:upto},(_,i)=>`<th class="num">R${i+1}</th>`).join('')}
+      ${s.mode!=='net'?'<th class="num">Gross</th>':''}${s.mode!=='gross'?'<th class="num">Net</th>':''}<th>Prize</th></tr>
+      ${rows.map(r=>{ const a=aw[r.id]; return `<tr><td><b>${esc(r.name)}</b> <span class="muted">${r.index==null?'':showIndex(r.index)}</span></td>
+        ${r.rounds.map(x=>`<td class="num">${x?x.gross:'—'}</td>`).join('')}
+        ${s.mode!=='net'?`<td class="num"><b>${r.complete?r.totG:'—'}</b></td>`:''}${s.mode!=='gross'?`<td class="num"><b>${r.complete?num1(r.totN):'—'}</b></td>`:''}
+        <td>${a?`<span class="pill yes">${a.place} ${a.cat}</span>${s.purse&&a.amount?` <span class="money">${money(a.amount)}</span>`:''}${a.prize?`<div class="prz">🎁 ${esc(a.prize)}</div>`:''}`:''}</td></tr>`; }).join('')}</table>
+      ${f.skins.length?`<h3 style="margin-top:14px">Skins</h3>${f.skins.map(x=>`<p style="margin:4px 0"><b>Round ${x.round}:</b> ${x.holes.length?x.holes.map(o=>`#${o.hole} ${esc(o.name)} (${o.low})`).join(' · ')+(s.purse&&x.value?` – ${money(x.value)} each`:''):'<span class="muted">no skins won</span>'}</p>`).join('')}`:''}</div>`;
+  });
+  // typed prizes
+  const cats=s.mode==='both'?['Gross','Net']:[s.mode==='gross'?'Gross':'Net'];
+  h+=`<h2>Prizes</h2><div class="card noprint"><p class="muted" style="margin-top:0">Type what each place wins (e.g. "Callaway driver – donated by Smith's Hardware"). It shows with the results and prints.</p>
+    ${R.flights.map((f,fi)=>`<h3>${f.name}</h3><div class="row">${cats.map(cat=>Array.from({length:s.places},(_,i)=>`<div style="flex:1;min-width:230px"><label>${ordinal(i+1)} ${cat}</label>
+      <input style="width:100%" value="${esc(((T.d.prizes[fi]||{})[cat]||{})[i+1]||'')}" onchange="tSetPrize(${fi},'${cat}',${i+1},this.value)"></div>`).join('')).join('')}</div>`).join('')}</div>`;
+  return h;
+}
+function tSetPrize(fi,cat,place,v){ const p=T.d.prizes; p[fi]=p[fi]||{}; p[fi][cat]=p[fi][cat]||{}; p[fi][cat][place]=v.trim(); tSave(); }
+function tPrintResults(upto){ const R=tResults(upto), s=T.d.settings;
+  const html=R.flights.map(f=>{ const aw=Object.fromEntries(f.awards.map(a=>[a.id,a])), sk=s.mode==='gross'?'totG':'totN';
+    const rows=[...f.rows].sort((a,b)=>(b.done-a.done)||((a[sk]??1e9)-(b[sk]??1e9)));
+    return `<h2>${f.name}</h2><table><tr><th>Golfer</th>${Array.from({length:upto},(_,i)=>`<th>R${i+1}</th>`).join('')}${s.mode!=='net'?'<th>Gross</th>':''}${s.mode!=='gross'?'<th>Net</th>':''}<th>Prize</th></tr>
+      ${rows.map(r=>{ const a=aw[r.id]; return `<tr><td>${esc(r.name)}</td>${r.rounds.map(x=>`<td>${x?x.gross:'—'}</td>`).join('')}${s.mode!=='net'?`<td><b>${r.complete?r.totG:'—'}</b></td>`:''}${s.mode!=='gross'?`<td><b>${r.complete?num1(r.totN):'—'}</b></td>`:''}
+        <td>${a?`${a.place} ${a.cat}${s.purse&&a.amount?' '+money(a.amount):''}${a.prize?' – '+esc(a.prize):''}`:''}</td></tr>`; }).join('')}</table>`; }).join('');
+  tPrint(`${T.d.name} ${T.d.year||''} – ${upto===s.rounds?'Final Results':'After Round '+upto}`,html); }
+
+/* ---------- publish to the golfer app (names, tee times, scores totals; never hole-by-hole) ---------- */
+function tPublicCopy(){
+  const d=T.d, s=d.settings, played=tRoundsPlayed(), P=Object.fromEntries(tPlayers(0).map(p=>[p.id,p]));
+  const pub={name:d.name,year:d.year,rounds:d.rounds.slice(0,s.rounds).map((r,i)=>({date:r.date,course:r.course?r.course.name:'',
+      draw:r.draw.published&&r.draw.mode!=='none'&&r.draw.groups?{mode:r.draw.mode,groups:r.draw.groups.map((g,gi)=>({label:drawLabel(r.draw,gi,r.draw.groups.length),players:g.filter(id=>P[id]).map(id=>({name:P[id].name,gcn:P[id].gcn}))}))}:null})),
+    settings:{mode:s.mode,places:s.places,rounds:s.rounds,purse:!!s.purse},results:null};
+  if(d.pubResults&&played){ const R=tResults(played);
+    pub.results={upto:played,final:played===s.rounds,flights:R.flights.map(f=>({name:f.name,rows:f.rows.map(r=>({name:r.name,gcn:r.gcn,rounds:r.rounds.map(x=>x?{gross:x.gross,net:x.net}:null),totG:r.complete?r.totG:null,totN:r.complete?r.totN:null})),
+      awards:f.awards.map(a=>({gcn:P[a.id].gcn,name:a.name,place:a.place,cat:a.cat,prize:a.prize||'',amount:s.purse?a.amount:0}))}))}; }
+  return pub;
+}
+async function tPublish(what){
+  const d=T.d;
+  if(what==='draw'){ const r=d.rounds[T.round]; if(!r.draw.groups) return; r.draw.published=true; }
+  else d.pubResults=true;
+  await tFlush();
+  const {error}=await sb.rpc('tourn_publish',{tid:T.id,code:T.code,pub:tPublicCopy()});
+  if(error){ console.error(error); return alert('Could not publish. Please check the internet.'); }
+  const gcns=Object.values(d.players).map(p=>p.gcn).filter(Boolean);
+  const title=what==='draw'?`${d.name}: tee times are posted`:`${d.name}: results are posted`;
+  try{ await sb.functions.invoke('send-push',{body:{tournamentId:T.id,code:T.code,golferIds:gcns,title,body:what==='draw'?`Round ${T.round+1} tee times are on the app.`:'Tap to see the leaderboard.',url:'./'}}); }catch(e){ console.error(e); }
+  tSave(); tRender(); alert(what==='draw'?'Tee times are on the golfer app. Players with alerts turned on got a message.':'Results are on the golfer app. Players with alerts turned on got a message.');
+}
