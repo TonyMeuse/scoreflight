@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261130073117';</script>
+<script>window.APP_VERSION='20261130073539';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -701,7 +701,7 @@ function rSettings(){
     <div><label>Each par 3 skin ($)</label><input type="number" min="0" step="0.5" value="${s.par3Fee??0}" style="width:150px" onchange="setNum('par3Fee',this.value)"></div></div>
     <p style="margin-bottom:0">Each golfer pays <b>${money(s.entryFee)}</b>: ${money(s.roundFee)} gross &amp; net prizes + ${money(s.skinsFee)} flight skins + ${money(s.par3Fee)} × ${p3n} par 3s = <b>${money(used)}</b> paid out.
       ${left>0.004?`<b>${money(left)}</b> is not paid out (kept by the league).`:left<-0.004?`<b style="color:var(--red)">That's ${money(-left)} more than the entry fee.</b>`:''}</p>
-    <p class="muted" style="margin-bottom:0">Gross &amp; net prizes and flight skins are paid inside each flight, from that flight's own golfers. Flight skins are gross and skip the par 3s. Each par 3 is a skin for the whole field that rolls over to next week until someone wins it outright.</p></div>
+    <p class="muted" style="margin-bottom:0">Gross &amp; net prizes and flight skins are paid inside each flight, from that flight's own golfers. Flight skins are gross and skip the par 3s. Each par 3 is a skin for the whole field that rolls over to next week until someone wins it outright.</p>${carrySettingsHTML()}</div>
   <h2>Handicaps</h2><div class="card">
     <label>How is net score worked out?</label><div class="seg">${[['index','Golf Canada index (with decimals)'],['course','Course handicap (slope & rating)']].map(([k,l])=>`<button class="${(s.hcpMethod||'index')===k?'on':''}" onclick="setHcpMethod('${k}')">${l}</button>`).join('')}</div>
     <p class="muted" style="margin-bottom:0">${(s.hcpMethod||'index')==='index'
@@ -717,9 +717,8 @@ function rSettings(){
     ${s.pct[s.places].map((p,i)=>`<div><label>${ordinal(i+1)} place %</label><input type="number" min="0" max="100" value="${p}" style="width:130px" onchange="setPct(${i},this.value)"></div>`).join('')}
     <div style="padding-bottom:14px">${(()=>{const t=s.pct[s.places].reduce((a,b)=>a+(+b||0),0);return t===100?'<span class="pill yes">Total 100% ✓</span>':`<span class="pill no" style="background:var(--red-light);color:var(--red)">Total ${t}% — should be 100%</span>`})()}</div></div></div>
   <h2>Courses</h2>
-  ${ec?courseForm(ec):`<div class="card">${db.courses.length?`<table><tr><th>Course</th><th class="num">Par</th><th class="num">Slope</th><th class="num">Rating</th><th>Par 3 carryover now</th><th></th></tr>
+  ${ec?courseForm(ec):`<div class="card">${db.courses.length?`<table><tr><th>Course</th><th class="num">Par</th><th class="num">Slope</th><th class="num">Rating</th><th></th></tr>
     ${db.courses.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td class="num">${coursePar(c)}</td><td class="num">${c.slope}</td><td class="num">${c.rating}</td>
-      <td>${c.pars.map((p,i)=>p===3?`#${i+1}: ${money(carryFor(c,i,'9999-12-31'))}`:'').filter(Boolean).join(' · ')}</td>
       <td style="white-space:nowrap"><button class="btn small" onclick="editCourse('${c.id}')">Edit</button> <button class="btn small danger" onclick="delCourse('${c.id}')">Delete</button></td></tr>`).join('')}</table><br>`:'<p class="muted">No course yet.</p>'}
     <button class="btn big" onclick="editCourse(null)">+ Add Course</button></div>`}
   <h2>Course Directory</h2><div class="card"><p class="muted" style="margin-top:0">The course's full golfer list, loaded from the pro shop's spreadsheet: search it, see each golfer's contact info, add golfers to the league roster or update their handicap. Only you can see it, never the golfers.</p>
@@ -769,20 +768,23 @@ function courseForm(c){
     <div><label>Slope</label><input type="number" style="width:140px" value="${v(c.slope)}" oninput="state.editCourse.slope=this.value===''?null:+this.value"></div>
     <div><label>Rating</label><input type="number" step="0.1" style="width:140px" value="${v(c.rating)}" oninput="state.editCourse.rating=this.value===''?null:+this.value"></div></div>
     <br><label>Par for each hole (total <span id="parTotal">${coursePar(c)||'—'}</span>)</label><div class="pars">${parRow(0)}</div><br><div class="pars">${parRow(9)}</div>
-    <div id="p3carry">${carryHTML(c)}</div>
     <br><div class="row"><button class="btn big" onclick="saveCourse()">Save Course</button><button class="btn big ghost" onclick="state.editCourse=null;render()">Cancel</button></div></div>`;
 }
-function carryHTML(c){
-  const p3=c.pars.map((p,i)=>p===3?i:-1).filter(i=>i>=0); if(!p3.length) return '';
-  return `<br><label>Par 3 money already carried over (only if your league has a rollover from before using this program)</label><div class="row">
-    ${p3.map(i=>`<div><label>Hole ${i+1} $</label><input type="number" min="0" style="width:130px" value="${(c.startCarry||{})[i]||''}" placeholder="0" oninput="state.editCourse.startCarry[${i}]=+this.value||0"></div>`).join('')}</div>`;
+function setStartCarry(cid,h,v){ const c=getCourse(cid); if(!c) return; c.startCarry=c.startCarry||{}; c.startCarry[h]=Math.max(0,+v||0); save(); render(); }
+// Par 3 carry-over (shown in Settings → Money): what each par 3 is worth now, and any rollover from before this program
+function carrySettingsHTML(){
+  const cs=db.courses.filter(c=>c.pars.some(p=>p===3)); if(!cs.length) return '';
+  return `<h3 style="margin-top:22px">Par 3 carry-over</h3>
+    <p class="muted" style="margin-top:0">Money carried over on each par 3 right now. Type an amount in “From before” only if your league had a rollover before using this program.</p>
+    ${cs.map(c=>`${cs.length>1?`<div style="font-weight:800;margin:10px 0 4px">${esc(c.name)}</div>`:''}<div class="row">
+      ${c.pars.map((p,i)=>p===3?i:-1).filter(i=>i>=0).map(i=>`<div><label>Hole ${i+1} – now <b>${money(carryFor(c,i,'9999-12-31'))}</b></label>
+        <input type="number" min="0" style="width:150px" value="${(c.startCarry||{})[i]||''}" placeholder="From before: 0" onchange="setStartCarry('${c.id}',${i},this.value)"></div>`).join('')}</div>`).join('')}`;
 }
 // Typing a par updates the total and jumps to the next hole (without redrawing the form)
 function parInput(el,i){
   const d=el.value.replace(/[^0-9]/g,'').slice(-1); el.value=d;
-  const c=state.editCourse, was3=c.pars[i]===3; c.pars[i]=d?+d:null;
+  const c=state.editCourse; c.pars[i]=d?+d:null;
   document.getElementById('parTotal').textContent=coursePar(c)||'—';
-  if(was3!==(c.pars[i]===3)) document.getElementById('p3carry').innerHTML=carryHTML(c);
   if(d && i<17) document.getElementById('par'+(i+1)).focus();
 }
 function saveCourse(){
@@ -1176,6 +1178,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261130073117"></script>
+<script src="tournament.js?v=20261130073539"></script>
 </body>
 </html>
