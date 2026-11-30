@@ -39,10 +39,21 @@ const DRAW={ ctx:null };   // the draw being edited on screen (a tournament roun
 const tPars=c=>c?c.pars.reduce((a,b)=>a+(+b||0),0):72;
 const tFlightName=fi=>'Flight '+String.fromCharCode(65+fi);
 const tGender=g=>{ const x=String(g||'').trim().toLowerCase(); return !x?'':/^(f|w|l)/.test(x)?'F':'M'; };   // Female / Woman / Ladies → F
-// Names of the flights: in a men & women tournament the women's flights are "Ladies" (or Ladies A, B…)
-function tFlightNames(fl){ const mixed=T.d&&T.d.settings.gender==='mixed';
-  const isW=fl.map(g=>mixed&&g.length>0&&tGender((T.d.players[g[0]]||{}).gender)==='F'), nw=isW.filter(Boolean).length; let mi=0,wi=0;
-  return isW.map(w=>w?(nw>1?'Ladies '+String.fromCharCode(65+wi++):'Ladies'):'Flight '+String.fromCharCode(65+mi++)); }
+// Divisions (when the tournament uses them): each golfer plays in 1 or 2, chosen at registration
+const T_DIVS=[['champ','Championship'],['senior','Senior'],['super','Super Senior']];
+const tDivsOn=()=>!!(T.d&&T.d.settings.divisions==='champ');
+function tDivsOf(p){ if(!tDivsOn()) return ['']; const d=(Array.isArray(p&&p.div)?p.div:[]).filter(k=>T_DIVS.some(x=>x[0]===k)); return d.length?T_DIVS.map(x=>x[0]).filter(k=>d.includes(k)):['champ']; }
+const tDivLabel=k=>(T_DIVS.find(x=>x[0]===k)||[,''])[1];
+// A flight group: men or women (only in a men & women tournament) + the division
+function tGroupsOf(id){ const p=T.d.players[id]||{}, sex=T.d.settings.gender==='mixed'?(tGender(p.gender)==='F'?'F':'M'):''; return tDivsOf(p).map(d=>sex+'|'+d); }
+const tPrimaryGroup=id=>tGroupsOf(id)[0];   // a golfer in 2 divisions pays (prize money and flight skins) in the first one
+function tGroupOrder(){ const sexes=T.d.settings.gender==='mixed'?['M','F']:[''], divs=tDivsOn()?T_DIVS.map(x=>x[0]):['']; return sexes.flatMap(x=>divs.map(d=>x+'|'+d)); }
+// Names of the flights: "Flight A", women "Ladies" / "Ladies A"; with divisions "Senior" / "Senior – Flight B" / "Ladies Senior"
+function tFlightNames(fl){ const n={}, k={}; fl.forEach(g=>{ n[g.key]=(n[g.key]||0)+1; });
+  return fl.map(g=>{ const [sex,div]=String(g.key||'|').split('|'), i=k[g.key]=(k[g.key]||0)+1, L=String.fromCharCode(64+i), many=n[g.key]>1;
+    if(div) return (sex==='F'?'Ladies ':'')+tDivLabel(div)+(many?' – Flight '+L:'');
+    if(sex==='F') return many?'Ladies '+L:'Ladies';
+    return 'Flight '+L; }); }
 function tTime(hhmm,addMin){ const [h,m]=String(hhmm||'08:00').split(':').map(Number); let t=(h*60+(m||0)+addMin)%(24*60);
   const H=Math.floor(t/60), M=t%60; return `${(H+11)%12+1}:${String(M).padStart(2,'0')} ${H<12?'AM':'PM'}`; }
 function tPrint(title,html){ const el=document.getElementById('tprint'); el.innerHTML=`<h1>${esc(title)}</h1>${html}`;
@@ -152,8 +163,8 @@ function tDefault(name,year){ return {v:1,name,year,
   // Money (purse on): entryFee = what each golfer pays; prizeFee = gross & net prizes (whole tournament);
   // skinsFee = flight skins, each round; par3Fee = each par 3 skin, each round. The rest is kept by the club.
   settings:{rounds:1,mode:'both',places:3,hcpMethod:'index',tieFirst:'cardoff',tieRule:'cardoff',purse:false,skinsMoney:false,entryFee:0,prizeFee:0,pct:{1:[100],2:[60,40],3:[50,30,20]},
-    flightSkins:'off',skinsFee:0,par3Skins:false,par3Fee:0,gender:'mixed',maxPlayers:0,regOpen:true},
-  rounds:[tNewRound(0)],players:{},together:[],flights:null,prizes:{},playoff:{},pubResults:false}; }
+    flightSkins:'off',skinsFee:0,par3Skins:false,par3Fee:0,gender:'mixed',maxPlayers:0,regOpen:true,divisions:'none'},
+  rounds:[tNewRound(0)],players:{},together:[],flights:null,flightKeys:null,prizes:{},playoff:{},pubResults:false}; }
 function tNormalize(d){ const def=tDefault(d.name,d.year);
   // older tournaments: "skins" on/off became flight skins on every hole; the old entry fee was all prize money
   if(d.settings&&d.settings.flightSkins===undefined) d.settings.flightSkins=d.settings.skins?'all':'off';
@@ -174,35 +185,37 @@ function tRoster(){ const max=+T.d.settings.maxPlayers||0;
 function tPlayers(ri=0){ const field=new Set(tRoster().filter(p=>!p.waiting).map(p=>p.id));
   return Object.entries(T.d.players).filter(([id])=>field.has(id)).map(([id,p])=>({id,female:tGender(p.gender)==='F',name:p.name,index:p.index,ch:tCH(p,ri),chOverride:false,gcn:p.gcn,club:p.club,sub:(p.index==null?'—':showIndex(p.index))})); }
 function tFlights(){
-  const ps=tPlayers(0), ids=new Set(ps.map(p=>p.id));
-  if(T.d.flights){ const f=T.d.flights.map(g=>g.filter(id=>ids.has(id))); const inF=new Set(f.flat());
-    // golfers added after the flights were set go to the last flight (the last ladies flight for a woman)
-    const fem=id=>tGender((T.d.players[id]||{}).gender)==='F', mixed=tS().gender==='mixed';
-    ps.filter(p=>!inF.has(p.id)).forEach(p=>{ let k=-1; for(let i=f.length-1;i>=0;i--) if(!mixed||!f[i].length||fem(f[i][0])===p.female){ k=i; break; } if(k<0) k=f.length-1; if(k>=0) f[k].push(p.id); else f.push([p.id]); });
+  const ps=tPlayers(0), P=Object.fromEntries(ps.map(p=>[p.id,p])), order=tGroupOrder();
+  if(T.d.flights){
+    const keys=T.d.flightKeys||T.d.flights.map(g=>{ const id=g.find(x=>T.d.players[x]); return id?tGroupsOf(id)[0]:order[0]; });   // older tournaments: no keys saved
+    const f=T.d.flights.map((g,i)=>{ const a=g.filter(id=>P[id]&&tGroupsOf(id).includes(keys[i])); a.key=keys[i]; return a; });
+    // golfers added (or whose division / gender changed) after the flights were set go to the last flight of their group
+    ps.forEach(p=>tGroupsOf(p.id).forEach(k=>{ if(f.some(g=>g.key===k&&g.includes(p.id))) return;
+      let j=-1; f.forEach((g,i)=>{ if(g.key===k) j=i; });
+      if(j>=0) f[j].push(p.id); else { const a=[p.id]; a.key=k; let at=f.length; const ko=order.indexOf(k); f.forEach((g,i)=>{ if(order.indexOf(g.key)>ko&&at===f.length) at=i; }); f.splice(at,0,a); } }));
     return f.filter(g=>g.length); }
-  if(tS().gender==='mixed') return [...makeFlights(ps.filter(p=>!p.female)),...makeFlights(ps.filter(p=>p.female))];
-  return makeFlights(ps);
+  return order.flatMap(k=>makeFlights(ps.filter(p=>tGroupsOf(p.id).includes(k))).map(a=>{ a.key=k; return a; }));
 }
-function tFreezeFlights(){ if(!T.d.flights){ T.d.flights=tFlights(); } }
+function tFreezeFlights(){ if(!T.d.flights){ const fl=tFlights(); T.d.flights=fl.map(g=>[...g]); T.d.flightKeys=fl.map(g=>g.key); } }
+function tSetFlights(fl){ fl=fl.filter(g=>g.length); T.d.flights=fl.map(g=>[...g]); T.d.flightKeys=fl.map(g=>g.key); }
 const tHasScores=()=>T.d.rounds.some(r=>Object.values(r.scores||{}).some(a=>(a||[]).some(v=>+v>0)));
+function tResetFlights(){ T.d.flights=null; T.d.flightKeys=null; if(tHasScores()) tFreezeFlights(); }
 function tRemakeFlights(){ if(!confirm('Re-make the flights by handicap? Any moves made by hand will be undone.')) return;
-  T.d.flights=null; if(tHasScores()) tFreezeFlights(); tSave(); tRender(); }
-// Move a golfer up (-1) or down (+1) to the next flight of the same kind (men's or Ladies)
-function tMoveFlight(id,d){ T.d.flights=tFlights(); const f=T.d.flights, fem=tGender((T.d.players[id]||{}).gender)==='F', mixed=tS().gender==='mixed';
-  const fi=f.findIndex(g=>g.includes(id)); let to=fi+d;
-  while(to>=0&&to<f.length&&mixed&&f[to].length&&(tGender((T.d.players[f[to][0]]||{}).gender)==='F')!==fem) to+=d;
-  if(fi<0||to<0||to>=f.length) return;
-  f[fi]=f[fi].filter(x=>x!==id); f[to].push(id); T.d.flights=f.filter(g=>g.length); tSave(); tRender(); }
+  tResetFlights(); tSave(); tRender(); }
+// Move a golfer up (-1) or down (+1) to the next flight of the same group (same division, men's or Ladies)
+function tMoveFlight(id,fi,d){ const f=tFlights(), k=f[fi]&&f[fi].key; let to=fi+d;
+  while(to>=0&&to<f.length&&f[to].key!==k) to+=d;
+  if(!k||to<0||to>=f.length||f[to].includes(id)) return;
+  const a=f[fi].filter(x=>x!==id); a.key=k; f[fi]=a; f[to].push(id); tSetFlights(f); tSave(); tRender(); }
 function tFlightsHTML(){
   const ps=tPlayers(0); if(!ps.length) return `<div class="card empty">Nobody is registered yet.<br><br><button class="btn big" onclick="tGo('players')">Go to Players</button></div>`;
-  const P=Object.fromEntries(ps.map(p=>[p.id,p])), fl=tFlights(), names=tFlightNames(fl), mixed=tS().gender==='mixed';
-  const kind=i=>mixed&&fl[i].length&&P[fl[i][0]]&&P[fl[i][0]].female;
-  const canMove=(i,d)=>{ for(let j=i+d;j>=0&&j<fl.length;j+=d) if(!mixed||kind(j)===kind(i)) return true; return false; };
+  const P=Object.fromEntries(ps.map(p=>[p.id,p])), fl=tFlights(), names=tFlightNames(fl), mixed=tS().gender==='mixed', dv=tDivsOn();
+  const canMove=(i,d)=>{ for(let j=i+d;j>=0&&j<fl.length;j+=d) if(fl[j].key===fl[i].key) return true; return false; };
   const card=(ids,fi)=>`<div class="card flight"><h3><span>${esc(names[fi])}</span><span class="muted">${ids.length} players</span></h3>
-    ${ids.map(id=>P[id]).filter(Boolean).sort((a,b)=>(a.index??99)-(b.index??99)||a.name.localeCompare(b.name)).map(p=>`<div class="fl-row"><span class="nm">${esc(p.name)}</span><span class="muted">${p.sub}</span>
-      <span class="noprint">${canMove(fi,-1)?`<button class="btn small ghost" onclick="tMoveFlight('${p.id}',-1)">▲</button>`:''}${canMove(fi,1)?` <button class="btn small ghost" onclick="tMoveFlight('${p.id}',1)">▼</button>`:''}</span></div>`).join('')}</div>`;
+    ${ids.map(id=>P[id]).filter(Boolean).sort((a,b)=>(a.index??99)-(b.index??99)||a.name.localeCompare(b.name)).map(p=>`<div class="fl-row"><span class="nm">${esc(p.name)}${dv&&tGroupsOf(p.id).length>1?' <span class="muted" style="font-size:.8rem">(2 divisions)</span>':''}</span><span class="muted">${p.sub}</span>
+      <span class="noprint">${canMove(fi,-1)?`<button class="btn small ghost" onclick="tMoveFlight('${p.id}',${fi},-1)">▲</button>`:''}${canMove(fi,1)?` <button class="btn small ghost" onclick="tMoveFlight('${p.id}',${fi},1)">▼</button>`:''}</span></div>`).join('')}</div>`;
   const body=`<div class="flights">${fl.map(card).join('')}</div>`;
-  return `<div class="row noprint" style="margin-bottom:16px"><p class="muted" style="flex:1;margin:0">Flights are made by handicap, lowest in Flight A${mixed?'; women play in their own Ladies flight':''}.
+  return `<div class="row noprint" style="margin-bottom:16px"><p class="muted" style="flex:1;margin:0">Flights are made by handicap, lowest in Flight A${dv?', inside each division (Championship, Senior, Super Senior). A golfer in 2 divisions is in both':''}${mixed?'; women play in their own Ladies flights':''}.
       ${T.d.flights?'They are set: new players go to the last flight.':'They update by themselves as players register, until you move someone or scores are entered.'} Use ▲ ▼ to move a golfer to another flight.</p>
     <button class="btn ghost" onclick="tRemakeFlights()">Re-make Flights</button>
     <button class="btn" onclick="tPrint(T.d.name+' – Flights',document.querySelector('.flights').outerHTML)">Print</button></div>${body}`;
@@ -232,7 +245,7 @@ function tResults(upto){
     const tb=(r,net)=>{ if(split) return []; const ri=upto-1, ch=r.rounds[ri]?r.rounds[ri].ch:0; const last=n=>{let t=0;for(let h=18-n;h<18;h++)t+=tHole(ri,r.id,h);return t;};
       return [[9,1/2],[6,1/3],[3,1/6],[1,1/18]].map(([n,f])=>Math.round((last(n)-(net?ch*f:0))*1000)/1000); };
     const order=(a,b)=>a.score-b.score||a.tb.reduce((d,v,i)=>d||v-b.tb[i],0);
-    const purse=s.purse?(+s.prizeFee||0)*ids.length:0, share=s.mode==='both'?0.5:1, cats=[];
+    const payers=ids.filter(id=>P[id]&&tPrimaryGroup(id)===ids.key).length, purse=s.purse?(+s.prizeFee||0)*payers:0, share=s.mode==='both'?0.5:1, cats=[];
     const mk=(key,net)=>{ const list=fin.map(r=>({id:r.id,score:net?r.totN:r.totG,tb:tb(r,net)})).sort(order);
       // Playoff for 1st: the manager picks the winner; until then it is flagged
       if(s.tieFirst==='playoff'&&list.length>1&&list[0].score===list[1].score){
@@ -248,7 +261,7 @@ function tResults(upto){
     awards.forEach(a=>pay(a.id,'prize',a.amount));
     // flight skins: gross, inside the flight, each round, only golfers who are in skins (par 3s skipped if chosen)
     const skins=[];
-    if(s.flightSkins&&s.flightSkins!=='off') for(let r=0;r<upto;r++){ const holes=[], sp=ids.filter(tInSkins), skip=new Set(s.flightSkins==='nopar3'?tPar3s(r):[]);
+    if(s.flightSkins&&s.flightSkins!=='off') for(let r=0;r<upto;r++){ const holes=[], sp=ids.filter(id=>tInSkins(id)&&tPrimaryGroup(id)===ids.key), skip=new Set(s.flightSkins==='nopar3'?tPar3s(r):[]);
       for(let h=0;h<18;h++){ if(skip.has(h)) continue; const hs=sp.map(id=>({id,v:tHole(r,id,h)})).filter(x=>x.v>0); if(!hs.length) continue;
         const low=Math.min(...hs.map(x=>x.v)), at=hs.filter(x=>x.v===low); if(at.length===1) holes.push({hole:h+1,low,id:at[0].id,name:P[at[0].id].name}); }
       const pot=s.skinsMoney?(+s.skinsFee||0)*sp.length:0, value=holes.length?pot/holes.length:0; holes.forEach(o=>pay(o.id,'skins',value));
@@ -418,6 +431,9 @@ function tSetupHTML(){
         <div style="flex:1;min-width:240px"><label>Course</label><select style="width:100%" onchange="tSetRound(${i},'course',this.value)">
           <option value="">— choose —</option>${courses.map((c,ci)=>`<option value="${ci}" ${r.course&&r.course.name===c.name?'selected':''}>${esc(c.name)} (par ${tPars(c)})</option>`).join('')}</select></div></div>`).join('')}
       ${courses.length?'':'<p class="muted">No courses yet: the league admin adds courses in the league\'s Settings → Courses.</p>'}</div>
+    <h2>Divisions</h2><div class="card">
+      ${seg([['none','No divisions'],['champ','Championship · Senior · Super Senior']],s.divisions||'none','tSetDivisions')}
+      <p class="muted" style="margin-bottom:0">${tDivsOn()?'Each golfer picks 1 or 2 divisions when registering (the pro shop asks). Each division has its own flights by handicap, prizes and results. A golfer in 2 divisions plays the same rounds and can win in both; his prize money and flight skins are counted in his first division.'+(s.gender==='mixed'?' Women have their own Ladies divisions.':''):'All golfers play together, in flights by handicap.'}</p></div>
     <h2>Scoring</h2><div class="card">
       <label>Prizes for</label>${seg([['gross','Gross only'],['net','Net only'],['both','Gross & Net']],s.mode,"tSetS.bind(null,'mode')")}
       ${s.mode==='both'?'<p class="muted">A golfer can only win one prize: he gets the better one.</p>':'<br>'}
@@ -467,6 +483,7 @@ function tSetRounds(n){ n=+n; const s=T.d.settings;
   s.rounds=n; while(T.d.rounds.length<n) T.d.rounds.push(tNewRound(T.d.rounds.length)); T.d.rounds=T.d.rounds.slice(0,Math.max(n,1));
   if(T.round>=n) T.round=n-1; tSave(); tRender(); }
 function tSetRound(i,k,v){ const r=T.d.rounds[i]; if(k==='course'){ const c=(T.meta.courses||[])[+v]; r.course=c?JSON.parse(JSON.stringify(c)):null; } else r[k]=v; tSave(); tRender(); }
+function tSetDivisions(v){ T.d.settings.divisions=v; tResetFlights(); tSave(); tRender(); }
 function tSetS(k,v){ const s=T.d.settings; s[k]=(k==='places')?+v:v; tSave(); tRender(); }
 function tSetPurse(v){ T.d.settings.purse=v==='on'; tSave(); tRender(); }
 function tSetMax(v){ const n=v===''?0:Math.max(0,Math.round(+v)||0); T.d.settings.maxPlayers=n; tSave(); tAutoDraw(); tRender(); }
@@ -487,7 +504,7 @@ async function tDelete(){ if(!confirm(`Delete "${T.d.name} ${T.d.year||''}" and 
 function tPlayersHTML(){
   if(T.dir===null){ tLoadDir(); }
   const s=T.d.settings, roster=tRoster(), field=roster.filter(p=>!p.waiting), wait=roster.filter(p=>p.waiting);
-  const fl=tFlights(), nm=tFlightNames(fl), fOf={}; fl.forEach((g,i)=>g.forEach(id=>fOf[id]=nm[i]));
+  const fl=tFlights(), nm=tFlightNames(fl), fOf={}; fl.forEach((g,i)=>g.forEach(id=>fOf[id]=(fOf[id]?fOf[id]+' + ':'')+nm[i]));
   const anySk=(s.flightSkins&&s.flightSkins!=='off')||s.par3Skins, mixed=(s.gender||'mixed')==='mixed';
   let h=`<div class="card"><h3>Add players from the master list</h3>`;
   if(s.regOpen===false) h+='<p class="warn" style="margin-top:0">Registration is closed (1. Setup). You can still add players here.</p>';
@@ -505,12 +522,13 @@ function tPlayersHTML(){
   const row=(p,i,isWait)=>`<tr${p.notOnMaster?' style="background:#fff6e0"':''}><td class="muted">${i+1}</td><td><b style="cursor:pointer;text-decoration:underline dotted" title="Mark paid" onclick="tPayPop('${p.id}')">${esc(p.name)}</b>${p.notOnMaster?' <span class="pill no" style="background:var(--red-light);color:var(--red)">Not on master list</span>':''}${p.by==='shop'?' <span class="muted" style="font-size:.85rem">· pro shop</span>':''}<br><span class="muted" style="font-size:.9rem">${esc(p.club||'')}</span></td>
       <td><select style="width:auto;min-width:0;padding:6px" onchange="tSetPlayer('${p.id}','gender',this.value)">${[['','?'],['M','M'],['F','F']].map(([v,l])=>`<option value="${v}" ${tGender(p.gender)===v?'selected':''}>${l}</option>`).join('')}</select></td>
       <td><input value="${p.index==null?'':showIndex(p.index)}" style="width:90px" onchange="tSetIndex('${p.id}',this.value)"></td>
+      ${tDivsOn()?`<td><span style="cursor:pointer;text-decoration:underline dotted" onclick="tPayPop('${p.id}')">${tDivsOf(p).map(tDivLabel).join(' + ')}</span></td>`:''}
       ${isWait?'<td class="muted">waiting</td>':`<td>${fOf[p.id]||''}</td>`}
       ${anySk?`<td><label class="tick"><input type="checkbox" ${tInSkins(p.id)?'checked':''} onchange="tSetPlayerSkins('${p.id}',this.checked)"> In</label></td>`:''}
       <td><label class="tick"><input type="checkbox" ${p.paid?'checked':''} onchange="tSetPlayer('${p.id}','paid',this.checked)"> Paid</label></td>
       <td><input list="tpnames" style="width:170px;padding:6px" placeholder="—" value="${esc(pName(p.partner))}" onchange="tSetPartnerName('${p.id}',this.value)"></td>
       <td><button class="btn small danger" onclick="tRemovePlayer('${p.id}')">Remove</button></td></tr>`;
-  const head=`<tr><th>#</th><th>Name</th><th>${mixed?'M/F':'M/F'}</th><th>Index</th><th>Flight</th>${anySk?'<th>Skins</th>':''}<th>Paid</th><th>Plays with</th><th></th></tr>`;
+  const head=`<tr><th>#</th><th>Name</th><th>${mixed?'M/F':'M/F'}</th><th>Index</th>${tDivsOn()?'<th>Division</th>':''}<th>Flight</th>${anySk?'<th>Skins</th>':''}<th>Paid</th><th>Plays with</th><th></th></tr>`;
   h+=`<div class="card"><p class="muted" style="margin-top:0">${T.d.flights?'Flights are set and stay the same for the whole tournament. To change them, go to Flights.':'Flights are made by handicap'+(mixed?' (women in their own Ladies flight)':'')+' and are set once round 1 scores are entered.'}</p>
     <datalist id="tpnames">${roster.map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist>
     <div style="overflow-x:auto"><table>${head}${field.map((p,i)=>row(p,i,false)).join('')}</table></div>
@@ -533,34 +551,46 @@ function tAddPlayer(gcn){ const p=T.dir.find(x=>x.gcn===gcn); if(!p) return;
   const id='p'+gcn; T.d.players[id]={name:p.name,gcn,index:idx,club:p.club||'',gender:tGender(p.gender),paid:false,skins:false,by:'admin',regAt:new Date().toISOString()};
   tPSet(id); tAutoDraw(); tRender(); const q=document.getElementById('tdq'); if(q){ q.focus(); q.select(); }
   const r=tRoster().find(x=>x.id===id); if(r&&r.waiting) alert(`The tournament is full: ${p.name} is on the waiting list.`); }
-// Popup: tap a golfer's name to mark Paid / Not paid (and Skins In / Out when the tournament has skins)
-function payPopup(name,paid,setPaid,skins,setSkins){
+// Popup for one golfer: Paid / Not paid, and (when the tournament has them) Skins In / Out and the division(s).
+// o = {name, paid, skins (undefined = no skins game), divs (undefined = no divisions), onDone({paid,skins,divs})}
+// With no skins and no divisions, one tap on Paid / Not paid saves.
+const POP_DIVS=[['champ','Championship'],['senior','Senior'],['super','Super Senior']];
+function payPopup(o){
   const old=document.getElementById('payPop'); if(old) old.remove();
-  const withSk=skins!==undefined; let P=!!paid, K=skins!==false;
+  const withSk=o.skins!==undefined, withDv=Array.isArray(o.divs), quick=!withSk&&!withDv;
+  let P=!!o.paid, K=o.skins!==false, D=withDv?[...o.divs]:null, msg='';
   const d=document.createElement('div'); d.id='payPop';
   d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
   const seg=(k,a,b,on)=>`<div style="display:flex;gap:10px;margin-bottom:14px"><button class="btn big ${on?'':'ghost'}" style="flex:1" data-k="${k}" data-v="1">${a}</button><button class="btn big ${on?'ghost':''}" style="flex:1" data-k="${k}" data-v="0">${b}</button></div>`;
-  const draw=()=>{ d.innerHTML=`<div style="background:#fff;color:#1b1b1b;border-radius:16px;padding:24px;max-width:440px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);text-align:center">
+  const lbl=t=>`<div style="font-weight:700;margin-bottom:6px;text-align:left">${t}</div>`;
+  const draw=()=>{ d.innerHTML=`<div style="background:#fff;color:#1b1b1b;border-radius:16px;padding:24px;max-width:460px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);text-align:center;max-height:95vh;overflow:auto">
     <div class="ppName" style="font-size:1.4rem;font-weight:800;margin-bottom:14px"></div>
-    ${withSk?`<div style="font-weight:700;margin-bottom:6px;text-align:left">Paid?</div>${seg('p','✓ Paid','Not paid',P)}
-      <div style="font-weight:700;margin-bottom:6px;text-align:left">Skins game?</div>${seg('s','In the skins','Out (no skins)',K)}
-      <button class="btn big" style="width:100%" data-k="done">Done</button>`
-    :`<div style="margin-bottom:18px;font-weight:700;color:${P?'#1f6b3a':'#b42318'}">${P?'✓ Paid':'Not paid yet'}</div>${seg('p','✓ Paid','Not paid',P)}`}
-    <button class="btn ghost" style="margin-top:4px;width:100%" data-k="x">Cancel</button></div>`;
-    d.querySelector('.ppName').textContent=name; };
+    ${quick?`<div style="margin-bottom:18px;font-weight:700;color:${P?'#1f6b3a':'#b42318'}">${P?'✓ Paid':'Not paid yet'}</div>${seg('p','✓ Paid','Not paid',P)}`
+    :`${lbl('Paid?')}${seg('p','✓ Paid','Not paid',P)}
+      ${withSk?lbl('Skins game?')+seg('s','In the skins','Out (no skins)',K):''}
+      ${withDv?lbl('Division (pick 1 or 2)')+`<div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap">${POP_DIVS.map(([k,l])=>`<button class="btn ${D.includes(k)?'':'ghost'}" style="flex:1;min-width:120px" data-k="d" data-v="${k}">${D.includes(k)?'✓ ':''}${l}</button>`).join('')}</div>
+        <div style="min-height:20px;margin-bottom:10px;color:#b42318;font-weight:700;font-size:.9rem">${msg}</div>`:''}
+      <button class="btn big" style="width:100%" data-k="done">Done</button>`}
+    <button class="btn ghost" style="margin-top:8px;width:100%" data-k="x">Cancel</button></div>`;
+    d.querySelector('.ppName').textContent=o.name; };
   draw();
   const close=()=>{ d.remove(); document.removeEventListener('keydown',esc_); }, esc_=e=>{ if(e.key==='Escape') close(); };
-  d.addEventListener('click',e=>{ const b=e.target.closest?e.target.closest('button'):null, k=b&&b.dataset.k;
+  d.addEventListener('click',e=>{ const b=e.target.closest?e.target.closest('button'):null, k=b&&b.dataset.k, v=b&&b.dataset.v;
     if(e.target===d||k==='x'){ close(); return; } if(!k) return;
-    if(!withSk){ close(); setPaid(b.dataset.v==='1'); return; }
-    if(k==='p'){ P=b.dataset.v==='1'; draw(); return; } if(k==='s'){ K=b.dataset.v==='1'; draw(); return; }
-    if(k==='done'){ close(); if(setSkins) setSkins(K,P); else setPaid(P); } });
+    if(quick){ if(k==='p'){ close(); o.onDone({paid:v==='1'}); } return; }
+    msg='';
+    if(k==='p'){ P=v==='1'; draw(); return; } if(k==='s'){ K=v==='1'; draw(); return; }
+    if(k==='d'){ if(D.includes(v)){ if(D.length>1) D=D.filter(x=>x!==v); else msg='Pick at least 1 division.'; } else if(D.length<2) D.push(v); else msg='2 divisions at most: untick one first.'; draw(); return; }
+    if(k==='done'){ close(); o.onDone({paid:P,skins:withSk?K:undefined,divs:D}); } });
   document.addEventListener('keydown',esc_);
   document.body.appendChild(d);
 }
 function tPayPop(id){ const p=T.d.players[id]; if(!p) return; const s=T.d.settings, sk=(s.flightSkins&&s.flightSkins!=='off')||s.par3Skins;
-  if(!sk) return payPopup(p.name,!!p.paid,v=>tSetPlayer(id,'paid',v));
-  payPopup(p.name,!!p.paid,null,p.skins!==false,(k,paid)=>{ if(paid) p.paid=true; else delete p.paid; if(k) delete p.skins; else p.skins=false; tPSet(id); tRender(); }); }
+  payPopup({name:p.name,paid:!!p.paid,skins:sk?p.skins!==false:undefined,divs:tDivsOn()?tDivsOf(p):undefined,onDone:r=>{
+    if(r.paid) p.paid=true; else delete p.paid;
+    if(r.skins!==undefined){ if(r.skins) delete p.skins; else p.skins=false; }
+    if(r.divs) p.div=r.divs;
+    tPSet(id); tAutoDraw(); tRender(); }}); }
 function tSetPlayer(id,k,v){ const p=T.d.players[id]; if(!p) return; if(v===''||v===false) delete p[k]; else p[k]=v; tPSet(id); tAutoDraw(); tRender(); }
 function tSetPartner(id,other){ const p=T.d.players[id]; if(!p) return;
   if(p.partner&&T.d.players[p.partner]&&T.d.players[p.partner].partner===id){ delete T.d.players[p.partner].partner; tPSet(p.partner); }
@@ -625,7 +655,7 @@ function tScoresHTML(){
   // order: by the draw's groups when there is one, else by flight then name
   let blocks;
   if(r.draw.mode!=='none'&&r.draw.groups) blocks=r.draw.groups.map((g,i)=>({t:drawLabel(r.draw,i,r.draw.groups.length),ids:g.filter(id=>P[id])}));
-  else { const fl=tFlights(), nm=tFlightNames(fl); blocks=fl.map((g,i)=>({t:nm[i],ids:g.filter(id=>P[id]).sort((a,b)=>P[a].name.localeCompare(P[b].name))})); }
+  else { const fl=tFlights(), nm=tFlightNames(fl), seen=new Set(); blocks=fl.map((g,i)=>({t:nm[i],ids:g.filter(id=>P[id]&&!seen.has(id)&&seen.add(id)).sort((a,b)=>P[a].name.localeCompare(P[b].name))})).filter(b=>b.ids.length); }
   const inB=new Set(blocks.flatMap(b=>b.ids)), rest=ps.filter(p=>!inB.has(p.id)).map(p=>p.id); if(rest.length) blocks.push({t:'Others',ids:rest});
   const order=blocks.flatMap(b=>b.ids);
   if(!T.scoreId||!P[T.scoreId]) T.scoreId=order[0];

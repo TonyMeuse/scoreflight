@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261130080704';</script>
+<script>window.APP_VERSION='20261130174541';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -131,6 +131,8 @@
 <body>
 <header><h1>⛳ League Manager</h1><span id="hdrInfo"></span><span id="saveStatus" class="status"></span></header>
 <nav id="nav" style="display:none"></nav>
+<!-- TEMPORARY reminder for the league admin (remove once answered) -->
+<div class="noprint" style="background:#fff6e0;border:2px solid #e0b030;border-radius:12px;padding:10px 16px;margin:12px 24px 0;font-weight:600">📝 <b>Reminder to ask:</b> in tournaments with divisions, can a golfer entered in 2 divisions (for example Championship + Senior) win a prize in both? Right now the program lets them win both.</div>
 <main id="app"><div class="card empty">Loading…</div></main>
 <div id="qrsheet"><h1>⛳ League</h1><p>Point your phone's camera at the code and tap the link that appears.</p>
   <div id="qrbox"></div><div class="addr" id="qraddr"></div>
@@ -1178,6 +1180,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261130080704"></script>
+<script src="tournament.js?v=20261130174541"></script>
 </body>
 </html>
