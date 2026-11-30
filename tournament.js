@@ -184,6 +184,29 @@ function tFlights(){
   return makeFlights(ps);
 }
 function tFreezeFlights(){ if(!T.d.flights){ T.d.flights=tFlights(); } }
+const tHasScores=()=>T.d.rounds.some(r=>Object.values(r.scores||{}).some(a=>(a||[]).some(v=>+v>0)));
+function tRemakeFlights(){ if(!confirm('Re-make the flights by handicap? Any moves made by hand will be undone.')) return;
+  T.d.flights=null; if(tHasScores()) tFreezeFlights(); tSave(); tRender(); }
+// Move a golfer up (-1) or down (+1) to the next flight of the same kind (men's or Ladies)
+function tMoveFlight(id,d){ T.d.flights=tFlights(); const f=T.d.flights, fem=tGender((T.d.players[id]||{}).gender)==='F', mixed=tS().gender==='mixed';
+  const fi=f.findIndex(g=>g.includes(id)); let to=fi+d;
+  while(to>=0&&to<f.length&&mixed&&f[to].length&&(tGender((T.d.players[f[to][0]]||{}).gender)==='F')!==fem) to+=d;
+  if(fi<0||to<0||to>=f.length) return;
+  f[fi]=f[fi].filter(x=>x!==id); f[to].push(id); T.d.flights=f.filter(g=>g.length); tSave(); tRender(); }
+function tFlightsHTML(){
+  const ps=tPlayers(0); if(!ps.length) return `<div class="card empty">Nobody is registered yet.<br><br><button class="btn big" onclick="tGo('players')">Go to Players</button></div>`;
+  const P=Object.fromEntries(ps.map(p=>[p.id,p])), fl=tFlights(), names=tFlightNames(fl), mixed=tS().gender==='mixed';
+  const kind=i=>mixed&&fl[i].length&&P[fl[i][0]]&&P[fl[i][0]].female;
+  const canMove=(i,d)=>{ for(let j=i+d;j>=0&&j<fl.length;j+=d) if(!mixed||kind(j)===kind(i)) return true; return false; };
+  const card=(ids,fi)=>`<div class="card flight"><h3><span>${esc(names[fi])}</span><span class="muted">${ids.length} players</span></h3>
+    ${ids.map(id=>P[id]).filter(Boolean).sort((a,b)=>(a.index??99)-(b.index??99)||a.name.localeCompare(b.name)).map(p=>`<div class="fl-row"><span class="nm">${esc(p.name)}</span><span class="muted">${p.sub}</span>
+      <span class="noprint">${canMove(fi,-1)?`<button class="btn small ghost" onclick="tMoveFlight('${p.id}',-1)">▲</button>`:''}${canMove(fi,1)?` <button class="btn small ghost" onclick="tMoveFlight('${p.id}',1)">▼</button>`:''}</span></div>`).join('')}</div>`;
+  const body=`<div class="flights">${fl.map(card).join('')}</div>`;
+  return `<div class="row noprint" style="margin-bottom:16px"><p class="muted" style="flex:1;margin:0">Flights are made by handicap, lowest in Flight A${mixed?'; women play in their own Ladies flight':''}.
+      ${T.d.flights?'They are set: new players go to the last flight.':'They update by themselves as players register, until you move someone or scores are entered.'} Use ▲ ▼ to move a golfer to another flight.</p>
+    <button class="btn ghost" onclick="tRemakeFlights()">Re-make Flights</button>
+    <button class="btn" onclick="tPrint(T.d.name+' – Flights',document.querySelector('.flights').outerHTML)">Print</button></div>${body}`;
+}
 const tHole=(ri,id,h)=>{ const v=+((T.d.rounds[ri].scores[id]||[])[h]); return v>0?v:0; };
 const tComplete=(ri,id)=>{ for(let h=0;h<18;h++) if(!tHole(ri,id,h)) return false; return true; };
 const tGross=(ri,id)=>{ let t=0; for(let h=0;h<18;h++) t+=tHole(ri,id,h); return t; };
@@ -296,7 +319,7 @@ async function tLoadDir(){ const {data,error}=await sb.rpc('tourn_directory',{ti
 /* =====================================================================================
    SCREENS
    ===================================================================================== */
-const T_TABS=[['setup','1. Setup'],['players','2. Players'],['draw','3. Draw & Tee Times'],['scores','4. Scores'],['results','5. Results']];
+const T_TABS=[['setup','1. Setup'],['players','2. Players'],['flights','3. Flights'],['draw','4. Draw & Tee Times'],['scores','5. Scores'],['results','6. Results']];
 function tNav(){
   const n=document.getElementById('nav'); n.style.display='';
   const areas=T.manager?'':`<span class="areas"><button class="area" onclick="goArea('league')">⛳ ${esc(league.name)}</button><button class="area on" onclick="tToList()">🏆 Tournaments</button></span>`;
@@ -311,7 +334,7 @@ function tRender(){
   if(T.view==='list'){ document.querySelector('header h1').textContent='⛳ '+league.name; hi.textContent='Tournaments'; app().innerHTML=tListHTML(); return; }
   document.querySelector('header h1').textContent='🏆 '+T.d.name+(T.d.year?' '+T.d.year:'');
   hi.textContent=`${tPlayers(0).length} players · ${T.d.settings.rounds} round${T.d.settings.rounds>1?'s':''}`;
-  app().innerHTML={setup:tSetupHTML,players:tPlayersHTML,draw:tDrawHTML,scores:tScoresHTML,results:tResultsHTML}[T.tab]();
+  app().innerHTML={setup:tSetupHTML,players:tPlayersHTML,flights:tFlightsHTML,draw:tDrawHTML,scores:tScoresHTML,results:tResultsHTML}[T.tab]();
   if(T.tab==='scores'){ const ins=[...document.querySelectorAll('.card-grid input')]; const e=ins.find(i=>!i.value); if(e) e.focus(); }
 }
 
@@ -490,10 +513,10 @@ function tPlayersHTML(){
       <td><input list="tpnames" style="width:170px;padding:6px" placeholder="—" value="${esc(pName(p.partner))}" onchange="tSetPartnerName('${p.id}',this.value)"></td>
       <td><button class="btn small danger" onclick="tRemovePlayer('${p.id}')">Remove</button></td></tr>`;
   const head=`<tr><th>#</th><th>Name</th><th>${mixed?'M/F':'M/F'}</th><th>Index</th><th>Flight</th>${anySk?'<th>Skins</th>':''}<th>Paid</th><th>Plays with</th><th></th></tr>`;
-  h+=`<div class="card"><p class="muted" style="margin-top:0">${T.d.flights?'Flights are set (scores have been entered) and stay the same for the whole tournament.':'Flights are made by handicap'+(mixed?' (women in their own Ladies flight)':'')+' and are set once round 1 scores are entered.'}</p>
+  h+=`<div class="card"><p class="muted" style="margin-top:0">${T.d.flights?'Flights are set and stay the same for the whole tournament. To change them, go to Flights.':'Flights are made by handicap'+(mixed?' (women in their own Ladies flight)':'')+' and are set once round 1 scores are entered.'}</p>
     <datalist id="tpnames">${roster.map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist>
     <div style="overflow-x:auto"><table>${head}${field.map((p,i)=>row(p,i,false)).join('')}</table></div>
-    ${T.d.flights?`<br><button class="btn ghost" onclick="if(confirm('Make the flights again by handicap?')){T.d.flights=null;tFreezeFlights();tSave();tRender()}">Re-make Flights</button>`:''}</div>`;
+    <br><button class="btn ghost" onclick="tGo('flights')">See Flights ▶</button></div>`;
   if(wait.length) h+=`<h2>Waiting list (${wait.length})</h2><div class="card"><p class="muted" style="margin-top:0">The tournament is full (${s.maxPlayers} players). When someone is removed, the first one here moves in by himself.</p>
     <div style="overflow-x:auto"><table>${head}${wait.map((p,i)=>row(p,i,true)).join('')}</table></div></div>`;
   setTimeout(tDrawDir,0);
