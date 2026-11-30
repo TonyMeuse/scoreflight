@@ -348,8 +348,7 @@ function tListHTML(){
       <button class="btn big" onclick="tNewForm()">+ New Tournament</button></div><br>
     <div id="tnew"></div>
     ${mine.length?`<div class="card tlist">${mine.map(t=>`<div class="row" style="align-items:center;margin-bottom:10px">
-        <button class="btn big ghost" style="flex:1;text-align:left" onclick="tOpenMine('${t.id}')">🏆 ${esc(t.name)} <span class="muted">${t.year||''}</span></button>
-        <button class="btn ghost" onclick="tAgain('${t.id}')">Run Again Next Year</button></div>`).join('')}</div>`
+        <button class="btn big ghost" style="flex:1;text-align:left" onclick="tOpenMine('${t.id}')">🏆 ${esc(t.name)} <span class="muted">${t.year||''}</span></button></div>`).join('')}</div>`
       :'<div class="card empty">No tournaments yet. Press <b>+ New Tournament</b> to start one.</div>'}
     <p class="muted">Each tournament has its own access code. A tournament manager opens it from the start screen with <b>Open a Tournament</b>, without your login.</p>`;
 }
@@ -376,7 +375,6 @@ async function tCreate(fromId){
   if(error){ console.error(error); return alert('Could not create the tournament. Please check the internet.'); }
   await tOpenMine(id);
 }
-async function tAgain(id){ const t=T.list.find(x=>x.id===id); tNewForm(t.name,(t.year||new Date().getFullYear())+1,id); window.scrollTo(0,0); }
 async function tOpenMine(id){ app().innerHTML='<div class="card empty">Opening…</div>';
   const r=await tOpen(id,''); if(r.error) return alert('Could not open the tournament.');
   T.view='t'; T.tab='setup'; tRender(); }
