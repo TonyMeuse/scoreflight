@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261130175904';</script>
+<script>window.APP_VERSION='20261130180337';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -236,7 +236,7 @@ function payPopup(o){
     ${quick?`<div style="margin-bottom:18px;font-weight:700;color:${P?'#1f6b3a':'#b42318'}">${P?'✓ Paid':'Not paid yet'}</div>${seg('p','✓ Paid','Not paid',P)}`
     :`${lbl('Paid?')}${seg('p','✓ Paid','Not paid',P)}
       ${withSk?lbl('Skins game?')+seg('s','In the skins','Out (no skins)',K):''}
-      ${withDv?lbl('Division (pick 1 or 2)')+`<div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap">${POP_DIVS.map(([k,l])=>`<button class="btn ${D.includes(k)?'':'ghost'}" style="flex:1;min-width:120px" data-k="d" data-v="${k}">${D.includes(k)?'✓ ':''}${l}</button>`).join('')}</div>
+      ${withDv?lbl('Division (pick 1 or 2)')+`<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:6px">${POP_DIVS.map(([k,l])=>`<button class="btn ${D.includes(k)?'':'ghost'}" style="width:100%;white-space:nowrap" data-k="d" data-v="${k}">${D.includes(k)?'✓ ':''}${l}</button>`).join('')}</div>
         <div style="min-height:20px;margin-bottom:10px;color:#b42318;font-weight:700;font-size:.9rem">${msg}</div>`:''}
       <button class="btn big" style="width:100%" data-k="done">Done</button>`}
     <button class="btn ghost" style="margin-top:8px;width:100%" data-k="x">Cancel</button></div>`;
