@@ -268,16 +268,20 @@ function tResults(upto){
       skins.push({round:r+1,holes,value,pot,players:sp.length}); }
     out.flights.push({name,rows,awards,purse,skins});
   });
-  // par 3 skins: the whole field, every par 3 of every round. Like the men's league, a hole nobody wins
-  // outright keeps its money on that same hole for the next round, until someone wins it.
-  if(s.par3Skins){ const all=Object.keys(P).filter(tInSkins), carry={}, carrySkins={};
-    for(let r=0;r<upto;r++) tPar3s(r).forEach(h=>{
-      const cin=carry[h]||0, base=s.skinsMoney?(+s.par3Fee||0)*all.length:0, pot=base+cin, worth=1+(carrySkins[h]||0);
-      const hs=all.map(id=>({id,v:tHole(r,id,h)})).filter(x=>x.v>0); let low=null,winner=null,tied=0;
-      if(hs.length){ low=Math.min(...hs.map(x=>x.v)); const at=hs.filter(x=>x.v===low); tied=at.length; if(tied===1) winner=at[0].id; }
-      out.par3.push({round:r+1,hole:h+1,base,carryIn:cin,pot,worth,low,tied,winner,name:winner?P[winner].name:null});
-      if(winner){ pay(winner,'par3',pot); carry[h]=0; carrySkins[h]=0; } else { carry[h]=pot; carrySkins[h]=worth; } });
-    out.par3Left=Object.values(carry).reduce((a,b)=>a+b,0); out.par3LeftSkins=Object.values(carrySkins).reduce((a,b)=>a+b,0); }
+  // par 3 skins: the whole field, every par 3 of every round. In a tournament all the money must be won:
+  // the whole par 3 pot is split equally among the par 3 skins won outright (a tie = no skin, nothing carries).
+  // If, at the end, nobody won a single par 3 skin, the pot is split among the golfers tied for low on the last par 3.
+  if(s.par3Skins){ const all=Object.keys(P).filter(tInSkins), base=s.skinsMoney?(+s.par3Fee||0)*all.length:0; let total=0;
+    for(let r=0;r<upto;r++) tPar3s(r).forEach(h=>{ total+=base;
+      const hs=all.map(id=>({id,v:tHole(r,id,h)})).filter(x=>x.v>0); let low=null,winner=null,tied=0,at=[];
+      if(hs.length){ low=Math.min(...hs.map(x=>x.v)); at=hs.filter(x=>x.v===low).map(x=>x.id); tied=at.length; if(tied===1) winner=at[0]; }
+      out.par3.push({round:r+1,hole:h+1,base,carryIn:0,pot:null,worth:1,low,tied,winner,at,name:winner?P[winner].name:null}); });
+    const wins=out.par3.filter(p=>p.winner), value=wins.length?total/wins.length:0;
+    wins.forEach(p=>{ p.pot=s.skinsMoney?value:null; pay(p.winner,'par3',value); });
+    out.par3Pot=total; out.par3Value=value; out.par3Left=0; out.par3LeftSkins=0;
+    if(!wins.length&&total){ const last=[...out.par3].reverse().find(p=>p.tied>1);
+      if(upto===s.rounds&&last){ const each=total/last.tied; last.at.forEach(id=>pay(id,'par3',each)); out.par3Split={round:last.round,hole:last.hole,names:last.at.map(id=>P[id].name),each}; }
+      else out.par3Left=total; } }
   return out;
 }
 
@@ -449,7 +453,7 @@ function tSetupHTML(){
       <label>Flight skins</label>${seg([['off','Off'],['all','All holes'],['nopar3','No par 3s']],s.flightSkins||'off',"tSetS.bind(null,'flightSkins')")}
       <p class="muted">Gross skins inside each flight, each round. A tie means nobody wins the hole.${s.flightSkins==='nopar3'?' The par 3s are skipped (like the men\'s league).':''}</p>
       <label>Par 3 skins</label>${seg([['off','Off'],['on','On']],s.par3Skins?'on':'off',"tSetB.bind(null,'par3Skins')")}
-      <p class="muted" style="margin-bottom:0">Each par 3 is a skin for the whole field (all flights). If nobody wins it outright, the money stays on that hole for the next round (like the men's league), until someone wins it.
+      <p class="muted" style="margin-bottom:0">Each par 3 is a skin for the whole field (all flights). A tie means no skin. All the par 3 money is won: at the end, the whole par 3 pot is split equally among the par 3 skins won outright. If nobody wins a single one, it is split among the golfers tied for low on the last par 3.
         ${s.flightSkins!=='off'||s.par3Skins?'<br>Everyone is in skins; untick a golfer on the Players page to take him out.':''}</p></div>
     ${(()=>{ const fsOn=s.flightSkins&&s.flightSkins!=='off', skOn=fsOn||s.par3Skins, skM=skOn&&s.skinsMoney, n=s.rounds;
       let h=`<h2>Money</h2><div class="card"><label>Stroke play prizes</label>${seg([['off','Donated prizes (no money)'],['on','Money prizes']],s.purse?'on':'off','tSetPurse')}
@@ -723,10 +727,13 @@ function tFlightSkinsHTML(f){ const s=T.d.settings; if(!f.skins.length) return '
     ?x.holes.map(o=>`#${o.hole} ${esc(o.name)} (${o.low})`).join(' · ')+(s.skinsMoney&&x.value?` – <b>${money(x.value)}</b> each`:'')
     :`<span class="muted">no skins won${s.skinsMoney&&x.pot?` (${money(x.pot)} not paid out)`:''}</span>`}</p>`).join('')}`; }
 function tPar3HTML(R){ const s=T.d.settings; if(!s.par3Skins||!R.par3.length) return '';
-  return `<h2>Par 3 skins</h2><div class="card"><table><tr>${s.rounds>1?'<th>Round</th>':''}<th>Hole</th>${s.skinsMoney?'<th class="num">This hole</th><th class="num">Carried in</th>':''}<th class="num">${s.skinsMoney?'Skin worth':'Skins'}</th><th>Winner</th></tr>
-    ${R.par3.map(p=>`<tr>${s.rounds>1?`<td>${p.round}</td>`:''}<td><b>#${p.hole}</b></td>${s.skinsMoney?`<td class="num">${money(p.base)}</td><td class="num">${money(p.carryIn)}</td>`:''}
-      <td class="num">${s.skinsMoney?`<b>${money(p.pot)}</b>`:p.worth}</td><td>${p.winner?`<b>${esc(p.name)}</b> (${p.low})`:`<span class="muted">${p.tied?p.tied+' tied at '+p.low+' – carries to next round':'no scores'}</span>`}</td></tr>`).join('')}</table>
-    ${R.par3Left?`<p style="margin-bottom:0"><b>${money(R.par3Left)}</b> is still not won${R.upto===s.rounds?' at the end of the tournament':''}.</p>`:(!s.skinsMoney&&R.par3LeftSkins?`<p style="margin-bottom:0">${R.par3LeftSkins} skin${R.par3LeftSkins>1?'s are':' is'} still not won.</p>`:'')}</div>`; }
+  const won=R.par3.filter(p=>p.winner).length;
+  return `<h2>Par 3 skins</h2><div class="card">
+    ${s.skinsMoney?`<p style="margin-top:0">Par 3 pot: <b>${money(R.par3Pot)}</b>${won?` ÷ ${won} skin${won>1?'s':''} won = <b>${money(R.par3Value)}</b> each.`:'.'} All the money is won: a tie means no skin, and the pot is shared by the par 3 skins that are won.</p>`:''}
+    <table><tr>${s.rounds>1?'<th>Round</th>':''}<th>Hole</th><th>Winner</th>${s.skinsMoney?'<th class="num">Skin worth</th>':''}</tr>
+    ${R.par3.map(p=>`<tr>${s.rounds>1?`<td>${p.round}</td>`:''}<td><b>#${p.hole}</b></td><td>${p.winner?`<b>${esc(p.name)}</b> (${p.low})`:`<span class="muted">${p.tied?p.tied+' tied at '+p.low+' – no skin':'no scores'}</span>`}</td>${s.skinsMoney?`<td class="num">${p.winner?`<b>${money(p.pot)}</b>`:''}</td>`:''}</tr>`).join('')}</table>
+    ${R.par3Split?`<p style="margin-bottom:0">Nobody won a par 3 skin outright, so the pot is split among the ${R.par3Split.names.length} golfers tied for low on the last par 3 (round ${R.par3Split.round}, #${R.par3Split.hole}): ${R.par3Split.names.map(esc).join(', ')} – <b>${money(R.par3Split.each)}</b> each.</p>`:''}
+    ${R.par3Left?`<p style="margin-bottom:0"><b>${money(R.par3Left)}</b>: no par 3 skin won yet. It goes to the par 3 skins won in the next round${s.rounds>1?'s':''}.</p>`:''}</div>`; }
 function tMoneyHTML(R){ const s=T.d.settings; const list=Object.values(R.payouts).sort((a,b)=>b.total-a.total); if(!list.length) return '';
   const fsOn=s.flightSkins&&s.flightSkins!=='off'&&s.skinsMoney;
   return `<h2>Money</h2><div class="card"><table><tr><th>Golfer</th>${s.purse?'<th class="num">Prizes</th>':''}${fsOn?'<th class="num">Flight skins</th>':''}${s.par3Skins&&s.skinsMoney?'<th class="num">Par 3 skins</th>':''}<th class="num">Total</th></tr>
