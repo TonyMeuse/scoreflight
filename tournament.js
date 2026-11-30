@@ -145,13 +145,14 @@ function tNewRound(i){ return {date:'',course:null,draw:{mode:'none',size:4,firs
 function tDefault(name,year){ return {v:1,name,year,
   // Money (purse on): entryFee = what each golfer pays; prizeFee = gross & net prizes (whole tournament);
   // skinsFee = flight skins, each round; par3Fee = each par 3 skin, each round. The rest is kept by the club.
-  settings:{rounds:1,mode:'both',places:3,hcpMethod:'index',tieFirst:'cardoff',tieRule:'cardoff',purse:false,entryFee:0,prizeFee:0,pct:{1:[100],2:[60,40],3:[50,30,20]},
+  settings:{rounds:1,mode:'both',places:3,hcpMethod:'index',tieFirst:'cardoff',tieRule:'cardoff',purse:false,skinsMoney:false,entryFee:0,prizeFee:0,pct:{1:[100],2:[60,40],3:[50,30,20]},
     flightSkins:'off',skinsFee:0,par3Skins:false,par3Fee:0},
   rounds:[tNewRound(0)],players:{},together:[],flights:null,prizes:{},playoff:{},pubResults:false}; }
 function tNormalize(d){ const def=tDefault(d.name,d.year);
   // older tournaments: "skins" on/off became flight skins on every hole; the old entry fee was all prize money
   if(d.settings&&d.settings.flightSkins===undefined) d.settings.flightSkins=d.settings.skins?'all':'off';
   if(d.settings&&d.settings.prizeFee===undefined) d.settings.prizeFee=d.settings.entryFee||0;
+  if(d.settings&&d.settings.skinsMoney===undefined) d.settings.skinsMoney=!!d.settings.purse;
   for(const k in def) if(d[k]===undefined) d[k]=def[k];
   for(const k in def.settings) if(d.settings[k]===undefined) d.settings[k]=def.settings[k];
   while(d.rounds.length<d.settings.rounds) d.rounds.push(tNewRound(d.rounds.length));
@@ -179,7 +180,7 @@ function tRoundsPlayed(){ let k=0; T.d.rounds.slice(0,T.d.settings.rounds).forEa
 function tResults(upto){
   const s=tS(), P=Object.fromEntries(tPlayers(0).map(p=>[p.id,p])), fl=tFlights(), out={upto,flights:[],warnings:[],playoffs:[],par3:[],payouts:{}};
   const pct=s.pct[s.places]||[], split=s.purse&&s.tieRule==='split';
-  const pay=(id,k,amt)=>{ if(!s.purse||!amt) return; const p=out.payouts[id]||(out.payouts[id]={name:P[id].name,prize:0,skins:0,par3:0,total:0}); p[k]+=amt; p.total+=amt; };
+  const pay=(id,k,amt)=>{ if(!amt) return; const p=out.payouts[id]||(out.payouts[id]={name:P[id].name,prize:0,skins:0,par3:0,total:0}); p[k]+=amt; p.total+=amt; };
   fl.forEach((ids,fi)=>{
     const name=tFlightName(fi);
     const rows=ids.filter(id=>P[id]).map(id=>{
@@ -211,7 +212,7 @@ function tResults(upto){
     if(s.flightSkins&&s.flightSkins!=='off') for(let r=0;r<upto;r++){ const holes=[], sp=ids.filter(tInSkins), skip=new Set(s.flightSkins==='nopar3'?tPar3s(r):[]);
       for(let h=0;h<18;h++){ if(skip.has(h)) continue; const hs=sp.map(id=>({id,v:tHole(r,id,h)})).filter(x=>x.v>0); if(!hs.length) continue;
         const low=Math.min(...hs.map(x=>x.v)), at=hs.filter(x=>x.v===low); if(at.length===1) holes.push({hole:h+1,low,id:at[0].id,name:P[at[0].id].name}); }
-      const pot=s.purse?(+s.skinsFee||0)*sp.length:0, value=holes.length?pot/holes.length:0; holes.forEach(o=>pay(o.id,'skins',value));
+      const pot=s.skinsMoney?(+s.skinsFee||0)*sp.length:0, value=holes.length?pot/holes.length:0; holes.forEach(o=>pay(o.id,'skins',value));
       skins.push({round:r+1,holes,value,pot,players:sp.length}); }
     out.flights.push({name,rows,awards,purse,skins});
   });
@@ -219,7 +220,7 @@ function tResults(upto){
   // outright keeps its money on that same hole for the next round, until someone wins it.
   if(s.par3Skins){ const all=Object.keys(P).filter(tInSkins), carry={}, carrySkins={};
     for(let r=0;r<upto;r++) tPar3s(r).forEach(h=>{
-      const cin=carry[h]||0, base=s.purse?(+s.par3Fee||0)*all.length:0, pot=base+cin, worth=1+(carrySkins[h]||0);
+      const cin=carry[h]||0, base=s.skinsMoney?(+s.par3Fee||0)*all.length:0, pot=base+cin, worth=1+(carrySkins[h]||0);
       const hs=all.map(id=>({id,v:tHole(r,id,h)})).filter(x=>x.v>0); let low=null,winner=null,tied=0;
       if(hs.length){ low=Math.min(...hs.map(x=>x.v)); const at=hs.filter(x=>x.v===low); tied=at.length; if(tied===1) winner=at[0].id; }
       out.par3.push({round:r+1,hole:h+1,base,carryIn:cin,pot,worth,low,tied,winner,name:winner?P[winner].name:null});
@@ -369,20 +370,24 @@ function tSetupHTML(){
       <label>Par 3 skins</label>${seg([['off','Off'],['on','On']],s.par3Skins?'on':'off',"tSetB.bind(null,'par3Skins')")}
       <p class="muted" style="margin-bottom:0">Each par 3 is a skin for the whole field (all flights). If nobody wins it outright, the money stays on that hole for the next round (like the men's league), until someone wins it.
         ${s.flightSkins!=='off'||s.par3Skins?'<br>Everyone is in skins; untick a golfer on the Players page to take him out.':''}</p></div>
-    <h2>Prize money</h2><div class="card"><label>Purse</label>${seg([['off','Off – donated prizes'],['on','On – money prizes']],s.purse?'on':'off','tSetPurse')}
-      ${s.purse?(()=>{ const fsOn=s.flightSkins&&s.flightSkins!=='off', n=s.rounds;
-        const p3n=d.rounds.slice(0,n).reduce((a,r)=>a+(r.course?r.course.pars.filter(x=>+x===3).length:4),0);
-        const used=(+s.prizeFee||0)+(fsOn?(+s.skinsFee||0)*n:0)+(s.par3Skins?(+s.par3Fee||0)*p3n:0), left=(+s.entryFee||0)-used;
-        const parts=[`${money(+s.prizeFee||0)} gross &amp; net prizes`]; if(fsOn) parts.push(`${money(+s.skinsFee||0)} flight skins${n>1?' × '+n+' rounds':''}`); if(s.par3Skins) parts.push(`${money(+s.par3Fee||0)} × ${p3n} par 3s`);
-        return `<br><div class="row"><div><label>Entry fee per golfer ($)</label><input type="number" min="0" step="1" value="${s.entryFee||0}" style="width:150px" onchange="tSetNum('entryFee',this.value)"></div>
-          <div><label>Gross &amp; net prizes ($)</label><input type="number" min="0" step="0.5" value="${s.prizeFee||0}" style="width:150px" onchange="tSetNum('prizeFee',this.value)"></div>
-          ${fsOn?`<div><label>Flight skins, each round ($)</label><input type="number" min="0" step="0.5" value="${s.skinsFee||0}" style="width:150px" onchange="tSetNum('skinsFee',this.value)"></div>`:''}
-          ${s.par3Skins?`<div><label>Each par 3 skin ($)</label><input type="number" min="0" step="0.5" value="${s.par3Fee||0}" style="width:150px" onchange="tSetNum('par3Fee',this.value)"></div>`:''}</div>
-          <p style="margin-bottom:0">Each golfer pays <b>${money(+s.entryFee||0)}</b>: ${parts.join(' + ')} = <b>${money(used)}</b> paid out.
-            ${left>0.004?`<b>${money(left)}</b> is not paid out (kept by the club).`:left<-0.004?`<b style="color:var(--red)">That's ${money(-left)} more than the entry fee.</b>`:''}</p>
-          <br><label>Percentage for each place (must add up to 100)</label><div class="row">${pctRow}</div>
-          <p class="muted" style="margin-bottom:0">Prizes and flight skins are paid inside each flight, from that flight's own golfers${s.mode==='both'?'; prize money is split 50/50 between gross and net':''}.</p>`; })()
-        :'<p class="muted" style="margin-bottom:0">No money anywhere. Type the donated prizes on the Results page; they print with the results. Skins winners are still listed.</p>'}</div>
+    ${(()=>{ const fsOn=s.flightSkins&&s.flightSkins!=='off', skOn=fsOn||s.par3Skins, skM=skOn&&s.skinsMoney, n=s.rounds;
+      let h=`<h2>Money</h2><div class="card"><label>Stroke play prizes</label>${seg([['off','Donated prizes (no money)'],['on','Money prizes']],s.purse?'on':'off','tSetPurse')}
+        ${skOn?`<br><label>Skins</label>${seg([['off','For fun (no money)'],['on','Money']],s.skinsMoney?'on':'off',"tSetB.bind(null,'skinsMoney')")}`:''}`;
+      if(!s.purse&&!skM) return h+`<p class="muted" style="margin-bottom:0">No money anywhere. Type the donated prizes on the Results page; they print with the results.${skOn?' Skins winners are still listed.':''}</p></div>`;
+      const p3n=d.rounds.slice(0,n).reduce((a,r)=>a+(r.course?r.course.pars.filter(x=>+x===3).length:4),0);
+      const used=(s.purse?(+s.prizeFee||0):0)+(skM&&fsOn?(+s.skinsFee||0)*n:0)+(skM&&s.par3Skins?(+s.par3Fee||0)*p3n:0), left=(+s.entryFee||0)-used;
+      const parts=[]; if(s.purse) parts.push(`${money(+s.prizeFee||0)} gross &amp; net prizes`); if(skM&&fsOn) parts.push(`${money(+s.skinsFee||0)} flight skins${n>1?' × '+n+' rounds':''}`); if(skM&&s.par3Skins) parts.push(`${money(+s.par3Fee||0)} × ${p3n} par 3s`);
+      const who=s.purse?'Each golfer pays':'Each golfer in skins pays';
+      return h+`<br><div class="row"><div><label>${s.purse?'Entry fee per golfer ($)':'Skins fee per golfer ($)'}</label><input type="number" min="0" step="1" value="${s.entryFee||0}" style="width:150px" onchange="tSetNum('entryFee',this.value)"></div>
+          ${s.purse?`<div><label>Gross &amp; net prizes ($)</label><input type="number" min="0" step="0.5" value="${s.prizeFee||0}" style="width:150px" onchange="tSetNum('prizeFee',this.value)"></div>`:''}
+          ${skM&&fsOn?`<div><label>Flight skins, each round ($)</label><input type="number" min="0" step="0.5" value="${s.skinsFee||0}" style="width:150px" onchange="tSetNum('skinsFee',this.value)"></div>`:''}
+          ${skM&&s.par3Skins?`<div><label>Each par 3 skin ($)</label><input type="number" min="0" step="0.5" value="${s.par3Fee||0}" style="width:150px" onchange="tSetNum('par3Fee',this.value)"></div>`:''}</div>
+          <p style="margin-bottom:0">${who} <b>${money(+s.entryFee||0)}</b>: ${parts.join(' + ')} = <b>${money(used)}</b> paid out.
+            ${left>0.004?`<b>${money(left)}</b> is not paid out (kept by the club).`:left<-0.004?`<b style="color:var(--red)">That's ${money(-left)} more than the ${s.purse?'entry':'skins'} fee.</b>`:''}</p>
+          ${s.purse&&skM?'<p class="muted" style="margin-bottom:0">Golfers who are not in skins pay only the prize part.</p>':''}
+          ${!s.purse?'<p class="muted" style="margin-bottom:0">Stroke play prizes are donated: type them on the Results page. Golfers who are not in skins pay nothing extra.</p>':''}
+          ${s.purse?`<br><label>Percentage for each place (must add up to 100)</label><div class="row">${pctRow}</div>`:''}
+          <p class="muted" style="margin-bottom:0">${s.purse?'Prizes'+(skM&&fsOn?' and flight skins':''):'Flight skins'} are paid inside each flight, from that flight's own golfers${s.purse&&s.mode==='both'?'; prize money is split 50/50 between gross and net':''}.</p></div>`; })()}
     <h2>Access code</h2><div class="card">${T.codeOpen
       ?`<p class="muted" style="margin-top:0">Type the new code. The tournament manager will need it to open this tournament.</p>
       <div class="row"><div><label>New access code</label><span class="pwwrap"><input id="tNewCode" type="password" style="width:260px;padding-right:64px" autocomplete="off"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span></div>
@@ -540,17 +545,17 @@ function tResultsHTML(){
 }
 function tFlightSkinsHTML(f){ const s=T.d.settings; if(!f.skins.length) return '';
   return `<h3 style="margin-top:14px">Flight skins</h3>${f.skins.map(x=>`<p style="margin:4px 0">${s.rounds>1?`<b>Round ${x.round}:</b> `:''}${x.holes.length
-    ?x.holes.map(o=>`#${o.hole} ${esc(o.name)} (${o.low})`).join(' · ')+(s.purse&&x.value?` – <b>${money(x.value)}</b> each`:'')
-    :`<span class="muted">no skins won${s.purse&&x.pot?` (${money(x.pot)} not paid out)`:''}</span>`}</p>`).join('')}`; }
+    ?x.holes.map(o=>`#${o.hole} ${esc(o.name)} (${o.low})`).join(' · ')+(s.skinsMoney&&x.value?` – <b>${money(x.value)}</b> each`:'')
+    :`<span class="muted">no skins won${s.skinsMoney&&x.pot?` (${money(x.pot)} not paid out)`:''}</span>`}</p>`).join('')}`; }
 function tPar3HTML(R){ const s=T.d.settings; if(!s.par3Skins||!R.par3.length) return '';
-  return `<h2>Par 3 skins</h2><div class="card"><table><tr>${s.rounds>1?'<th>Round</th>':''}<th>Hole</th>${s.purse?'<th class="num">This hole</th><th class="num">Carried in</th>':''}<th class="num">${s.purse?'Skin worth':'Skins'}</th><th>Winner</th></tr>
-    ${R.par3.map(p=>`<tr>${s.rounds>1?`<td>${p.round}</td>`:''}<td><b>#${p.hole}</b></td>${s.purse?`<td class="num">${money(p.base)}</td><td class="num">${money(p.carryIn)}</td>`:''}
-      <td class="num">${s.purse?`<b>${money(p.pot)}</b>`:p.worth}</td><td>${p.winner?`<b>${esc(p.name)}</b> (${p.low})`:`<span class="muted">${p.tied?p.tied+' tied at '+p.low+' – carries to next round':'no scores'}</span>`}</td></tr>`).join('')}</table>
-    ${R.par3Left?`<p style="margin-bottom:0"><b>${money(R.par3Left)}</b> is still not won${R.upto===s.rounds?' at the end of the tournament':''}.</p>`:(!s.purse&&R.par3LeftSkins?`<p style="margin-bottom:0">${R.par3LeftSkins} skin${R.par3LeftSkins>1?'s are':' is'} still not won.</p>`:'')}</div>`; }
-function tMoneyHTML(R){ const s=T.d.settings; if(!s.purse) return ''; const list=Object.values(R.payouts).sort((a,b)=>b.total-a.total); if(!list.length) return '';
-  const fsOn=s.flightSkins&&s.flightSkins!=='off';
-  return `<h2>Money</h2><div class="card"><table><tr><th>Golfer</th><th class="num">Prizes</th>${fsOn?'<th class="num">Flight skins</th>':''}${s.par3Skins?'<th class="num">Par 3 skins</th>':''}<th class="num">Total</th></tr>
-    ${list.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="num">${p.prize?money(p.prize):''}</td>${fsOn?`<td class="num">${p.skins?money(p.skins):''}</td>`:''}${s.par3Skins?`<td class="num">${p.par3?money(p.par3):''}</td>`:''}<td class="num money"><b>${money(p.total)}</b></td></tr>`).join('')}</table></div>`; }
+  return `<h2>Par 3 skins</h2><div class="card"><table><tr>${s.rounds>1?'<th>Round</th>':''}<th>Hole</th>${s.skinsMoney?'<th class="num">This hole</th><th class="num">Carried in</th>':''}<th class="num">${s.skinsMoney?'Skin worth':'Skins'}</th><th>Winner</th></tr>
+    ${R.par3.map(p=>`<tr>${s.rounds>1?`<td>${p.round}</td>`:''}<td><b>#${p.hole}</b></td>${s.skinsMoney?`<td class="num">${money(p.base)}</td><td class="num">${money(p.carryIn)}</td>`:''}
+      <td class="num">${s.skinsMoney?`<b>${money(p.pot)}</b>`:p.worth}</td><td>${p.winner?`<b>${esc(p.name)}</b> (${p.low})`:`<span class="muted">${p.tied?p.tied+' tied at '+p.low+' – carries to next round':'no scores'}</span>`}</td></tr>`).join('')}</table>
+    ${R.par3Left?`<p style="margin-bottom:0"><b>${money(R.par3Left)}</b> is still not won${R.upto===s.rounds?' at the end of the tournament':''}.</p>`:(!s.skinsMoney&&R.par3LeftSkins?`<p style="margin-bottom:0">${R.par3LeftSkins} skin${R.par3LeftSkins>1?'s are':' is'} still not won.</p>`:'')}</div>`; }
+function tMoneyHTML(R){ const s=T.d.settings; const list=Object.values(R.payouts).sort((a,b)=>b.total-a.total); if(!list.length) return '';
+  const fsOn=s.flightSkins&&s.flightSkins!=='off'&&s.skinsMoney;
+  return `<h2>Money</h2><div class="card"><table><tr><th>Golfer</th>${s.purse?'<th class="num">Prizes</th>':''}${fsOn?'<th class="num">Flight skins</th>':''}${s.par3Skins&&s.skinsMoney?'<th class="num">Par 3 skins</th>':''}<th class="num">Total</th></tr>
+    ${list.map(p=>`<tr><td><b>${esc(p.name)}</b></td>${s.purse?`<td class="num">${p.prize?money(p.prize):''}</td>`:''}${fsOn?`<td class="num">${p.skins?money(p.skins):''}</td>`:''}${s.par3Skins&&s.skinsMoney?`<td class="num">${p.par3?money(p.par3):''}</td>`:''}<td class="num money"><b>${money(p.total)}</b></td></tr>`).join('')}</table></div>`; }
 function tSetPrize(fi,cat,place,v){ const p=T.d.prizes; p[fi]=p[fi]||{}; p[fi][cat]=p[fi][cat]||{}; p[fi][cat][place]=v.trim(); tSave(); }
 function tPrintResults(upto){ const R=tResults(upto), s=T.d.settings;
   const html=R.flights.map(f=>{ const aw=Object.fromEntries(f.awards.map(a=>[a.id,a])), sk=s.mode==='gross'?'totG':'totN';
@@ -565,13 +570,13 @@ function tPublicCopy(){
   const d=T.d, s=d.settings, played=tRoundsPlayed(), P=Object.fromEntries(tPlayers(0).map(p=>[p.id,p]));
   const pub={name:d.name,year:d.year,rounds:d.rounds.slice(0,s.rounds).map((r,i)=>({date:r.date,course:r.course?r.course.name:'',
       draw:r.draw.published&&r.draw.mode!=='none'&&r.draw.groups?{mode:r.draw.mode,groups:r.draw.groups.map((g,gi)=>({label:drawLabel(r.draw,gi,r.draw.groups.length),players:g.filter(id=>P[id]).map(id=>({name:P[id].name,gcn:P[id].gcn}))}))}:null})),
-    settings:{mode:s.mode,places:s.places,rounds:s.rounds,purse:!!s.purse,flightSkins:s.flightSkins||'off',par3Skins:!!s.par3Skins},results:null};
+    settings:{mode:s.mode,places:s.places,rounds:s.rounds,purse:!!s.purse,skinsMoney:!!s.skinsMoney,flightSkins:s.flightSkins||'off',par3Skins:!!s.par3Skins},results:null};
   if(d.pubResults&&played){ const R=tResults(played);
     pub.results={upto:played,final:played===s.rounds,flights:R.flights.map(f=>({name:f.name,rows:f.rows.map(r=>({name:r.name,gcn:r.gcn,rounds:r.rounds.map(x=>x?{gross:x.gross,net:x.net}:null),totG:r.complete?r.totG:null,totN:r.complete?r.totN:null})),
       awards:f.awards.map(a=>({gcn:P[a.id].gcn,name:a.name,place:a.place,cat:a.cat,prize:a.prize||'',amount:s.purse?a.amount:0})),
-      skins:f.skins.map(x=>({round:x.round,value:s.purse?x.value:0,holes:x.holes.map(o=>({hole:o.hole,low:o.low,name:o.name,gcn:P[o.id].gcn}))}))})),
+      skins:f.skins.map(x=>({round:x.round,value:s.skinsMoney?x.value:0,holes:x.holes.map(o=>({hole:o.hole,low:o.low,name:o.name,gcn:P[o.id].gcn}))}))})),
       // par 3 skins: winners only show what they won; a hole nobody won says "No skin" (carry-over money stays off the phones)
-      par3:R.par3.map(p=>({round:p.round,hole:p.hole,name:p.name,gcn:p.winner?P[p.winner].gcn:null,low:p.winner?p.low:null,pot:p.winner&&s.purse?p.pot:null}))}; }
+      par3:R.par3.map(p=>({round:p.round,hole:p.hole,name:p.name,gcn:p.winner?P[p.winner].gcn:null,low:p.winner?p.low:null,pot:p.winner&&s.skinsMoney?p.pot:null}))}; }
   return pub;
 }
 async function tPublish(what){
