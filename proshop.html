@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pro Shop Registration</title>
+<link rel="icon" href="admin-icon-192.png">
+<link rel="apple-touch-icon" href="admin-icon-512.png">
+<link rel="manifest" href="proshop.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Pro Shop">
+<meta name="application-name" content="Pro Shop">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>window.APP_VERSION='20261129223359';</script>
+<script src="update-check.js"></script>
+<script src="config.js"></script>
+<style>
+  :root{
+    --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
+    --gold:#c99a2e; --gold-light:#fff6e0; --red:#b3261e; --red-light:#fbe9e7;
+    --ink:#1b1f1c; --muted:#5b665e; --line:#cfd8d1; --bg:#f4f6f3; --card:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html{font-size:20px}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.4}
+  header{background:var(--green);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header h1{margin:0;font-size:1.35rem;flex:1}
+  header .who{opacity:.85;font-size:.9rem}
+  main{max-width:1150px;margin:0 auto;padding:18px 16px 60px}
+  h2{margin:26px 0 10px;font-size:1.25rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+  .muted{color:var(--muted)}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+  label{display:block;font-weight:700;margin:0 0 6px}
+  input,select{font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  input:focus,select:focus{outline:none;border-color:var(--green)}
+  .btn{font:inherit;font-weight:700;border:2px solid var(--green);background:var(--green);color:#fff;border-radius:12px;padding:10px 16px;cursor:pointer}
+  .btn.big{font-size:1.05rem;padding:13px 20px}
+  .btn.ghost{background:#fff;color:var(--green)}
+  .btn.small{padding:6px 12px;font-size:.9rem}
+  .btn.danger{border-color:var(--red);background:#fff;color:var(--red)}
+  .btn.gold{border-color:var(--gold);background:var(--gold)}
+  table{border-collapse:collapse;width:100%}
+  th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:.85rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:.85rem;font-weight:700;background:var(--green-light);color:var(--green-dark)}
+  .pill.no{background:var(--red-light);color:var(--red)}
+  .pill.gold{background:var(--gold-light);color:#7a5a12}
+  .warn{background:var(--gold-light);border:2px solid var(--gold);border-radius:14px;padding:12px 16px;margin-bottom:14px}
+  .bad{background:var(--red-light);border:2px solid var(--red);border-radius:14px;padding:12px 16px;margin-bottom:14px}
+  .res{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .res .nm{font-weight:700}
+  .stats{display:flex;gap:12px;flex-wrap:wrap}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 16px;min-width:130px}
+  .stat b{display:block;font-size:1.6rem}
+  .tlist button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;margin-bottom:10px;gap:10px}
+  label.tick{display:flex;align-items:center;gap:6px;margin:0;font-weight:600;cursor:pointer;white-space:nowrap}
+  label.tick input{width:22px;height:22px}
+  .pwwrap{position:relative;display:inline-block}
+  .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:1.2rem;cursor:pointer;padding:6px}
+  tr.new td{background:var(--gold-light)}
+  .seg{display:inline-flex;border:2px solid var(--green);border-radius:12px;overflow:hidden}
+  .seg button{font:inherit;font-weight:700;border:0;background:#fff;color:var(--green);padding:9px 16px;cursor:pointer}
+  .seg button.on{background:var(--green);color:#fff}
+  #print{display:none}
+  @media print{ header,main{display:none!important} #print{display:block} #print th,#print td{font-size:12px;padding:4px 6px} }
+  @media (max-width:700px){ html{font-size:17px} }
+</style>
+</head>
+<body>
+<header><h1 id="title">🏌️ Pro Shop – Tournament Registration</h1><span class="who" id="who"></span><span id="hdrBtns"></span></header>
+<main id="app"><div class="card muted">Loading…</div></main>
+<div id="print"></div>
+<script>
+/* The pro shop's page: register golfers for tournaments. Golfers registered here show up right away in the
+   league program, which makes the flights and the draw. One pro shop code opens every tournament. */
+const $=id=>document.getElementById(id), app=()=>$('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function parseIndex(v){ v=String(v??'').trim(); if(v==='') return null; const plus=v.startsWith('+'); const n=parseFloat(v.replace('+','').replace(',','.')); if(isNaN(n)) return null; return plus?-n:n; }
+function showIndex(n){ if(n==null) return '—'; return n<0?'+'+(-n).toFixed(1):(+n).toFixed(1); }
+function fmtDate(s){ if(!s) return ''; const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}); }
+const gender=g=>{ const x=String(g||'').trim().toLowerCase(); return !x?'':/^(f|w|l)/.test(x)?'F':'M'; };
+function tTime(hhmm,add){ const [h,m]=String(hhmm||'08:00').split(':').map(Number); const t=(h*60+(m||0)+add)%(1440), H=Math.floor(t/60), M=t%60; return `${(H+11)%12+1}:${String(M).padStart(2,'0')} ${H<12?'AM':'PM'}`; }
+function drawLabel(o,i,n){ if(o.mode==='shotgun'){ const h=(i%18)+1; return 'Hole '+h+(n>18?(i<18?'A':'B'):''); } return tTime(o.first,i*(+o.interval||10)); }
+function togglePw(b){ const i=b.previousElementSibling; i.type=i.type==='password'?'text':'password'; }
+
+const cfg=window.LEAGUE_CONFIG||{};
+const S={ slug:null, code:null, league:'', list:null, t:null, dir:null, q:'', adding:false, last:null, busy:0 };
+let sb=null;
+const store={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
+window.isBusySaving=()=>S.busy>0;
+
+function boot(){
+  if(!window.supabase||!cfg.supabaseUrl){ app().innerHTML='<div class="card">Could not connect. Please check the internet and reload.</div>'; return; }
+  sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{persistSession:false}});
+  S.slug=new URLSearchParams(location.search).get('l')||store.get('ml.shop.slug');
+  if(!S.slug){ app().innerHTML='<div class="card">This page needs its full web address (it ends with <b>?l=…</b>). Ask the league admin for it: League Settings → Pro shop registration.</div>'; return; }
+  store.set('ml.shop.slug',S.slug);
+  S.code=store.get('ml.shop.code.'+S.slug);
+  if(S.code) showList(); else showCode();
+}
+function header(){
+  $('who').textContent=S.league||'';
+  $('hdrBtns').innerHTML=S.code?`${S.t?'<button class="btn ghost small" onclick="showList()">◀ All tournaments</button> ':''}<button class="btn ghost small" onclick="signOut()">Lock</button>`:'';
+}
+function showCode(msg){
+  S.t=null; header(); $('title').textContent='🏌️ Pro Shop – Tournament Registration';
+  app().innerHTML=`<div class="card" style="max-width:520px;margin:30px auto">${msg?`<div class="bad">${esc(msg)}</div>`:''}
+    <h2 style="margin-top:0">Pro shop code</h2><p class="muted">Type the pro shop code from the league admin. This computer remembers it.</p>
+    <span class="pwwrap" style="width:100%"><input id="code" type="password" style="width:100%;padding-right:56px" autocomplete="off" onkeydown="if(event.key==='Enter')enterCode()"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br><br>
+    <button class="btn big" style="width:100%" onclick="enterCode()">Open</button></div>`;
+  $('code').focus();
+}
+async function enterCode(){ const v=$('code').value.trim(); if(!v) return; S.code=v; const ok=await showList(); if(ok) store.set('ml.shop.code.'+S.slug,v); }
+function signOut(){ if(!confirm('Lock this page? The pro shop code will be needed to open it again.')) return; store.set('ml.shop.code.'+S.slug,null); S.code=null; S.t=null; showCode(); }
+async function rpc(fn,args){ const r=await sb.rpc(fn,{s:S.slug,code:S.code,...args}); if(r.error&&/wrong code/i.test(r.error.message)){ store.set('ml.shop.code.'+S.slug,null); S.code=null; showCode('That pro shop code is not right (or it was changed). Please type it again.'); throw r.error; } return r; }
+
+/* ---------- list of tournaments ---------- */
+async function showList(){
+  S.t=null; app().innerHTML='<div class="card muted">Loading…</div>';
+  let r; try{ r=await rpc('shop_tourns',{}); }catch(e){ return false; }
+  if(r.error){ app().innerHTML=`<div class="card">Could not reach the database. Please check the internet.<br><br><button class="btn" onclick="showList()">Try Again</button></div>`; return false; }
+  S.league=r.data.league; S.list=r.data.tournaments; header(); $('title').textContent='🏌️ Pro Shop – Tournament Registration';
+  app().innerHTML=`<h2 style="margin-top:0">Tournaments</h2>${S.list.length?`<div class="tlist">${S.list.map(t=>{ const st=t.settings||{}, max=+st.maxPlayers||0, dates=(t.dates||[]).slice(0,st.rounds||1).filter(Boolean);
+      return `<button class="btn big ghost" onclick="openT('${t.id}')"><span>🏆 ${esc(t.name)} ${t.year||''}<br><small class="muted" style="font-weight:400">${dates.map(fmtDate).join(' · ')||'No date yet'} · ${{men:'Men only',women:'Women only'}[st.gender]||'Men & women'}</small></span>
+        <span style="text-align:right">${t.count}${max?' / '+max:''} registered<br>${st.regOpen===false?'<span class="pill no">Closed</span>':'<span class="pill">Open</span>'}</span></button>`; }).join('')}</div>`
+    :'<div class="card muted">No tournaments yet. The league admin creates them in the league program.</div>'}`;
+  return true;
+}
+
+/* ---------- one tournament ---------- */
+async function openT(id){ app().innerHTML='<div class="card muted">Opening…</div>'; S.q=''; S.adding=false; S.last=null;
+  if(!await loadT(id)) return; if(!S.dir) loadDir(); render(); window.scrollTo(0,0); }
+async function loadT(id){ let r; try{ r=await rpc('shop_open',{tid:id}); }catch(e){ return false; }
+  if(r.error){ app().innerHTML='<div class="card">Could not open the tournament. Please check the internet.<br><br><button class="btn" onclick="showList()">◀ Back</button></div>'; return false; }
+  const t=r.data; t.players=Object.fromEntries((t.players||[]).map(x=>[x.pid,{...x.data,regAt:x.regAt,id:x.pid}])); t.settings=t.settings||{}; S.t=t; return true; }
+async function loadDir(){ try{ const r=await rpc('shop_directory',{}); S.dir=r.error?[]:(r.data||[]); }catch(e){ S.dir=[]; } if(S.t) drawResults(); }
+function roster(){ const max=+S.t.settings.maxPlayers||0;
+  const l=Object.values(S.t.players).sort((a,b)=>String(a.regAt||'~').localeCompare(String(b.regAt||'~'))||a.id.localeCompare(b.id)); l.forEach((p,i)=>p.waiting=max>0&&i>=max); return l; }
+const skinsOn=()=>{ const s=S.t.settings; return (s.flightSkins&&s.flightSkins!=='off')||!!s.par3Skins; };
+function render(){
+  const t=S.t, s=t.settings, R=roster(), field=R.filter(p=>!p.waiting), wait=R.filter(p=>p.waiting), max=+s.maxPlayers||0, closed=s.regOpen===false;
+  header(); $('title').textContent='🏆 '+t.name+(t.year?' '+t.year:'');
+  const rounds=(t.rounds||[]).slice(0,s.rounds||1);
+  let h=`<p class="muted" style="margin-top:0">${rounds.map((r,i)=>`${rounds.length>1?'Round '+(i+1)+': ':''}${fmtDate(r.date)||'no date yet'}${r.course?' · '+esc(r.course):''}`).join('<br>')}<br>
+      <b>${{men:'Men only',women:'Women only'}[s.gender]||'Men & women'}</b>${max?` · limit ${max} players`:''}${skinsOn()?' · skins game':''}</p>
+    <div class="stats"><div class="stat">Registered<b>${field.length}${max?' / '+max:''}</b></div><div class="stat">Paid<b>${field.filter(p=>p.paid).length}</b></div>
+      <div class="stat">Not paid<b>${field.filter(p=>!p.paid).length}</b></div>${wait.length?`<div class="stat">Waiting list<b>${wait.length}</b></div>`:''}</div>`;
+  if(closed) h+=`<div class="bad" style="margin-top:14px"><b>Registration is closed.</b> You can still mark golfers as paid. The league admin can reopen it.</div>`;
+  else if(max&&field.length>=max) h+=`<div class="warn" style="margin-top:14px"><b>The tournament is full.</b> New golfers go on the waiting list; when someone is removed, the first one waiting moves in.</div>`;
+  if(!closed){
+    h+=`<h2>Register a golfer</h2><div class="card"><input id="q" type="search" style="width:100%" placeholder="🔍  Type the golfer's name (master list)…" value="${esc(S.q)}" oninput="S.q=this.value;drawResults()" autocomplete="off">
+      <div id="results" style="margin-top:8px"></div>
+      <div style="margin-top:12px">${S.adding?addForm():`<button class="btn ghost" onclick="S.adding=true;render();$('nf').focus()">+ Golfer not on the master list</button>`}</div></div>`; }
+  h+=`<h2>Registered golfers (${field.length})</h2>`+(field.length?table(field,false):'<div class="card muted">Nobody yet.</div>');
+  if(wait.length) h+=`<h2>Waiting list (${wait.length})</h2><p class="muted" style="margin-top:-6px">In order. The first one moves in when a registered golfer is removed.</p>`+table(wait,true);
+  h+=teeSheet();
+  app().innerHTML=h; drawResults();
+}
+function table(list,isWait){ const sk=skinsOn(), mixed=(S.t.settings.gender||'mixed')==='mixed', all=roster();
+  return `<div class="card" style="overflow-x:auto"><datalist id="pnames">${all.map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist><table><tr><th>#</th><th>Golfer</th>${mixed?'<th>M/F</th>':''}<th>Index</th>${sk?'<th>Skins</th>':''}<th>Paid</th><th>Plays with</th><th></th></tr>
+    ${list.map((p,i)=>`<tr class="${S.last===p.id?'new':''}"><td class="muted">${i+1}</td><td><b>${esc(p.name)}</b>${p.notOnMaster?' <span class="pill no">⚠ Not on master list</span>':''}${p.club?`<br><span class="muted" style="font-size:.85rem">${esc(p.club)}</span>`:''}</td>
+      ${mixed?`<td>${gender(p.gender)||'?'}</td>`:''}<td>${showIndex(p.index)}</td>
+      ${sk?`<td><label class="tick"><input type="checkbox" ${p.skins!==false?'checked':''} onchange="setP('${p.id}','skins',this.checked?null:false)"> In</label></td>`:''}
+      <td><label class="tick"><input type="checkbox" ${p.paid?'checked':''} onchange="setP('${p.id}','paid',this.checked||null)"> Paid</label></td>
+      <td><input list="pnames" style="width:170px;padding:6px" placeholder="—" value="${esc((S.t.players[p.partner]||{}).name||'')}" onchange="setPartner('${p.id}',this.value)"></td>
+      <td><button class="btn small danger" onclick="unregister('${p.id}')">Remove</button></td></tr>`).join('')}</table></div>`; }
+function drawResults(){ const el=$('results'); if(!el) return; const q=S.q.trim().toLowerCase();
+  if(S.dir===null){ el.innerHTML='<p class="muted">Loading the master list…</p>'; return; }
+  if(q.length<2){ el.innerHTML='<p class="muted" style="margin:6px 0 0">Type at least 2 letters of the name.</p>'; return; }
+  const g=S.t.settings.gender||'mixed', reg=new Set(Object.values(S.t.players).map(p=>p.gcn));
+  const list=S.dir.filter(p=>p.name&&p.name.toLowerCase().includes(q)).slice(0,20);
+  el.innerHTML=list.map(p=>{ const miss=[!p.hasEmail&&'email',!p.gcn&&'Golf Canada #',(p.index==null||p.index==='')&&'handicap'].filter(Boolean), sex=gender(p.gender);
+    const wrong=(g==='men'&&sex==='F')||(g==='women'&&sex==='M');
+    let act;
+    if(p.gcn&&reg.has(p.gcn)) act='<span class="pill">✓ Registered</span>';
+    else if(miss.length) act=`<span class="pill no">Missing ${miss.join(', ')}</span>`;
+    else if(wrong) act=`<span class="pill no">${g==='men'?'Men only':'Women only'}</span>`;
+    else if(!sex&&g==='mixed') act=`<span class="muted" style="font-size:.85rem">Register as:</span> <button class="btn small" onclick="regDir('${esc(p.gcn)}','M')">Man</button> <button class="btn small" onclick="regDir('${esc(p.gcn)}','F')">Woman</button>`;
+    else act=`<button class="btn small" onclick="regDir('${esc(p.gcn)}','${sex||(g==='women'?'F':'M')}')">Register</button>`;
+    return `<div class="res"><span><span class="nm">${esc(p.name)}</span> <span class="muted">${esc(p.club||'')}${p.index?' · '+esc(p.index):''}${sex?' · '+sex:''}</span></span><span>${act}</span></div>`; }).join('')
+    ||'<p class="muted" style="margin:6px 0 0">No one on the master list matches. Check the spelling, or use <b>+ Golfer not on the master list</b>.</p>';
+  if(list.some(p=>!p.hasEmail||!p.gcn||p.index==null||p.index==='')) el.innerHTML+='<p class="muted" style="margin:8px 0 0">To play, a golfer needs an email, a Golf Canada # and a handicap on the master list.</p>'; }
+function addForm(){ const g=S.t.settings.gender||'mixed';
+  return `<div class="warn" style="margin:0"><b>⚠ This golfer is not on the master list.</b> Fill in everything below. The league admin will be told to add him/her to the master list.</div><br>
+    <div class="row"><div><label>First name</label><input id="nf" style="width:200px"></div><div><label>Last name</label><input id="nl" style="width:200px"></div>
+      <div><label>Email</label><input id="ne" type="email" style="width:260px"></div></div><br>
+    <div class="row"><div><label>Golf Canada #</label><input id="ng" inputmode="numeric" style="width:200px"></div><div><label>Handicap index</label><input id="ni" style="width:140px" placeholder="e.g. 12.4"></div>
+      ${g==='mixed'?`<div><label>Man or woman</label><select id="nx" style="width:160px"><option value="">—</option><option value="M">Man</option><option value="F">Woman</option></select></div>`:''}</div><br>
+    <div class="row"><button class="btn big" onclick="regNew()">Register</button><button class="btn big ghost" onclick="S.adding=false;render()">Cancel</button></div>`; }
+
+/* ---------- saving ---------- */
+async function save(p){ const {id,regAt,waiting,...data}=p; S.busy++;
+  try{ const r=await rpc('shop_reg_set',{tid:S.t.id,p:id,pdata:data}); if(r.error){ alert(/closed/i.test(r.error.message)?'Registration for this tournament is closed.':'Could not save. Please check the internet and try again.'); await refresh(true); return false; } return true; }
+  catch(e){ return false; } finally{ S.busy--; } }
+async function register(p){
+  if(Object.values(S.t.players).some(x=>x.gcn&&x.gcn===p.gcn)) return alert(p.name+' is already registered.');
+  p.id='p'+p.gcn; p.by='shop'; p.paid=false; p.regAt=new Date().toISOString(); S.t.players[p.id]=p;
+  if(!await save(p)){ delete S.t.players[p.id]; return render(); }
+  S.last=p.id; S.q=''; S.adding=false; await refresh(true);
+  const me=roster().find(x=>x.id===p.id); if(me&&me.waiting) alert(`The tournament is full: ${p.name} is on the waiting list (#${roster().filter(x=>x.waiting).indexOf(me)+1}).`);
+  const q=$('q'); if(q) q.focus(); }
+function regDir(gcn,sex){ const d=S.dir.find(x=>x.gcn===gcn); if(!d) return; const idx=parseIndex(d.index); if(idx==null) return alert(d.name+' has no handicap on the master list.');
+  register({name:d.name,gcn,index:idx,club:d.club||'',gender:sex}); }
+function regNew(){ const v=id=>($(id)?$(id).value.trim():''); const g=S.t.settings.gender||'mixed';
+  const first=v('nf'), last=v('nl'), email=v('ne'), gcn=v('ng').replace(/\D/g,''), idx=parseIndex(v('ni')), sex=g==='mixed'?v('nx'):(g==='women'?'F':'M');
+  const miss=[!first&&'first name',!last&&'last name',!/^\S+@\S+\.\S+$/.test(email)&&'email',!gcn&&'Golf Canada #',idx==null&&'handicap index',!sex&&'man or woman'].filter(Boolean);
+  if(miss.length) return alert('Please fill in: '+miss.join(', ')+'.');
+  const onList=(S.dir||[]).find(x=>x.gcn===gcn); if(onList) return alert(`Golf Canada # ${gcn} is already on the master list (${onList.name}). Search for the name above instead.`);
+  register({name:first+' '+last,gcn,index:idx,club:'',gender:sex,email,notOnMaster:true}); }
+async function setP(id,k,v){ const p=S.t.players[id]; if(!p) return; if(v==null) delete p[k]; else p[k]=v; await save(p); render(); }
+async function setPartner(id,name){ const p=S.t.players[id]; if(!p) return; name=name.trim();
+  let other=null; if(name){ const o=Object.values(S.t.players).find(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()); if(!o){ alert(name+' is not registered yet. Register him/her first, then pick the name here.'); return render(); } other=o.id; }
+  const old=S.t.players[p.partner]; if(old&&old.partner===id){ delete old.partner; await save(old); }
+  if(other) p.partner=other; else delete p.partner; await save(p); render(); }
+async function unregister(id){ const p=S.t.players[id]; if(!p) return;
+  if(!confirm(`Remove ${p.name} from ${S.t.name}?`)) return; S.busy++;
+  try{ const r=await rpc('shop_reg_del',{tid:S.t.id,p:id}); if(r.error) alert('Could not remove. Please check the internet.'); }catch(e){} finally{ S.busy--; }
+  for(const o of Object.values(S.t.players)) if(o.partner===id){ delete o.partner; await save(o); }
+  await refresh(true); }
+async function refresh(force){ if(!S.t) return; const id=S.t.id;
+  const a=document.activeElement; if(!force&&a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.id!=='q') return;   // don't disturb typing
+  const pos=a&&a.id==='q'?a.selectionStart:null, y=window.scrollY;
+  if(!await loadT(id)) return; render(); window.scrollTo(0,y);
+  if(pos!=null){ const q=$('q'); if(q){ q.focus(); q.setSelectionRange(pos,pos); } } }
+setInterval(()=>{ if(S.t&&!document.hidden&&!S.busy) refresh(false); },15000);
+
+/* ---------- tee sheet (made by the league program) ---------- */
+function teeSheet(){ const r=(S.t.rounds||[])[0]; if(!r||!r.draw||r.draw.mode==='none') return '';
+  const P=S.t.players, g=(r.draw.groups||[]).map(x=>x.filter(id=>P[id])).filter(x=>x.length);
+  if(!g.length) return `<h2>Round 1 tee sheet</h2><div class="card muted">The league program makes the draw as golfers register. It shows here after the league program has been opened.</div>`;
+  const placed=new Set(g.flat()), missing=roster().filter(p=>!p.waiting&&!placed.has(p.id));
+  return `<h2>Round 1 ${r.draw.mode==='shotgun'?'starting holes':'tee times'}</h2><div class="card">
+    <p class="muted" style="margin-top:0">Made by the league program${r.date?' for '+fmtDate(r.date):''}.${missing.length?` <b>${missing.length} golfer${missing.length>1?'s are':' is'} not in it yet</b> (${missing.map(p=>esc(p.name)).join(', ')}): it updates when the league program is open.`:''}</p>
+    <table>${g.map((x,i)=>`<tr><td style="width:120px"><b>${drawLabel(r.draw,i,g.length)}</b></td><td>${x.map(id=>esc(P[id].name)).join(' · ')}</td></tr>`).join('')}</table><br>
+    <button class="btn ghost" onclick="printTee()">🖨 Print Tee Sheet</button></div>`; }
+function printTee(){ const r=S.t.rounds[0], P=S.t.players, g=r.draw.groups.map(x=>x.filter(id=>P[id])).filter(x=>x.length);
+  $('print').innerHTML=`<h1>${esc(S.t.name)} ${S.t.year||''} – ${r.draw.mode==='shotgun'?'Starting holes':'Tee times'}${r.date?' – '+fmtDate(r.date):''}</h1>
+    <table border="1" style="border-collapse:collapse;width:100%"><tr><th>${r.draw.mode==='shotgun'?'Start':'Tee time'}</th><th>Golfers</th></tr>${g.map((x,i)=>`<tr><td><b>${drawLabel(r.draw,i,g.length)}</b></td><td>${x.map(id=>esc(P[id].name)).join(' · ')}</td></tr>`).join('')}</table>`;
+  window.print(); }
+
+boot();
+</script>
+</body>
+</html>

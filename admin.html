@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261129202956';</script>
+<script>window.APP_VERSION='20261129223359';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -363,6 +363,7 @@ function render(){
   document.getElementById('app').innerHTML=fn();
   if(state.tab==='scores') focusFirstEmpty();
   if(state.tab==='directory') dirFilter();
+  if(state.tab==='settings') sb.rpc('shop_has_code',{lid:league.id}).then(({data})=>{ const e=document.getElementById('shopCodeState'); if(e) e.textContent=data?'(✓ set – type a new one to change it)':'(not set yet)'; });
   if(state.tab==='settings') sb.rpc('golfer_account_count',{lid:league.id}).then(({data})=>{ const e=document.getElementById('acctCount'); if(e&&data!=null) e.textContent=`${data} golfer${data===1?' has':'s have'} an account so far.`; });
 }
 function go(t){ state.tab=t; state.viewWeek=null; render(); window.scrollTo(0,0); }
@@ -533,6 +534,11 @@ function resultsHTML(res){
   return h;
 }
 function golferUrl(){ return new URL('./',location.href).href+'?l='+league.slug; }
+function shopUrl(){ return new URL('./proshop.html',location.href).href+'?l='+league.slug; }
+async function saveShopCode(){ const v=document.getElementById('shopCode').value.trim();
+  if(v.length<4) return alert('Please type a code of at least 4 characters.');
+  const {error}=await sb.rpc('shop_set_code',{lid:league.id,code:v}); if(error){ console.error(error); return alert('Could not save the code. Please check the internet.'); }
+  alert('Pro shop code saved. Give it to the pro shop with the web address.'); render(); }
 function busy(msg){ document.getElementById('app').innerHTML=`<div class="card empty">${esc(msg)}</div>`; }
 // Saves the week to History, posts it for golfers, and alerts the golfers who played.
 async function publishWeek(){
@@ -724,6 +730,11 @@ function rSettings(){
     <h3 style="margin-top:24px">Golfer accounts</h3>
     <p class="muted" style="margin:0">Each golfer signs up once on the app with <b>his email and Golf Canada #</b> (both must match the Course Directory) and makes his own password.
       Everyone signed in sees the results; only he sees his own scorecards and stats. <b id="acctCount"></b></p></div>
+  <h2>Pro shop registration</h2><div class="card">
+    <p class="muted" style="margin-top:0">The pro shop registers players for your tournaments on their own computer. They type the pro shop code once; every tournament is there. Players they register show up in the tournament right away.</p>
+    <label>Web address for the pro shop</label><div style="font-size:1.2rem;font-weight:800;word-break:break-all;margin-bottom:14px">${esc(shopUrl())}</div>
+    <div class="row"><div><label>Pro shop code <span id="shopCodeState" class="muted" style="font-weight:600"></span></label><span class="pwwrap"><input id="shopCode" type="password" style="width:240px;padding-right:64px" autocomplete="off" placeholder="New code"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span></div>
+      <button class="btn big" onclick="saveShopCode()">Save Pro Shop Code</button><button class="btn big ghost" onclick="window.open(shopUrl(),'_blank')">Open Pro Shop Page</button></div></div>
   <h2>Who can play</h2><div class="card"><label>Golfers need an email, a Golf Canada # and a handicap index in the Course Directory to be checked in</label>
     <div class="seg">${[['on','Yes'],['off','No']].map(([k,l])=>`<button class="${(db.settings.requireInfo!==false?'on':'off')===k?'on':''}" onclick="db.settings.requireInfo=${k==='on'};save();render()">${l}</button>`).join('')}</div>
     <p class="muted" style="margin-bottom:0">Golfers who are missing something are shown on Check-In and can't be checked in until the Course Directory is updated.</p></div>
@@ -1165,6 +1176,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261129202956"></script>
+<script src="tournament.js?v=20261129223359"></script>
 </body>
 </html>

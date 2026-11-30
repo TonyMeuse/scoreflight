@@ -25,6 +25,7 @@ const DRAW={ ctx:null };   // the draw being edited on screen (a tournament roun
   .req{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}
   .lb td.pos{font-weight:800;width:48px}
   .prz{font-size:.95rem;color:var(--green-dark)}
+  label.tick{display:flex;align-items:center;gap:6px;margin:0;font-weight:600;cursor:pointer;white-space:nowrap} label.tick input{width:22px;height:22px}
   #tprint{display:none}
   body.t-printing header,body.t-printing nav,body.t-printing main{display:none!important}
   body.t-printing #tprint{display:block}
@@ -37,6 +38,11 @@ const DRAW={ ctx:null };   // the draw being edited on screen (a tournament roun
 /* ---------- small helpers ---------- */
 const tPars=c=>c?c.pars.reduce((a,b)=>a+(+b||0),0):72;
 const tFlightName=fi=>'Flight '+String.fromCharCode(65+fi);
+const tGender=g=>{ const x=String(g||'').trim().toLowerCase(); return !x?'':/^(f|w|l)/.test(x)?'F':'M'; };   // Female / Woman / Ladies → F
+// Names of the flights: in a men & women tournament the women's flights are "Ladies" (or Ladies A, B…)
+function tFlightNames(fl){ const mixed=T.d&&T.d.settings.gender==='mixed';
+  const isW=fl.map(g=>mixed&&g.length>0&&tGender((T.d.players[g[0]]||{}).gender)==='F'), nw=isW.filter(Boolean).length; let mi=0,wi=0;
+  return isW.map(w=>w?(nw>1?'Ladies '+String.fromCharCode(65+wi++):'Ladies'):'Flight '+String.fromCharCode(65+mi++)); }
 function tTime(hhmm,addMin){ const [h,m]=String(hhmm||'08:00').split(':').map(Number); let t=(h*60+(m||0)+addMin)%(24*60);
   const H=Math.floor(t/60), M=t%60; return `${(H+11)%12+1}:${String(M).padStart(2,'0')} ${H<12?'AM':'PM'}`; }
 function tPrint(title,html){ const el=document.getElementById('tprint'); el.innerHTML=`<h1>${esc(title)}</h1>${html}`;
@@ -124,17 +130,17 @@ function drawTogether(){ const c=DRAW.ctx; if(T.pick.length<2) return alert('Tap
 function drawUntogether(i){ DRAW.ctx.together.splice(i,1); DRAW.ctx.save(); DRAW.ctx.rerender(); }
 function drawBuild(){ const c=DRAW.ctx, d=c.draw;
   if(d.groups && !confirm('Make the draw again? Changes you made by hand will be replaced.')) return;
-  d.groups=drawMake(c.players,d,c.together,d.order==='standings'?c.standings:null); T.sel=null; c.save(); c.rerender(); }
+  d.groups=(c.make||drawMake)(c.players,d,c.together,d.order==='standings'?c.standings:null); d.auto=true; d.key=null; T.sel=null; c.save(); c.rerender(); }
 function drawTap(id){ const d=DRAW.ctx.draw;
   if(!T.sel){ T.sel=id; return DRAW.ctx.rerender(); }
   if(T.sel===id){ T.sel=null; return DRAW.ctx.rerender(); }
   const g=d.groups, find=x=>g.findIndex(gr=>gr.includes(x)), a=find(T.sel), b=find(id);
   if(a>=0&&b>=0){ const ia=g[a].indexOf(T.sel), ib=g[b].indexOf(id); g[a][ia]=id; g[b][ib]=T.sel; }
   else if(b>=0){ g[b][g[b].indexOf(id)]=T.sel; }      // a golfer not yet in the draw takes the other's place
-  T.sel=null; DRAW.ctx.save(); DRAW.ctx.rerender(); }
+  d.auto=false; T.sel=null; DRAW.ctx.save(); DRAW.ctx.rerender(); }
 function drawMoveTo(gi){ const d=DRAW.ctx.draw, g=d.groups;
   g.forEach((gr,i)=>{ g[i]=gr.filter(x=>x!==T.sel); }); g[gi].push(T.sel); T.sel=null;
-  d.groups=g.filter(gr=>gr.length); DRAW.ctx.save(); DRAW.ctx.rerender(); }
+  d.groups=g.filter(gr=>gr.length); d.auto=false; DRAW.ctx.save(); DRAW.ctx.rerender(); }
 function drawPrint(){ const c=DRAW.ctx, d=c.draw, P=Object.fromEntries(c.players.map(p=>[p.id,p]));
   tPrint(c.title,`<table><tr><th>${d.mode==='shotgun'?'Start':'Tee time'}</th><th>Golfers</th></tr>${d.groups.map((g,i)=>`<tr><td><b>${drawLabel(d,i,d.groups.length)}</b></td><td>${g.filter(id=>P[id]).map(id=>esc(P[id].name)).join(' · ')}</td></tr>`).join('')}</table>`); }
 
@@ -146,7 +152,7 @@ function tDefault(name,year){ return {v:1,name,year,
   // Money (purse on): entryFee = what each golfer pays; prizeFee = gross & net prizes (whole tournament);
   // skinsFee = flight skins, each round; par3Fee = each par 3 skin, each round. The rest is kept by the club.
   settings:{rounds:1,mode:'both',places:3,hcpMethod:'index',tieFirst:'cardoff',tieRule:'cardoff',purse:false,skinsMoney:false,entryFee:0,prizeFee:0,pct:{1:[100],2:[60,40],3:[50,30,20]},
-    flightSkins:'off',skinsFee:0,par3Skins:false,par3Fee:0},
+    flightSkins:'off',skinsFee:0,par3Skins:false,par3Fee:0,gender:'mixed',maxPlayers:0,regOpen:true},
   rounds:[tNewRound(0)],players:{},together:[],flights:null,prizes:{},playoff:{},pubResults:false}; }
 function tNormalize(d){ const def=tDefault(d.name,d.year);
   // older tournaments: "skins" on/off became flight skins on every hole; the old entry fee was all prize money
@@ -161,11 +167,20 @@ const tD=()=>T.d, tS=()=>T.d.settings;
 function tCH(p,ri){ if(p.index==null) return 0; const c=(T.d.rounds[ri]||T.d.rounds[0]).course;
   if(tS().hcpMethod==='course'&&c) return Math.round(p.index*c.slope/113+(c.rating-tPars(c)));
   return r1(p.index); }
-function tPlayers(ri=0){ return Object.entries(T.d.players).map(([id,p])=>({id,name:p.name,index:p.index,ch:tCH(p,ri),chOverride:false,gcn:p.gcn,club:p.club,sub:(p.index==null?'—':showIndex(p.index))})); }
+// Everyone registered, in the order they registered; past the player limit they are on the waiting list
+function tRoster(){ const max=+T.d.settings.maxPlayers||0;
+  const list=Object.entries(T.d.players).map(([id,p])=>({...p,id})).sort((a,b)=>String(a.regAt||'~').localeCompare(String(b.regAt||'~'))||a.id.localeCompare(b.id));
+  list.forEach((p,i)=>{ p.waiting=max>0&&i>=max; }); return list; }
+function tPlayers(ri=0){ const field=new Set(tRoster().filter(p=>!p.waiting).map(p=>p.id));
+  return Object.entries(T.d.players).filter(([id])=>field.has(id)).map(([id,p])=>({id,female:tGender(p.gender)==='F',name:p.name,index:p.index,ch:tCH(p,ri),chOverride:false,gcn:p.gcn,club:p.club,sub:(p.index==null?'—':showIndex(p.index))})); }
 function tFlights(){
   const ps=tPlayers(0), ids=new Set(ps.map(p=>p.id));
   if(T.d.flights){ const f=T.d.flights.map(g=>g.filter(id=>ids.has(id))); const inF=new Set(f.flat());
-    const extra=ps.filter(p=>!inF.has(p.id)).map(p=>p.id); if(extra.length&&f.length) f[f.length-1].push(...extra); return f.filter(g=>g.length); }
+    // golfers added after the flights were set go to the last flight (the last ladies flight for a woman)
+    const fem=id=>tGender((T.d.players[id]||{}).gender)==='F', mixed=tS().gender==='mixed';
+    ps.filter(p=>!inF.has(p.id)).forEach(p=>{ let k=-1; for(let i=f.length-1;i>=0;i--) if(!mixed||!f[i].length||fem(f[i][0])===p.female){ k=i; break; } if(k<0) k=f.length-1; if(k>=0) f[k].push(p.id); else f.push([p.id]); });
+    return f.filter(g=>g.length); }
+  if(tS().gender==='mixed') return [...makeFlights(ps.filter(p=>!p.female)),...makeFlights(ps.filter(p=>p.female))];
   return makeFlights(ps);
 }
 function tFreezeFlights(){ if(!T.d.flights){ T.d.flights=tFlights(); } }
@@ -181,8 +196,9 @@ function tResults(upto){
   const s=tS(), P=Object.fromEntries(tPlayers(0).map(p=>[p.id,p])), fl=tFlights(), out={upto,flights:[],warnings:[],playoffs:[],par3:[],payouts:{}};
   const pct=s.pct[s.places]||[], split=s.purse&&s.tieRule==='split';
   const pay=(id,k,amt)=>{ if(!amt) return; const p=out.payouts[id]||(out.payouts[id]={name:P[id].name,prize:0,skins:0,par3:0,total:0}); p[k]+=amt; p.total+=amt; };
+  const fNames=tFlightNames(fl);
   fl.forEach((ids,fi)=>{
-    const name=tFlightName(fi);
+    const name=fNames[fi];
     const rows=ids.filter(id=>P[id]).map(id=>{
       const rs=[]; let tg=0,tn=0,done=0;
       for(let r=0;r<upto;r++){ if(tComplete(r,id)){ const g=tGross(r,id), ch=tCH(P[id],r); rs.push({gross:g,net:r1(g-ch),ch}); tg+=g; tn=r1(tn+g-ch); done++; } else rs.push(null); }
@@ -237,6 +253,9 @@ async function tOpen(id,code){ T.codeOpen=false;
   const {data,error}=await sb.rpc('tourn_open',{tid:id,code:code||''});
   if(error) return {error};
   T.id=id; T.code=code||''; T.ver=data.version; T.meta=data; T.d=tNormalize(data.data&&data.data.settings?data.data:tDefault(data.name,data.year));
+  // players live in their own table (the pro shop adds them too); older tournaments kept them inside
+  const old=T.d.players||{}, reg={}; (data.players||[]).forEach(x=>{ reg[x.pid]={...x.data,regAt:x.regAt}; });
+  T.d.players={...reg}; Object.keys(old).forEach(k=>{ if(!reg[k]){ T.d.players[k]={...old[k],regAt:old[k].regAt||new Date(0).toISOString()}; tPSet(k); } });
   T.d.name=data.name; T.d.year=data.year; T.dir=null; T.scoreId=null; T.sel=null; T.pick=[]; T.round=Math.max(0,tRoundsPlayed()-1);
   return {data};
 }
@@ -245,7 +264,7 @@ async function tFlush(){
   clearTimeout(T.timer); if(!T.id) return true;
   if(T.saving){ T.again=true; return; }
   T.saving=true; T.dirty=false;
-  const {data,error}=await sb.rpc('tourn_save',{tid:T.id,code:T.code,tdata:T.d,ver:T.ver});
+  const {data,error}=await sb.rpc('tourn_save',{tid:T.id,code:T.code,tdata:{...T.d,players:{}},ver:T.ver});
   T.saving=false;
   if(error){
     if(/conflict/i.test(error.message)){ alert('Someone else just changed this tournament on another computer. It will now reload with their changes. Please check your last change.'); const id=T.id,c=T.code; await tOpen(id,c); return tRender(); }
@@ -253,6 +272,25 @@ async function tFlush(){
   T.ver=data; if(T.again){ T.again=false; return tFlush(); }
   if(!T.dirty) setStatus('✓ Saved','ok'); return true;
 }
+// One player saved straight away (the pro shop may be registering others at the same time)
+async function tPSet(id){ const p=T.d.players[id]; if(!p) return; const {regAt,...data}=p;
+  const {error}=await sb.rpc('tplayers_set',{tid:T.id,code:T.code||'',p:id,pdata:data});
+  if(error){ console.error(error); alert('Could not save '+p.name+'. Please check the internet.'); } }
+async function tPDel(id){ const {error}=await sb.rpc('tplayers_del',{tid:T.id,code:T.code||'',p:id});
+  if(error){ console.error(error); alert('Could not remove the player. Please check the internet.'); } }
+const tCanon=o=>Object.keys(o).sort().map(k=>k+'='+JSON.stringify(o[k],Object.keys(o[k]||{}).sort())).join('|');
+// Every 15 seconds: pick up players the pro shop registered (or changed) on their computer
+async function tRefreshPlayers(){
+  if(!T.id||T.view!=='t'||!T.d||document.hidden) return;
+  const {data,error}=await sb.rpc('tplayers_list',{tid:T.id,code:T.code||''}); if(error||!T.id) return;
+  const next={}; data.forEach(x=>{ next[x.pid]={...x.data,regAt:x.regAt}; });
+  if(tCanon(next)===tCanon(T.d.players)) return;
+  T.d.players=next; tAutoDraw();
+  if(T.tab==='scores') return;                                       // never disturb score entry
+  const a=document.activeElement; if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.id!=='tdq') return;   // typing in a box
+  const q=a&&a.id==='tdq'?a.selectionStart:null, y=window.scrollY; tRender(); window.scrollTo(0,y);
+  if(q!=null){ const e=document.getElementById('tdq'); if(e){ e.focus(); e.setSelectionRange(q,q); } } }
+setInterval(tRefreshPlayers,15000);
 async function tLoadDir(){ const {data,error}=await sb.rpc('tourn_directory',{tid:T.id,code:T.code}); if(error){ console.error(error); T.dir=[]; } else T.dir=data||[]; if(T.tab==='players') tRender(); }
 
 /* =====================================================================================
@@ -272,7 +310,7 @@ function tRender(){
   const hi=document.getElementById('hdrInfo');
   if(T.view==='list'){ document.querySelector('header h1').textContent='⛳ '+league.name; hi.textContent='Tournaments'; app().innerHTML=tListHTML(); return; }
   document.querySelector('header h1').textContent='🏆 '+T.d.name+(T.d.year?' '+T.d.year:'');
-  hi.textContent=`${Object.keys(T.d.players).length} players · ${T.d.settings.rounds} round${T.d.settings.rounds>1?'s':''}`;
+  hi.textContent=`${tPlayers(0).length} players · ${T.d.settings.rounds} round${T.d.settings.rounds>1?'s':''}`;
   app().innerHTML={setup:tSetupHTML,players:tPlayersHTML,draw:tDrawHTML,scores:tScoresHTML,results:tResultsHTML}[T.tab]();
   if(T.tab==='scores'){ const ins=[...document.querySelectorAll('.card-grid input')]; const e=ins.find(i=>!i.value); if(e) e.focus(); }
 }
@@ -347,6 +385,12 @@ function tSetupHTML(){
   return `<h2 style="margin-top:0">Tournament</h2><div class="card"><div class="row">
       <div style="flex:2;min-width:240px"><label>Name</label><input value="${esc(d.name)}" style="width:100%" onchange="tSetTop('name',this.value)"></div>
       <div><label>Year</label><input type="number" value="${d.year||''}" style="width:130px" onchange="tSetTop('year',this.value)"></div></div></div>
+    <h2>Registration</h2><div class="card">
+      <label>Who can play</label>${seg([['mixed','Men &amp; women'],['men','Men only'],['women','Women only']],s.gender||'mixed',"tSetS.bind(null,'gender')")}
+      <p class="muted">${(s.gender||'mixed')==='mixed'?'Women have their own flight (Ladies) with their own prizes and skins, and play together, last in the draw.':'Only '+(s.gender==='men'?'men':'women')+' can be registered.'}</p>
+      <div class="row"><div><label>Maximum players</label><input type="number" min="0" step="1" value="${s.maxPlayers||''}" placeholder="No limit" style="width:150px" onchange="tSetMax(this.value)"></div>
+        <div><label>Registration</label>${seg([['on','Open'],['off','Closed']],s.regOpen===false?'off':'on',"tSetB.bind(null,'regOpen')")}</div></div>
+      <p class="muted" style="margin-bottom:0">${tRegSummary()}. Past the maximum, players go on a waiting list; when someone is removed, the first one waiting moves in. The pro shop registers players from the pro shop page (League Settings → Pro shop registration).</p></div>
     <h2>Rounds</h2><div class="card"><label>Number of rounds</label>${seg([[1,'1 round'],[2,'2 rounds'],[3,'3 rounds'],[4,'4 rounds']],s.rounds,'tSetRounds')}<br>
       ${d.rounds.slice(0,s.rounds).map((r,i)=>`<div class="row" style="margin-bottom:12px"><div style="padding-bottom:14px;font-weight:800;width:90px">Round ${i+1}</div>
         <div><label>Date</label><input type="date" value="${r.date||''}" onchange="tSetRound(${i},'date',this.value)" style="width:200px"></div>
@@ -404,8 +448,11 @@ function tSetRounds(n){ n=+n; const s=T.d.settings;
 function tSetRound(i,k,v){ const r=T.d.rounds[i]; if(k==='course'){ const c=(T.meta.courses||[])[+v]; r.course=c?JSON.parse(JSON.stringify(c)):null; } else r[k]=v; tSave(); tRender(); }
 function tSetS(k,v){ const s=T.d.settings; s[k]=(k==='places')?+v:v; tSave(); tRender(); }
 function tSetPurse(v){ T.d.settings.purse=v==='on'; tSave(); tRender(); }
+function tSetMax(v){ const n=v===''?0:Math.max(0,Math.round(+v)||0); T.d.settings.maxPlayers=n; tSave(); tAutoDraw(); tRender(); }
+function tRegSummary(){ const r=tRoster(), w=r.filter(p=>p.waiting).length, max=+T.d.settings.maxPlayers||0;
+  return `<b>${r.length-w} registered</b>${max?' of '+max:''} · ${r.filter(p=>!p.waiting&&p.paid).length} paid${w?` · <b>${w} on the waiting list</b>`:''}${T.d.settings.regOpen===false?' · <b>registration closed</b>':''}`; }
 function tSetB(k,v){ T.d.settings[k]=v==='on'; tSave(); tRender(); }
-function tSetPlayerSkins(id,on){ if(on) delete T.d.players[id].skins; else T.d.players[id].skins=false; tSave(); tRender(); }
+function tSetPlayerSkins(id,on){ if(on) delete T.d.players[id].skins; else T.d.players[id].skins=false; tPSet(id); tRender(); }
 function tSetNum(k,v){ const n=parseFloat(v); if(isNaN(n)||n<0) return alert('Please enter a number.'); T.d.settings[k]=n; tSave(); tRender(); }
 function tSetPct(i,v){ T.d.settings.pct[T.d.settings.places][i]=parseFloat(v)||0; tSave(); tRender(); }
 async function tChangeCode(){ const v=document.getElementById('tNewCode').value.trim(); if(v.length<4) return alert('Please type a code of at least 4 characters.');
@@ -418,42 +465,69 @@ async function tDelete(){ if(!confirm(`Delete "${T.d.name} ${T.d.year||''}" and 
 /* ---------- 2. Players (from the course's master list) ---------- */
 function tPlayersHTML(){
   if(T.dir===null){ tLoadDir(); }
-  const ps=tPlayers(0).sort((a,b)=>a.name.localeCompare(b.name)), fl=tFlights(), fOf={}; fl.forEach((g,i)=>g.forEach(id=>fOf[id]=tFlightName(i)));
-  const added=new Set(Object.values(T.d.players).map(p=>p.gcn)), anySk=(T.d.settings.flightSkins&&T.d.settings.flightSkins!=='off')||T.d.settings.par3Skins;
+  const s=T.d.settings, roster=tRoster(), field=roster.filter(p=>!p.waiting), wait=roster.filter(p=>p.waiting);
+  const fl=tFlights(), nm=tFlightNames(fl), fOf={}; fl.forEach((g,i)=>g.forEach(id=>fOf[id]=nm[i]));
+  const anySk=(s.flightSkins&&s.flightSkins!=='off')||s.par3Skins, mixed=(s.gender||'mixed')==='mixed';
   let h=`<div class="card"><h3>Add players from the master list</h3>`;
+  if(s.regOpen===false) h+='<p class="warn" style="margin-top:0">Registration is closed (1. Setup). You can still add players here.</p>';
   if(T.dir===null) h+='<p class="muted">Loading the master list…</p>';
   else if(!T.dir.length) h+='<p class="muted">The master list is empty. The league admin loads it in the league\'s Settings → Course Directory.</p>';
   else h+=`<input id="tdq" type="search" style="width:100%" placeholder="🔍  Type a name…" value="${esc(T.dirQ)}" oninput="T.dirQ=this.value;tDrawDir()"><div id="tdres" style="margin-top:10px"></div>
-    <p class="muted" style="margin-bottom:0">To play, a golfer needs an <b>email</b>, a <b>Golf Canada #</b> and a <b>handicap index</b> in the master list.</p>`;
-  h+=`</div><h2>Players (${ps.length})</h2>`;
-  if(!ps.length) return h+'<div class="card empty">No players yet.</div>';
-  h+=`<div class="card"><p class="muted" style="margin-top:0">${T.d.flights?'Flights are set (scores have been entered) and stay the same for the whole tournament.':'Flights are made by handicap and are set once round 1 scores are entered.'}</p>
-    <table><tr><th>Name</th><th>Club</th><th>Handicap index</th><th>Flight</th>${anySk?'<th>Skins</th>':''}<th></th></tr>
-    ${ps.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.club||'')}</td>
-      <td><input value="${p.index==null?'':showIndex(p.index)}" style="width:110px" onchange="tSetIndex('${p.id}',this.value)"></td><td>${fOf[p.id]||''}</td>
-      ${anySk?`<td><label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;cursor:pointer"><input type="checkbox" style="width:22px;height:22px" ${tInSkins(p.id)?'checked':''} onchange="tSetPlayerSkins('${p.id}',this.checked)"> In</label></td>`:''}
-      <td><button class="btn small danger" onclick="tRemovePlayer('${p.id}')">Remove</button></td></tr>`).join('')}</table>
+    <p class="muted" style="margin-bottom:0">To play, a golfer needs an <b>email</b>, a <b>Golf Canada #</b> and a <b>handicap index</b> in the master list. Players registered by the pro shop show up here by themselves.</p>`;
+  h+=`</div><h2>Players</h2><p style="margin-top:-6px">${tRegSummary()}</p>`;
+  if(!roster.length) return h+'<div class="card empty">No players yet.</div>';
+  const offList=roster.filter(p=>p.notOnMaster);
+  if(offList.length) h+=`<div class="warn"><b>⚠ Not on the master list:</b> ${offList.map(p=>`${esc(p.name)} <span class="muted">(${[p.gcn&&'GC# '+p.gcn,p.email].filter(Boolean).map(esc).join(', ')})</span>`).join(' · ')}<br><span class="muted">Registered on the spot by the pro shop. Add them to the Course Directory spreadsheet so they can use the golfer app.</span></div>`;
+  const bad=field.filter(p=>(s.gender==='men'&&tGender(p.gender)==='F')||(s.gender==='women'&&tGender(p.gender)!=='F'));
+  if(bad.length) h+=`<div class="warn"><b>${s.gender==='men'?'Men only':'Women only'}:</b> ${bad.map(p=>esc(p.name)).join(', ')} ${bad.length>1?'don\'t':'doesn\'t'} fit. Remove ${bad.length>1?'them':'them'} or change "Who can play" in 1. Setup.</div>`;
+  const pName=id=>(T.d.players[id]||{}).name||'';
+  const row=(p,i,isWait)=>`<tr${p.notOnMaster?' style="background:#fff6e0"':''}><td class="muted">${i+1}</td><td><b>${esc(p.name)}</b>${p.notOnMaster?' <span class="pill no" style="background:var(--red-light);color:var(--red)">Not on master list</span>':''}${p.by==='shop'?' <span class="muted" style="font-size:.85rem">· pro shop</span>':''}<br><span class="muted" style="font-size:.9rem">${esc(p.club||'')}</span></td>
+      <td><select style="width:auto;min-width:0;padding:6px" onchange="tSetPlayer('${p.id}','gender',this.value)">${[['','?'],['M','M'],['F','F']].map(([v,l])=>`<option value="${v}" ${tGender(p.gender)===v?'selected':''}>${l}</option>`).join('')}</select></td>
+      <td><input value="${p.index==null?'':showIndex(p.index)}" style="width:90px" onchange="tSetIndex('${p.id}',this.value)"></td>
+      ${isWait?'<td class="muted">waiting</td>':`<td>${fOf[p.id]||''}</td>`}
+      ${anySk?`<td><label class="tick"><input type="checkbox" ${tInSkins(p.id)?'checked':''} onchange="tSetPlayerSkins('${p.id}',this.checked)"> In</label></td>`:''}
+      <td><label class="tick"><input type="checkbox" ${p.paid?'checked':''} onchange="tSetPlayer('${p.id}','paid',this.checked)"> Paid</label></td>
+      <td><input list="tpnames" style="width:170px;padding:6px" placeholder="—" value="${esc(pName(p.partner))}" onchange="tSetPartnerName('${p.id}',this.value)"></td>
+      <td><button class="btn small danger" onclick="tRemovePlayer('${p.id}')">Remove</button></td></tr>`;
+  const head=`<tr><th>#</th><th>Name</th><th>${mixed?'M/F':'M/F'}</th><th>Index</th><th>Flight</th>${anySk?'<th>Skins</th>':''}<th>Paid</th><th>Plays with</th><th></th></tr>`;
+  h+=`<div class="card"><p class="muted" style="margin-top:0">${T.d.flights?'Flights are set (scores have been entered) and stay the same for the whole tournament.':'Flights are made by handicap'+(mixed?' (women in their own Ladies flight)':'')+' and are set once round 1 scores are entered.'}</p>
+    <datalist id="tpnames">${roster.map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist>
+    <div style="overflow-x:auto"><table>${head}${field.map((p,i)=>row(p,i,false)).join('')}</table></div>
     ${T.d.flights?`<br><button class="btn ghost" onclick="if(confirm('Make the flights again by handicap?')){T.d.flights=null;tFreezeFlights();tSave();tRender()}">Re-make Flights</button>`:''}</div>`;
+  if(wait.length) h+=`<h2>Waiting list (${wait.length})</h2><div class="card"><p class="muted" style="margin-top:0">The tournament is full (${s.maxPlayers} players). When someone is removed, the first one here moves in by himself.</p>
+    <div style="overflow-x:auto"><table>${head}${wait.map((p,i)=>row(p,i,true)).join('')}</table></div></div>`;
   setTimeout(tDrawDir,0);
   return h;
 }
 function tDrawDir(){ const el=document.getElementById('tdres'); if(!el||!T.dir) return;
   const q=T.dirQ.trim().toLowerCase(); if(q.length<2){ el.innerHTML='<p class="muted" style="margin:0">Type at least 2 letters.</p>'; return; }
-  const added=new Set(Object.values(T.d.players).map(p=>p.gcn));
+  const added=new Set(Object.values(T.d.players).map(p=>p.gcn)), g=T.d.settings.gender||'mixed';
   const list=T.dir.filter(p=>p.name.toLowerCase().includes(q)).slice(0,25);
-  el.innerHTML=list.map((p,i)=>{ const miss=[!p.hasEmail&&'email',!p.gcn&&'Golf Canada #',(p.index==null||p.index==='')&&'handicap'].filter(Boolean);
-    return `<div class="fl-row"><span class="nm">${esc(p.name)} <span class="muted" style="font-weight:400">${esc(p.club||'')}${p.index?' · '+esc(p.index):''}</span></span>
-      ${p.gcn&&added.has(p.gcn)?'<span class="pill yes">✓ Added</span>':miss.length?`<span class="pill no" style="background:var(--red-light);color:var(--red)">Missing ${miss.join(', ')}</span>`:`<button class="btn small" onclick="tAddPlayer('${esc(p.gcn)}')">+ Add</button>`}</div>`; }).join('')||'<p class="muted" style="margin:0">No names match.</p>'; }
+  el.innerHTML=list.map(p=>{ const miss=[!p.hasEmail&&'email',!p.gcn&&'Golf Canada #',(p.index==null||p.index==='')&&'handicap'].filter(Boolean);
+    const sex=tGender(p.gender), wrong=(g==='men'&&sex==='F')||(g==='women'&&sex==='M');
+    return `<div class="fl-row"><span class="nm">${esc(p.name)} <span class="muted" style="font-weight:400">${esc(p.club||'')}${p.index?' · '+esc(p.index):''}${sex?' · '+sex:''}</span></span>
+      ${p.gcn&&added.has(p.gcn)?'<span class="pill yes">✓ Added</span>':miss.length?`<span class="pill no" style="background:var(--red-light);color:var(--red)">Missing ${miss.join(', ')}</span>`:wrong?`<span class="pill no">${g==='men'?'Men only':'Women only'}</span>`:`<button class="btn small" onclick="tAddPlayer('${esc(p.gcn)}')">+ Add</button>`}</div>`; }).join('')||'<p class="muted" style="margin:0">No names match.</p>'; }
 function tAddPlayer(gcn){ const p=T.dir.find(x=>x.gcn===gcn); if(!p) return;
   const idx=parseIndex(p.index); if(idx==null) return alert(p.name+' has no handicap index in the master list.');
-  T.d.players['p'+gcn]={name:p.name,gcn,index:idx,club:p.club||''}; tSave(); tRender(); const q=document.getElementById('tdq'); if(q){ q.focus(); q.select(); } }
-function tSetIndex(id,v){ const n=parseIndex(v); if(n==null) { alert('Please type a handicap index like 12.4 (or +2.1).'); return tRender(); } T.d.players[id].index=n; tSave(); tRender(); }
+  const id='p'+gcn; T.d.players[id]={name:p.name,gcn,index:idx,club:p.club||'',gender:tGender(p.gender),paid:false,by:'admin',regAt:new Date().toISOString()};
+  tPSet(id); tAutoDraw(); tRender(); const q=document.getElementById('tdq'); if(q){ q.focus(); q.select(); }
+  const r=tRoster().find(x=>x.id===id); if(r&&r.waiting) alert(`The tournament is full: ${p.name} is on the waiting list.`); }
+function tSetPlayer(id,k,v){ const p=T.d.players[id]; if(!p) return; if(v===''||v===false) delete p[k]; else p[k]=v; tPSet(id); tAutoDraw(); tRender(); }
+function tSetPartner(id,other){ const p=T.d.players[id]; if(!p) return;
+  if(p.partner&&T.d.players[p.partner]&&T.d.players[p.partner].partner===id){ delete T.d.players[p.partner].partner; tPSet(p.partner); }
+  if(other){ p.partner=other; } else delete p.partner; tPSet(id); tAutoDraw(); tRender(); }
+function tSetPartnerName(id,name){ name=name.trim(); if(!name) return tSetPartner(id,'');
+  const o=Object.entries(T.d.players).find(([k,x])=>k!==id&&x.name.toLowerCase()===name.toLowerCase());
+  if(!o){ alert(name+' is not registered in this tournament. Register him first, then pick him here.'); return tRender(); }
+  tSetPartner(id,o[0]); }
+function tSetIndex(id,v){ const n=parseIndex(v); if(n==null) { alert('Please type a handicap index like 12.4 (or +2.1).'); return tRender(); } T.d.players[id].index=n; tPSet(id); tAutoDraw(); tRender(); }
 function tRemovePlayer(id){ const p=T.d.players[id];
   const hasScores=T.d.rounds.some(r=>r.scores[id]&&r.scores[id].some(v=>v>0));
   if(!confirm(hasScores?`${p.name} has scores entered. Remove him and his scores anyway?`:`Remove ${p.name} from the tournament?`)) return;
-  delete T.d.players[id]; T.d.rounds.forEach(r=>{ delete r.scores[id]; if(r.draw.groups) r.draw.groups=r.draw.groups.map(g=>g.filter(x=>x!==id)).filter(g=>g.length); });
+  delete T.d.players[id]; Object.entries(T.d.players).forEach(([k,o])=>{ if(o.partner===id){ delete o.partner; tPSet(k); } });
+  T.d.rounds.forEach(r=>{ delete r.scores[id]; if(r.draw.groups) r.draw.groups=r.draw.groups.map(g=>g.filter(x=>x!==id)).filter(g=>g.length); });
   T.d.together=T.d.together.map(s=>s.filter(x=>x!==id)).filter(s=>s.length>1); if(T.d.flights) T.d.flights=T.d.flights.map(g=>g.filter(x=>x!==id));
-  tSave(); tRender(); }
+  tPDel(id); tSave(); tAutoDraw(); tRender(); }
 
 /* ---------- round picker ---------- */
 function tRoundSeg(){ const n=T.d.settings.rounds; if(n<2) return '';
@@ -462,12 +536,34 @@ function tRoundSeg(){ const n=T.d.settings.rounds; if(n<2) return '';
 /* ---------- 3. Draw & tee times ---------- */
 function tStandings(ri){ const r=tResults(ri), st={}, net=T.d.settings.mode==='net';
   r.flights.forEach(f=>f.rows.forEach(x=>{ if(x.complete) st[x.id]=net?x.totN:x.totG; })); return st; }
+// "Keep together" requests: the ones made on the Draw page plus "plays with" from registration, merged
+function tTogether(base){ const sets=(base||T.d.together||[]).map(x=>[...x]);
+  Object.entries(T.d.players).forEach(([id,p])=>{ if(p.partner&&T.d.players[p.partner]) sets.push([id,p.partner]); });
+  const out=[]; sets.forEach(x=>{ let m=[...new Set(x)]; for(let i=out.length-1;i>=0;i--) if(out[i].some(y=>m.includes(y))){ m=[...new Set([...out[i],...m])]; out.splice(i,1); } if(m.length>1) out.push(m); });
+  return out; }
+// The tournament draw: in a men & women tournament the women play together, last
+function tDrawMake(ps,opt,together,standings){ const tg=tTogether(together);
+  if(tS().gender==='mixed'&&ps.some(p=>p.female)&&ps.some(p=>!p.female)){
+    const part=list=>{ const ids=new Set(list.map(p=>p.id)); return [list,tg.map(x=>x.filter(id=>ids.has(id))).filter(x=>x.length>1)]; };
+    const [m,tm]=part(ps.filter(p=>!p.female)), [w,tw]=part(ps.filter(p=>p.female));
+    return [...drawMake(m,opt,tm,standings),...drawMake(w,opt,tw,standings)]; }
+  return drawMake(ps,opt,tg,standings); }
+// Round 1's draw keeps itself up to date as players register, until someone changes it by hand
+function tAutoDraw(){ const r=T.d.rounds[0]; if(!r||r.draw.mode==='none'||r.draw.auto===false) return false;
+  const ps=tPlayers(0), key=JSON.stringify([ps.map(p=>p.id+':'+p.ch+':'+(p.female?1:0)).sort(),r.draw.mode,r.draw.size,r.draw.order,r.draw.best,tTogether(),tS().gender]);
+  if(r.draw.groups&&r.draw.key===key) return false;
+  r.draw.groups=ps.length?tDrawMake(ps,r.draw,T.d.together,null):null; r.draw.key=key; r.draw.auto=true; tSave(); return true; }
 function tDrawHTML(){
   const ri=T.round, r=T.d.rounds[ri], ps=tPlayers(ri);
   if(!ps.length) return tRoundSeg()+'<div class="card empty">Add players first (2. Players).</div>';
-  const c=r.course;
-  return tRoundSeg()+drawUI({title:`${T.d.name} – Round ${ri+1}${r.date?' – '+fmtDate(r.date):''}${c?' – '+c.name:''}`,
-    players:ps,draw:r.draw,together:T.d.together,standings:ri?tStandings(ri):null,canStandings:ri>0,
+  if(ri===0) tAutoDraw();
+  const c=r.course, P=Object.fromEntries(ps.map(p=>[p.id,p]));
+  const asked=Object.entries(T.d.players).filter(([id,p])=>p.partner&&P[id]&&P[p.partner]&&!((T.d.players[p.partner]||{}).partner===id&&id>p.partner));   // each pair once
+  let h=tRoundSeg();
+  if(ri===0&&r.draw.mode!=='none') h+=`<p class="muted">${r.draw.auto===false?'You changed this draw by hand, so new players are <b>not</b> added automatically (they show under "Not in the draw yet"). Press <b>Make the Draw Again</b> to go back to automatic.':'This draw updates itself as players register, until you change it by hand.'}${tS().gender==='mixed'?' Women play together, last.':''}</p>`;
+  if(asked.length) h+=`<div class="card"><b>Asked to play together at registration:</b> ${asked.map(([id,p])=>`<span class="chip">${esc(P[id].name)} &amp; ${esc(P[p.partner].name)}</span>`).join('')}</div>`;
+  return h+drawUI({title:`${T.d.name} – Round ${ri+1}${r.date?' – '+fmtDate(r.date):''}${c?' – '+c.name:''}`,
+    players:ps,draw:r.draw,together:T.d.together,standings:ri?tStandings(ri):null,canStandings:ri>0,make:tDrawMake,
     save:tSave,rerender:tRender,publish:()=>tPublish('draw')});
 }
 
@@ -480,7 +576,7 @@ function tScoresHTML(){
   // order: by the draw's groups when there is one, else by flight then name
   let blocks;
   if(r.draw.mode!=='none'&&r.draw.groups) blocks=r.draw.groups.map((g,i)=>({t:drawLabel(r.draw,i,r.draw.groups.length),ids:g.filter(id=>P[id])}));
-  else blocks=tFlights().map((g,i)=>({t:tFlightName(i),ids:g.filter(id=>P[id]).sort((a,b)=>P[a].name.localeCompare(P[b].name))}));
+  else { const fl=tFlights(), nm=tFlightNames(fl); blocks=fl.map((g,i)=>({t:nm[i],ids:g.filter(id=>P[id]).sort((a,b)=>P[a].name.localeCompare(P[b].name))})); }
   const inB=new Set(blocks.flatMap(b=>b.ids)), rest=ps.filter(p=>!inB.has(p.id)).map(p=>p.id); if(rest.length) blocks.push({t:'Others',ids:rest});
   const order=blocks.flatMap(b=>b.ids);
   if(!T.scoreId||!P[T.scoreId]) T.scoreId=order[0];
@@ -586,7 +682,7 @@ async function tPublish(what){
   await tFlush();
   const {error}=await sb.rpc('tourn_publish',{tid:T.id,code:T.code,pub:tPublicCopy()});
   if(error){ console.error(error); return alert('Could not publish. Please check the internet.'); }
-  const gcns=Object.values(d.players).map(p=>p.gcn).filter(Boolean);
+  const gcns=tPlayers(0).map(p=>p.gcn).filter(Boolean);
   const title=what==='draw'?`${d.name}: tee times are posted`:`${d.name}: results are posted`;
   try{ await sb.functions.invoke('send-push',{body:{tournamentId:T.id,code:T.code,golferIds:gcns,title,body:what==='draw'?`Round ${T.round+1} tee times are on the app.`:'Tap to see the leaderboard.',url:'./'}}); }catch(e){ console.error(e); }
   tSave(); tRender(); alert(what==='draw'?'Tee times are on the golfer app. Players with alerts turned on got a message.':'Results are on the golfer app. Players with alerts turned on got a message.');
