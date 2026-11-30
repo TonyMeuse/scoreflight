@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261130075349';</script>
+<script>window.APP_VERSION='20261130080704';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -206,7 +206,7 @@ async function save(p){ const {id,regAt,waiting,...data}=p; S.busy++;
   catch(e){ return false; } finally{ S.busy--; } }
 async function register(p){
   if(Object.values(S.t.players).some(x=>x.gcn&&x.gcn===p.gcn)) return alert(p.name+' is already registered.');
-  p.id='p'+p.gcn; p.by='shop'; p.paid=false; p.regAt=new Date().toISOString(); S.t.players[p.id]=p;
+  p.id='p'+p.gcn; p.by='shop'; p.paid=false; p.skins=false; p.regAt=new Date().toISOString(); S.t.players[p.id]=p;
   if(!await save(p)){ delete S.t.players[p.id]; return render(); }
   S.last=p.id; S.q=''; S.adding=false; await refresh(true);
   const me=roster().find(x=>x.id===p.id); if(me&&me.waiting){ alert(`The tournament is full: ${p.name} is on the waiting list (#${roster().filter(x=>x.waiting).indexOf(me)+1}).`); const q=$('q'); if(q) q.focus(); return; }
@@ -260,7 +260,11 @@ async function unregister(id){ const p=S.t.players[id]; if(!p) return;
 async function refresh(force){ if(!S.t) return; const id=S.t.id;
   const a=document.activeElement; if(!force&&a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.id!=='q'&&a.id!=='rq') return;   // don't disturb typing
   const fid=a&&(a.id==='q'||a.id==='rq')?a.id:null, pos=fid?a.selectionStart:null, y=window.scrollY;
-  if(!await loadT(id)) return; render(); window.scrollTo(0,y);
+  const sig=()=>JSON.stringify([S.t.settings,S.t.players,S.t.flights],(k,v)=>k==='waiting'?undefined:v), before=sig();
+  if(!await loadT(id)) return;
+  if(!force&&sig()===before) return;   // nothing changed: leave the page alone (no flicker under the mouse)
+  if(document.getElementById('payPop')) return;   // never redraw behind an open popup
+  render(); window.scrollTo(0,y);
   if(fid){ const q=$(fid); if(q){ q.focus(); q.setSelectionRange(pos,pos); } } }
 setInterval(()=>{ if(S.t&&!document.hidden&&!S.busy) refresh(false); },15000);
 

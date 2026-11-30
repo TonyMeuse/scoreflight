@@ -530,7 +530,7 @@ function tDrawDir(){ const el=document.getElementById('tdres'); if(!el||!T.dir) 
       ${p.gcn&&added.has(p.gcn)?'<span class="pill yes">✓ Added</span>':miss.length?`<span class="pill no" style="background:var(--red-light);color:var(--red)">Missing ${miss.join(', ')}</span>`:wrong?`<span class="pill no">${g==='men'?'Men only':'Women only'}</span>`:`<button class="btn small" onclick="tAddPlayer('${esc(p.gcn)}')">+ Add</button>`}</div>`; }).join('')||'<p class="muted" style="margin:0">No names match.</p>'; }
 function tAddPlayer(gcn){ const p=T.dir.find(x=>x.gcn===gcn); if(!p) return;
   const idx=parseIndex(p.index); if(idx==null) return alert(p.name+' has no handicap index in the master list.');
-  const id='p'+gcn; T.d.players[id]={name:p.name,gcn,index:idx,club:p.club||'',gender:tGender(p.gender),paid:false,by:'admin',regAt:new Date().toISOString()};
+  const id='p'+gcn; T.d.players[id]={name:p.name,gcn,index:idx,club:p.club||'',gender:tGender(p.gender),paid:false,skins:false,by:'admin',regAt:new Date().toISOString()};
   tPSet(id); tAutoDraw(); tRender(); const q=document.getElementById('tdq'); if(q){ q.focus(); q.select(); }
   const r=tRoster().find(x=>x.id===id); if(r&&r.waiting) alert(`The tournament is full: ${p.name} is on the waiting list.`); }
 // Popup: tap a golfer's name to mark Paid / Not paid (and Skins In / Out when the tournament has skins)
