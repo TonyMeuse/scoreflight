@@ -199,3 +199,15 @@ grant execute on function public.shop_reg_set(text, text, uuid, text, jsonb) to 
 grant execute on function public.shop_reg_del(text, text, uuid, text) to anon, authenticated;
 revoke execute on function public.shop_set_code(uuid, text) from public, anon;
 revoke execute on function public.shop_has_code(uuid) from public, anon;
+
+-- The pro shop page finds its league from the pro shop code alone (no web-address ending needed)
+create or replace function public.shop_find(code text) returns text
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare sl text;
+begin
+  select l.slug into sl from public.leagues l join public.shop_codes c on c.league_id = l.id
+   where coalesce(code,'') <> '' and c.code_hash = crypt(code, c.code_hash) limit 1;
+  if sl is null then raise exception 'wrong code' using errcode = '28P01'; end if;
+  return sl;
+end $$;
+grant execute on function public.shop_find(text) to anon, authenticated;
