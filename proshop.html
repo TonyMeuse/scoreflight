@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261130074609';</script>
+<script>window.APP_VERSION='20261130074727';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -247,7 +247,7 @@ function payPopup(name,paid,setPaid,skins,setSkins){
 function payPop(id){ const p=S.t.players[id]; if(!p) return; if(S.unpaid) S.keep.add(id);   // stays on the Unpaid list (now ✓ paid) until Unpaid is pressed again
   if(!skinsOn()) return payPopup(p.name,!!p.paid,v=>setP(id,'paid',v||null));
   payPopup(p.name,!!p.paid,null,p.skins!==false,async(k,paid)=>{ if(paid) p.paid=true; else delete p.paid; if(k) delete p.skins; else p.skins=false; await save(p); render(); }); }
-async function setP(id,k,v){ const p=S.t.players[id]; if(!p) return; if(v==null) delete p[k]; else p[k]=v; await save(p); render(); }
+async function setP(id,k,v){ const p=S.t.players[id]; if(!p) return; if(S.unpaid&&k==='paid') S.keep.add(id); if(v==null) delete p[k]; else p[k]=v; await save(p); render(); }
 async function setPartner(id,name){ const p=S.t.players[id]; if(!p) return; name=name.trim();
   let other=null; if(name){ const o=Object.values(S.t.players).find(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()); if(!o){ alert(name+' is not registered yet. Register him/her first, then pick the name here.'); return render(); } other=o.id; }
   const old=S.t.players[p.partner]; if(old&&old.partner===id){ delete old.partner; await save(old); }
