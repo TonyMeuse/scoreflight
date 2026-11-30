@@ -591,6 +591,7 @@ function payPopup(o){
 }
 function tPayPop(id){ const p=T.d.players[id]; if(!p) return; const s=T.d.settings, sk=(s.flightSkins&&s.flightSkins!=='off')||s.par3Skins;
   payPopup({name:p.name,paid:!!p.paid,skins:sk?p.skins!==false:undefined,divs:tDivsOn()?tDivsOf(p):undefined,onDone:r=>{
+    const p=T.d.players[id]; if(!p) return alert('This golfer was removed from the tournament.');   // the list may have reloaded while the popup was open
     if(r.paid) p.paid=true; else delete p.paid;
     if(r.skins!==undefined){ if(r.skins) delete p.skins; else p.skins=false; }
     if(r.divs) p.div=r.divs;

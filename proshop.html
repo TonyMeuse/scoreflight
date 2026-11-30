@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261130180337';</script>
+<script>window.APP_VERSION='20261130180744';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -258,6 +258,7 @@ const divsOf=p=>{ const d=(Array.isArray(p.div)?p.div:[]).filter(k=>POP_DIVS.som
 const divNames=p=>divsOf(p).map(k=>POP_DIVS.find(x=>x[0]===k)[1]).join(' + ');
 function payPop(id){ const p=S.t.players[id]; if(!p) return; if(S.view!=='all') S.keep.add(id);   // stays in view until another tab is pressed
   payPopup({name:p.name,paid:!!p.paid,skins:skinsOn()?p.skins!==false:undefined,divs:divsOn()?divsOf(p):undefined,onDone:async r=>{
+    const p=S.t.players[id]; if(!p) return alert('This golfer was removed from the tournament.');   // the list may have reloaded while the popup was open
     if(r.paid) p.paid=true; else delete p.paid;
     if(r.skins!==undefined){ if(r.skins) delete p.skins; else p.skins=false; }
     if(r.divs) p.div=r.divs;
