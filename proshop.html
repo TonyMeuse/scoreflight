@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261129231229';</script>
+<script>window.APP_VERSION='20261130070642';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -162,7 +162,7 @@ function render(){
 }
 function table(list,isWait){ const sk=skinsOn(), mixed=(S.t.settings.gender||'mixed')==='mixed', all=roster();
   return `<div class="card" style="overflow-x:auto"><datalist id="pnames">${all.map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist><table><tr><th>#</th><th>Golfer</th>${mixed?'<th>M/F</th>':''}<th>Index</th>${sk?'<th>Skins</th>':''}<th>Paid</th><th>Plays with</th><th></th></tr>
-    ${list.map((p,i)=>`<tr class="${S.last===p.id?'new':''}"><td class="muted">${i+1}</td><td><b>${esc(p.name)}</b>${p.notOnMaster?' <span class="pill no">⚠ Not on master list</span>':''}${p.club?`<br><span class="muted" style="font-size:.85rem">${esc(p.club)}</span>`:''}</td>
+    ${list.map((p,i)=>`<tr class="${S.last===p.id?'new':''}"><td class="muted">${i+1}</td><td><b style="cursor:pointer;text-decoration:underline dotted" title="Mark paid" onclick="payPop('${p.id}')">${esc(p.name)}</b>${p.notOnMaster?' <span class="pill no">⚠ Not on master list</span>':''}${p.club?`<br><span class="muted" style="font-size:.85rem">${esc(p.club)}</span>`:''}</td>
       ${mixed?`<td>${gender(p.gender)||'?'}</td>`:''}<td>${showIndex(p.index)}</td>
       ${sk?`<td><label class="tick"><input type="checkbox" ${p.skins!==false?'checked':''} onchange="setP('${p.id}','skins',this.checked?null:false)"> In</label></td>`:''}
       <td><label class="tick"><input type="checkbox" ${p.paid?'checked':''} onchange="setP('${p.id}','paid',this.checked||null)"> Paid</label></td>
@@ -211,6 +211,22 @@ function regNew(){ const v=id=>($(id)?$(id).value.trim():''); const g=S.t.settin
   if(miss.length) return alert('Please fill in: '+miss.join(', ')+'.');
   const onList=(S.dir||[]).find(x=>x.gcn===gcn); if(onList) return alert(`Golf Canada # ${gcn} is already on the master list (${onList.name}). Search for the name above instead.`);
   register({name:first+' '+last,gcn,index:idx,club:'',gender:sex,email,notOnMaster:true}); }
+// Popup: tap a golfer's name to mark Paid / Not paid
+function payPopup(name,paid,setPaid){
+  const old=document.getElementById('payPop'); if(old) old.remove();
+  const d=document.createElement('div'); d.id='payPop';
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
+  d.innerHTML=`<div style="background:#fff;color:#1b1b1b;border-radius:16px;padding:24px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);text-align:center">
+    <div class="ppName" style="font-size:1.4rem;font-weight:800;margin-bottom:6px"></div>
+    <div style="margin-bottom:18px;font-weight:700;color:${paid?'#1f6b3a':'#b42318'}">${paid?'✓ Paid':'Not paid yet'}</div>
+    <div style="display:flex;gap:10px"><button class="btn big" style="flex:1" data-v="1">✓ Paid</button><button class="btn big ghost" style="flex:1" data-v="0">Not paid</button></div>
+    <button class="btn ghost" style="margin-top:12px;width:100%" data-v="x">Cancel</button></div>`;
+  d.querySelector(".ppName").textContent=name;
+  d.addEventListener('click',e=>{ const v=e.target.dataset&&e.target.dataset.v; if(e.target===d||v==='x'){ d.remove(); return; } if(v==null) return; d.remove(); setPaid(v==='1'); });
+  document.addEventListener('keydown',function k(e){ if(e.key==='Escape'){ d.remove(); document.removeEventListener('keydown',k); } });
+  document.body.appendChild(d);
+}
+function payPop(id){ const p=S.t.players[id]; if(p) payPopup(p.name,!!p.paid,v=>setP(id,'paid',v||null)); }
 async function setP(id,k,v){ const p=S.t.players[id]; if(!p) return; if(v==null) delete p[k]; else p[k]=v; await save(p); render(); }
 async function setPartner(id,name){ const p=S.t.players[id]; if(!p) return; name=name.trim();
   let other=null; if(name){ const o=Object.values(S.t.players).find(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()); if(!o){ alert(name+' is not registered yet. Register him/her first, then pick the name here.'); return render(); } other=o.id; }

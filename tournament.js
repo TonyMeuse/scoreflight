@@ -504,7 +504,7 @@ function tPlayersHTML(){
   const bad=field.filter(p=>(s.gender==='men'&&tGender(p.gender)==='F')||(s.gender==='women'&&tGender(p.gender)!=='F'));
   if(bad.length) h+=`<div class="warn"><b>${s.gender==='men'?'Men only':'Women only'}:</b> ${bad.map(p=>esc(p.name)).join(', ')} ${bad.length>1?'don\'t':'doesn\'t'} fit. Remove ${bad.length>1?'them':'them'} or change "Who can play" in 1. Setup.</div>`;
   const pName=id=>(T.d.players[id]||{}).name||'';
-  const row=(p,i,isWait)=>`<tr${p.notOnMaster?' style="background:#fff6e0"':''}><td class="muted">${i+1}</td><td><b>${esc(p.name)}</b>${p.notOnMaster?' <span class="pill no" style="background:var(--red-light);color:var(--red)">Not on master list</span>':''}${p.by==='shop'?' <span class="muted" style="font-size:.85rem">· pro shop</span>':''}<br><span class="muted" style="font-size:.9rem">${esc(p.club||'')}</span></td>
+  const row=(p,i,isWait)=>`<tr${p.notOnMaster?' style="background:#fff6e0"':''}><td class="muted">${i+1}</td><td><b style="cursor:pointer;text-decoration:underline dotted" title="Mark paid" onclick="tPayPop('${p.id}')">${esc(p.name)}</b>${p.notOnMaster?' <span class="pill no" style="background:var(--red-light);color:var(--red)">Not on master list</span>':''}${p.by==='shop'?' <span class="muted" style="font-size:.85rem">· pro shop</span>':''}<br><span class="muted" style="font-size:.9rem">${esc(p.club||'')}</span></td>
       <td><select style="width:auto;min-width:0;padding:6px" onchange="tSetPlayer('${p.id}','gender',this.value)">${[['','?'],['M','M'],['F','F']].map(([v,l])=>`<option value="${v}" ${tGender(p.gender)===v?'selected':''}>${l}</option>`).join('')}</select></td>
       <td><input value="${p.index==null?'':showIndex(p.index)}" style="width:90px" onchange="tSetIndex('${p.id}',this.value)"></td>
       ${isWait?'<td class="muted">waiting</td>':`<td>${fOf[p.id]||''}</td>`}
@@ -535,6 +535,22 @@ function tAddPlayer(gcn){ const p=T.dir.find(x=>x.gcn===gcn); if(!p) return;
   const id='p'+gcn; T.d.players[id]={name:p.name,gcn,index:idx,club:p.club||'',gender:tGender(p.gender),paid:false,by:'admin',regAt:new Date().toISOString()};
   tPSet(id); tAutoDraw(); tRender(); const q=document.getElementById('tdq'); if(q){ q.focus(); q.select(); }
   const r=tRoster().find(x=>x.id===id); if(r&&r.waiting) alert(`The tournament is full: ${p.name} is on the waiting list.`); }
+// Popup: tap a golfer's name to mark Paid / Not paid
+function payPopup(name,paid,setPaid){
+  const old=document.getElementById('payPop'); if(old) old.remove();
+  const d=document.createElement('div'); d.id='payPop';
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
+  d.innerHTML=`<div style="background:#fff;color:#1b1b1b;border-radius:16px;padding:24px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);text-align:center">
+    <div class="ppName" style="font-size:1.4rem;font-weight:800;margin-bottom:6px"></div>
+    <div style="margin-bottom:18px;font-weight:700;color:${paid?'#1f6b3a':'#b42318'}">${paid?'✓ Paid':'Not paid yet'}</div>
+    <div style="display:flex;gap:10px"><button class="btn big" style="flex:1" data-v="1">✓ Paid</button><button class="btn big ghost" style="flex:1" data-v="0">Not paid</button></div>
+    <button class="btn ghost" style="margin-top:12px;width:100%" data-v="x">Cancel</button></div>`;
+  d.querySelector(".ppName").textContent=name;
+  d.addEventListener('click',e=>{ const v=e.target.dataset&&e.target.dataset.v; if(e.target===d||v==='x'){ d.remove(); return; } if(v==null) return; d.remove(); setPaid(v==='1'); });
+  document.addEventListener('keydown',function k(e){ if(e.key==='Escape'){ d.remove(); document.removeEventListener('keydown',k); } });
+  document.body.appendChild(d);
+}
+function tPayPop(id){ const p=T.d.players[id]; if(p) payPopup(p.name,!!p.paid,v=>tSetPlayer(id,'paid',v)); }
 function tSetPlayer(id,k,v){ const p=T.d.players[id]; if(!p) return; if(v===''||v===false) delete p[k]; else p[k]=v; tPSet(id); tAutoDraw(); tRender(); }
 function tSetPartner(id,other){ const p=T.d.players[id]; if(!p) return;
   if(p.partner&&T.d.players[p.partner]&&T.d.players[p.partner].partner===id){ delete T.d.players[p.partner].partner; tPSet(p.partner); }
