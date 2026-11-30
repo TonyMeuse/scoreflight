@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261129223359';</script>
+<script>window.APP_VERSION='20261129230245';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -89,11 +89,20 @@ let sb=null;
 const store={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
 window.isBusySaving=()=>S.busy>0;
 
+function useAddr(){
+  const v=(document.getElementById('addr').value||'').trim();
+  const m=v.match(/[?&]l=([A-Za-z0-9_-]+)/)||v.match(/^([a-z0-9][a-z0-9_-]*)$/i);
+  if(!m){ document.getElementById('addrMsg').textContent='That address is missing the ?l=… part. Copy the whole address.'; return; }
+  store.set('ml.shop.slug',m[1]); boot();
+}
 function boot(){
   if(!window.supabase||!cfg.supabaseUrl){ app().innerHTML='<div class="card">Could not connect. Please check the internet and reload.</div>'; return; }
   sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{persistSession:false}});
   S.slug=new URLSearchParams(location.search).get('l')||store.get('ml.shop.slug');
-  if(!S.slug){ app().innerHTML='<div class="card">This page needs its full web address (it ends with <b>?l=…</b>). Ask the league admin for it: League Settings → Pro shop registration.</div>'; return; }
+  if(!S.slug){ app().innerHTML=`<div class="card"><h2 style="margin-top:0">Paste the pro shop web address</h2>
+    <p class="muted">The league admin has it in League Settings → Pro shop registration (it ends with <b>?l=…</b>). You only do this once.</p>
+    <input id="addr" style="width:100%;max-width:640px" placeholder="https://…/proshop.html?l=…" onkeydown="if(event.key==='Enter')useAddr()">
+    <br><br><button class="btn big" onclick="useAddr()">Continue</button> <span id="addrMsg" style="color:#b42318;font-weight:700"></span></div>`; return; }
   store.set('ml.shop.slug',S.slug);
   S.code=store.get('ml.shop.code.'+S.slug);
   if(S.code) showList(); else showCode();

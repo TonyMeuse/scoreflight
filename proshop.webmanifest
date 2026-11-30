@@ -1,7 +1,6 @@
 {
   "name": "Pro Shop Registration",
   "short_name": "Pro Shop",
-  "start_url": "proshop.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f6f3",
