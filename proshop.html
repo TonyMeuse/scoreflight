@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261130074727';</script>
+<script>window.APP_VERSION='20261130075349';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -83,7 +83,7 @@ function tTime(hhmm,add){ const [h,m]=String(hhmm||'08:00').split(':').map(Numbe
 function togglePw(b){ const i=b.previousElementSibling; i.type=i.type==='password'?'text':'password'; }
 
 const cfg=window.LEAGUE_CONFIG||{};
-const S={ slug:null, code:null, league:'', list:null, t:null, dir:null, q:'', rq:'', unpaid:false, keep:new Set(), adding:false, last:null, busy:0 };
+const S={ slug:null, code:null, league:'', list:null, t:null, dir:null, q:'', rq:'', view:'all', keep:new Set(), adding:false, last:null, busy:0 };
 let sb=null;
 const store={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
 window.isBusySaving=()=>S.busy>0;
@@ -131,7 +131,7 @@ async function showList(){
 }
 
 /* ---------- one tournament ---------- */
-async function openT(id){ app().innerHTML='<div class="card muted">Opening…</div>'; S.q=''; S.rq=''; S.unpaid=false; S.keep.clear(); S.adding=false; S.last=null;
+async function openT(id){ app().innerHTML='<div class="card muted">Opening…</div>'; S.q=''; S.rq=''; S.view='all'; S.keep.clear(); S.adding=false; S.last=null;
   if(!await loadT(id)) return; if(!S.dir) loadDir(); render(); window.scrollTo(0,0); }
 async function loadT(id){ let r; try{ r=await rpc('shop_open',{tid:id}); }catch(e){ return false; }
   if(r.error){ app().innerHTML='<div class="card">Could not open the tournament. Please check the internet.<br><br><button class="btn" onclick="showList()">◀ Back</button></div>'; return false; }
@@ -155,9 +155,9 @@ function render(){
       <div id="results" style="margin-top:8px"></div>
       <div style="margin-top:12px">${S.adding?addForm():`<button class="btn ghost" onclick="S.adding=true;render();$('nf').focus()">+ Golfer not on the master list</button>`}</div></div>`; }
   h+=`<h2>Registered golfers (${field.length})</h2>`;
-  const nUnpaid=R.filter(p=>!p.paid).length;
-  if(R.length) h+=`<div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><input id="rq" type="search" style="flex:1;min-width:0" placeholder="🔍  Search for registered golfer" value="${esc(S.rq)}" oninput="S.rq=this.value;filterReg()" onkeydown="if(event.key==='Enter')openOnlyMatch()" autocomplete="off">
-    <button class="btn ${S.unpaid?'':'ghost'}" style="white-space:nowrap" onclick="S.unpaid=!S.unpaid;S.keep.clear();render()">${S.unpaid?'✓ ':''}Unpaid (${nUnpaid})</button></div>
+  const nPaid=R.filter(p=>p.paid).length, tab=(k,l,n)=>`<button class="btn small ${S.view===k?'':'ghost'}" style="white-space:nowrap" onclick="S.view='${k}';S.keep.clear();render()">${l} (${n})</button>`;
+  if(R.length) h+=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><input id="rq" type="search" style="width:260px;max-width:100%" placeholder="🔍 Search for registered golfer" value="${esc(S.rq)}" oninput="S.rq=this.value;filterReg()" onkeydown="if(event.key==='Enter')openOnlyMatch()" autocomplete="off">
+    ${tab('paid','Paid',nPaid)}${tab('unpaid','Not Paid',R.length-nPaid)}${tab('all','All golfers',R.length)}</div>
     <div id="rqNone" class="card muted" style="display:none">No registered golfer matches.</div>`;
   h+=field.length?table(field,false):'<div class="card muted">Nobody yet.</div>';
   if(wait.length) h+=`<h2>Waiting list (${wait.length})</h2><p class="muted" style="margin-top:-6px">In order. The first one moves in when a registered golfer is removed.</p>`+table(wait,true);
@@ -165,8 +165,8 @@ function render(){
 }
 // Search the registered golfers (and the waiting list) by name
 function filterReg(){ const q=S.rq.trim().toLowerCase(); let n=0;
-  document.querySelectorAll('tr[data-n]').forEach(tr=>{ const ok=(!q||tr.dataset.n.includes(q))&&(!S.unpaid||!tr.dataset.paid||S.keep.has(tr.dataset.id)); tr.style.display=ok?'':'none'; if(ok) n++; });
-  const e=$('rqNone'); if(e){ e.textContent=S.unpaid&&!q?'Everyone has paid.':'No registered golfer matches.'; e.style.display=(q||S.unpaid)&&!n?'':'none'; } }
+  document.querySelectorAll('tr[data-n]').forEach(tr=>{ const ok=(!q||tr.dataset.n.includes(q))&&(S.view==='all'||S.keep.has(tr.dataset.id)||(S.view==='paid')===!!tr.dataset.paid); tr.style.display=ok?'':'none'; if(ok) n++; });
+  const e=$('rqNone'); if(e){ e.textContent=q?'No registered golfer matches.':S.view==='unpaid'?'Everyone has paid.':'Nobody has paid yet.'; e.style.display=(q||S.view!=='all')&&!n?'':'none'; } }
 function openOnlyMatch(){ const v=[...document.querySelectorAll('tr[data-n]')].filter(tr=>tr.style.display!=='none'); if(v.length===1) payPop(v[0].dataset.id); }
 function table(list,isWait){ const sk=skinsOn(), mixed=(S.t.settings.gender||'mixed')==='mixed', all=roster();
   return `<div class="card" style="overflow-x:auto"><datalist id="pnames">${all.map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist><table><tr><th>#</th><th>Golfer</th>${mixed?'<th>M/F</th>':''}<th>Index</th>${sk?'<th>Skins</th>':''}<th>Paid</th><th>Plays with</th><th></th></tr>
@@ -244,10 +244,10 @@ function payPopup(name,paid,setPaid,skins,setSkins){
   document.addEventListener('keydown',esc_);
   document.body.appendChild(d);
 }
-function payPop(id){ const p=S.t.players[id]; if(!p) return; if(S.unpaid) S.keep.add(id);   // stays on the Unpaid list (now ✓ paid) until Unpaid is pressed again
+function payPop(id){ const p=S.t.players[id]; if(!p) return; if(S.view!=='all') S.keep.add(id);   // stays in view until another tab is pressed
   if(!skinsOn()) return payPopup(p.name,!!p.paid,v=>setP(id,'paid',v||null));
   payPopup(p.name,!!p.paid,null,p.skins!==false,async(k,paid)=>{ if(paid) p.paid=true; else delete p.paid; if(k) delete p.skins; else p.skins=false; await save(p); render(); }); }
-async function setP(id,k,v){ const p=S.t.players[id]; if(!p) return; if(S.unpaid&&k==='paid') S.keep.add(id); if(v==null) delete p[k]; else p[k]=v; await save(p); render(); }
+async function setP(id,k,v){ const p=S.t.players[id]; if(!p) return; if(S.view!=='all'&&k==='paid') S.keep.add(id); if(v==null) delete p[k]; else p[k]=v; await save(p); render(); }
 async function setPartner(id,name){ const p=S.t.players[id]; if(!p) return; name=name.trim();
   let other=null; if(name){ const o=Object.values(S.t.players).find(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()); if(!o){ alert(name+' is not registered yet. Register him/her first, then pick the name here.'); return render(); } other=o.id; }
   const old=S.t.players[p.partner]; if(old&&old.partner===id){ delete old.partner; await save(old); }
