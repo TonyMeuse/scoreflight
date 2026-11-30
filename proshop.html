@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261130070642';</script>
+<script>window.APP_VERSION='20261130071426';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -80,7 +80,6 @@ function showIndex(n){ if(n==null) return '—'; return n<0?'+'+(-n).toFixed(1):
 function fmtDate(s){ if(!s) return ''; const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}); }
 const gender=g=>{ const x=String(g||'').trim().toLowerCase(); return !x?'':/^(f|w|l)/.test(x)?'F':'M'; };
 function tTime(hhmm,add){ const [h,m]=String(hhmm||'08:00').split(':').map(Number); const t=(h*60+(m||0)+add)%(1440), H=Math.floor(t/60), M=t%60; return `${(H+11)%12+1}:${String(M).padStart(2,'0')} ${H<12?'AM':'PM'}`; }
-function drawLabel(o,i,n){ if(o.mode==='shotgun'){ const h=(i%18)+1; return 'Hole '+h+(n>18?(i<18?'A':'B'):''); } return tTime(o.first,i*(+o.interval||10)); }
 function togglePw(b){ const i=b.previousElementSibling; i.type=i.type==='password'?'text':'password'; }
 
 const cfg=window.LEAGUE_CONFIG||{};
@@ -157,7 +156,6 @@ function render(){
       <div style="margin-top:12px">${S.adding?addForm():`<button class="btn ghost" onclick="S.adding=true;render();$('nf').focus()">+ Golfer not on the master list</button>`}</div></div>`; }
   h+=`<h2>Registered golfers (${field.length})</h2>`+(field.length?table(field,false):'<div class="card muted">Nobody yet.</div>');
   if(wait.length) h+=`<h2>Waiting list (${wait.length})</h2><p class="muted" style="margin-top:-6px">In order. The first one moves in when a registered golfer is removed.</p>`+table(wait,true);
-  h+=teeSheet();
   app().innerHTML=h; drawResults();
 }
 function table(list,isWait){ const sk=skinsOn(), mixed=(S.t.settings.gender||'mixed')==='mixed', all=roster();
@@ -245,18 +243,6 @@ async function refresh(force){ if(!S.t) return; const id=S.t.id;
 setInterval(()=>{ if(S.t&&!document.hidden&&!S.busy) refresh(false); },15000);
 
 /* ---------- tee sheet (made by the league program) ---------- */
-function teeSheet(){ const r=(S.t.rounds||[])[0]; if(!r||!r.draw||r.draw.mode==='none') return '';
-  const P=S.t.players, g=(r.draw.groups||[]).map(x=>x.filter(id=>P[id])).filter(x=>x.length);
-  if(!g.length) return `<h2>Round 1 tee sheet</h2><div class="card muted">The league program makes the draw as golfers register. It shows here after the league program has been opened.</div>`;
-  const placed=new Set(g.flat()), missing=roster().filter(p=>!p.waiting&&!placed.has(p.id));
-  return `<h2>Round 1 ${r.draw.mode==='shotgun'?'starting holes':'tee times'}</h2><div class="card">
-    <p class="muted" style="margin-top:0">Made by the league program${r.date?' for '+fmtDate(r.date):''}.${missing.length?` <b>${missing.length} golfer${missing.length>1?'s are':' is'} not in it yet</b> (${missing.map(p=>esc(p.name)).join(', ')}): it updates when the league program is open.`:''}</p>
-    <table>${g.map((x,i)=>`<tr><td style="width:120px"><b>${drawLabel(r.draw,i,g.length)}</b></td><td>${x.map(id=>esc(P[id].name)).join(' · ')}</td></tr>`).join('')}</table><br>
-    <button class="btn ghost" onclick="printTee()">🖨 Print Tee Sheet</button></div>`; }
-function printTee(){ const r=S.t.rounds[0], P=S.t.players, g=r.draw.groups.map(x=>x.filter(id=>P[id])).filter(x=>x.length);
-  $('print').innerHTML=`<h1>${esc(S.t.name)} ${S.t.year||''} – ${r.draw.mode==='shotgun'?'Starting holes':'Tee times'}${r.date?' – '+fmtDate(r.date):''}</h1>
-    <table border="1" style="border-collapse:collapse;width:100%"><tr><th>${r.draw.mode==='shotgun'?'Start':'Tee time'}</th><th>Golfers</th></tr>${g.map((x,i)=>`<tr><td><b>${drawLabel(r.draw,i,g.length)}</b></td><td>${x.map(id=>esc(P[id].name)).join(' · ')}</td></tr>`).join('')}</table>`;
-  window.print(); }
 
 boot();
 </script>
