@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261130074035';</script>
+<script>window.APP_VERSION='20261130074250';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -83,7 +83,7 @@ function tTime(hhmm,add){ const [h,m]=String(hhmm||'08:00').split(':').map(Numbe
 function togglePw(b){ const i=b.previousElementSibling; i.type=i.type==='password'?'text':'password'; }
 
 const cfg=window.LEAGUE_CONFIG||{};
-const S={ slug:null, code:null, league:'', list:null, t:null, dir:null, q:'', rq:'', adding:false, last:null, busy:0 };
+const S={ slug:null, code:null, league:'', list:null, t:null, dir:null, q:'', rq:'', unpaid:false, adding:false, last:null, busy:0 };
 let sb=null;
 const store={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
 window.isBusySaving=()=>S.busy>0;
@@ -131,7 +131,7 @@ async function showList(){
 }
 
 /* ---------- one tournament ---------- */
-async function openT(id){ app().innerHTML='<div class="card muted">Opening…</div>'; S.q=''; S.rq=''; S.adding=false; S.last=null;
+async function openT(id){ app().innerHTML='<div class="card muted">Opening…</div>'; S.q=''; S.rq=''; S.unpaid=false; S.adding=false; S.last=null;
   if(!await loadT(id)) return; if(!S.dir) loadDir(); render(); window.scrollTo(0,0); }
 async function loadT(id){ let r; try{ r=await rpc('shop_open',{tid:id}); }catch(e){ return false; }
   if(r.error){ app().innerHTML='<div class="card">Could not open the tournament. Please check the internet.<br><br><button class="btn" onclick="showList()">◀ Back</button></div>'; return false; }
@@ -155,7 +155,9 @@ function render(){
       <div id="results" style="margin-top:8px"></div>
       <div style="margin-top:12px">${S.adding?addForm():`<button class="btn ghost" onclick="S.adding=true;render();$('nf').focus()">+ Golfer not on the master list</button>`}</div></div>`; }
   h+=`<h2>Registered golfers (${field.length})</h2>`;
-  if(R.length) h+=`<input id="rq" type="search" style="width:100%;margin-bottom:12px" placeholder="🔍  Find a registered golfer (to mark paid later)…" value="${esc(S.rq)}" oninput="S.rq=this.value;filterReg()" onkeydown="if(event.key==='Enter')openOnlyMatch()" autocomplete="off">
+  const nUnpaid=R.filter(p=>!p.paid).length;
+  if(R.length) h+=`<div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><input id="rq" type="search" style="flex:1;min-width:0" placeholder="🔍  Search for registered golfer" value="${esc(S.rq)}" oninput="S.rq=this.value;filterReg()" onkeydown="if(event.key==='Enter')openOnlyMatch()" autocomplete="off">
+    <button class="btn ${S.unpaid?'':'ghost'}" style="white-space:nowrap" onclick="S.unpaid=!S.unpaid;render()">${S.unpaid?'✓ ':''}Unpaid (${nUnpaid})</button></div>
     <div id="rqNone" class="card muted" style="display:none">No registered golfer matches.</div>`;
   h+=field.length?table(field,false):'<div class="card muted">Nobody yet.</div>';
   if(wait.length) h+=`<h2>Waiting list (${wait.length})</h2><p class="muted" style="margin-top:-6px">In order. The first one moves in when a registered golfer is removed.</p>`+table(wait,true);
@@ -163,12 +165,12 @@ function render(){
 }
 // Search the registered golfers (and the waiting list) by name
 function filterReg(){ const q=S.rq.trim().toLowerCase(); let n=0;
-  document.querySelectorAll('tr[data-n]').forEach(tr=>{ const ok=!q||tr.dataset.n.includes(q); tr.style.display=ok?'':'none'; if(ok) n++; });
-  const e=$('rqNone'); if(e) e.style.display=q&&!n?'':'none'; }
+  document.querySelectorAll('tr[data-n]').forEach(tr=>{ const ok=(!q||tr.dataset.n.includes(q))&&(!S.unpaid||!tr.dataset.paid); tr.style.display=ok?'':'none'; if(ok) n++; });
+  const e=$('rqNone'); if(e){ e.textContent=S.unpaid&&!q?'Everyone has paid.':'No registered golfer matches.'; e.style.display=(q||S.unpaid)&&!n?'':'none'; } }
 function openOnlyMatch(){ const v=[...document.querySelectorAll('tr[data-n]')].filter(tr=>tr.style.display!=='none'); if(v.length===1) payPop(v[0].dataset.id); }
 function table(list,isWait){ const sk=skinsOn(), mixed=(S.t.settings.gender||'mixed')==='mixed', all=roster();
   return `<div class="card" style="overflow-x:auto"><datalist id="pnames">${all.map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist><table><tr><th>#</th><th>Golfer</th>${mixed?'<th>M/F</th>':''}<th>Index</th>${sk?'<th>Skins</th>':''}<th>Paid</th><th>Plays with</th><th></th></tr>
-    ${list.map((p,i)=>`<tr data-id="${p.id}" data-n="${esc(String(p.name||'').toLowerCase())}" class="${S.last===p.id?'new':''}"><td class="muted">${i+1}</td><td><b style="cursor:pointer;text-decoration:underline dotted" title="Mark paid" onclick="payPop('${p.id}')">${esc(p.name)}</b>${p.notOnMaster?' <span class="pill no">⚠ Not on master list</span>':''}${p.club?`<br><span class="muted" style="font-size:.85rem">${esc(p.club)}</span>`:''}</td>
+    ${list.map((p,i)=>`<tr data-id="${p.id}"${p.paid?' data-paid="1"':''} data-n="${esc(String(p.name||'').toLowerCase())}" class="${S.last===p.id?'new':''}"><td class="muted">${i+1}</td><td><b style="cursor:pointer;text-decoration:underline dotted" title="Mark paid" onclick="payPop('${p.id}')">${esc(p.name)}</b>${p.notOnMaster?' <span class="pill no">⚠ Not on master list</span>':''}${p.club?`<br><span class="muted" style="font-size:.85rem">${esc(p.club)}</span>`:''}</td>
       ${mixed?`<td>${gender(p.gender)||'?'}</td>`:''}<td>${showIndex(p.index)}</td>
       ${sk?`<td><label class="tick"><input type="checkbox" ${p.skins!==false?'checked':''} onchange="setP('${p.id}','skins',this.checked?null:false)"> In</label></td>`:''}
       <td><label class="tick"><input type="checkbox" ${p.paid?'checked':''} onchange="setP('${p.id}','paid',this.checked||null)"> Paid</label></td>
