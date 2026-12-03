@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261203195339';</script>
+<script>window.APP_VERSION='20261203195524';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -227,15 +227,11 @@ async function claimAccount(){
 }
 
 /* ---------- sign in / create account / forgot password ---------- */
-async function leagueTitle(){
-  if(slug){ const {data:info}=await sb.rpc('league_info',{s:slug}); if(info){ $('title').textContent='⛳ '+info.name; return info; }
-    slug=null; put('ml.slug',null); history.replaceState(null,'',location.pathname+location.hash); }   // old or wrong link: sign in finds the league
-  $('title').textContent='⛳ Golf'; return {name:''}; }
 const pwBox=(id,ph,extra='')=>`<div style="position:relative"><input id="${id}" type="password" placeholder="${ph}" style="padding-right:60px" ${extra}><button type="button" onclick="const i=$('${id}');i.type=i.type==='password'?'text':'password'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:1.4rem">👁</button></div>`;
 async function showSignIn(msg,ok){
   $('tabs').style.display='none'; $('hdrBtn').innerHTML=getAppBtn();
-  const info=await leagueTitle(); if(!info) return;
-  $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">${info.name?'Welcome to '+esc(info.name)+'!':'Welcome!'}</h2>
+  $('title').textContent='⛳ Golf';   // no league name before signing in: the login decides
+  $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Welcome!</h2>
     ${msg?`<div class="${ok?'card':'err'}" style="${ok?'background:var(--green-light);border:0':''}">${msg}</div>`:''}
     <label class="muted">Email</label><input id="em" type="email" autocomplete="username" autocapitalize="off"><br><br>
     <label class="muted">Password</label>${pwBox('pw1','','autocomplete="current-password" onkeydown="if(event.key===\'Enter\')doSignIn()"')}<br>
@@ -249,7 +245,7 @@ async function doSignIn(){
   const email=$('em').value.trim(), password=$('pw1').value; if(!email||!password) return;
   const {error}=await sb.auth.signInWithPassword({email,password});
   if(error) return showSignIn(/confirm/i.test(error.message)?'Please confirm your email first: open the message we sent you and tap the link.':'That email or password is not right. Please try again.');
-  slug?refresh():goHome();
+  goHome();
 }
 function showSignUp(msg){
   $('tabs').style.display='none';
@@ -269,7 +265,7 @@ async function doSignUp(){
   if(gcn.length<4) return showSignUp('Please type your Golf Canada #.');
   if(p1.length<8) return showSignUp('The password needs at least 8 characters.');
   if(p1!==p2) return showSignUp('The two passwords are not the same.');
-  if(!slug){ const {data:f,error:e0}=await sb.rpc('golfer_find',{em:email,gc:gcn});
+  { const {data:f,error:e0}=await sb.rpc('golfer_find',{em:email,gc:gcn});   // the email + Golf Canada # decide the league
     if(e0) return showSignUp('Can\'t connect. Please check your internet.');
     if(!f) return showSignUp('That email and Golf Canada # don\'t match the course\'s master list. Please check them, or ask the pro shop to update your information.');
     useLeague(f); }
