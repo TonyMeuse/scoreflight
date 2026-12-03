@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261130180744';</script>
+<script>window.APP_VERSION='20261203194311';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -252,6 +252,8 @@ async function doSignUp(){
   const {data:r,error}=await sb.auth.signUp({email,password:p1,options:{emailRedirectTo:appUrl(),data:{gcn,slug}}});
   if(error) return /already/i.test(error.message)?showSignIn('You already have a login with this email. Sign in with it (or tap "Forgot your password?").'):showSignUp('Could not create the account: '+esc(error.message));
   if(r.session) return refresh();
+  // This email already has a login (for example the league admin's): no email is sent in that case
+  if(r.user&&Array.isArray(r.user.identities)&&r.user.identities.length===0) return showSignIn(`<b>${esc(email)}</b> already has a login (the same one you use for League Admin, if you're the admin). Sign in below with that email and its password. Forgot it? Tap "Forgot your password?".`,true);
   showSignIn(`✅ Almost done! We sent a message to <b>${esc(email)}</b>. Open it and tap the link to confirm, then sign in here.`,true);
 }
 function showForgot(){
