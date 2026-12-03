@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261203194311';</script>
+<script>window.APP_VERSION='20261203195339';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -82,12 +82,12 @@
 
 <script>
 const cfg=window.LEAGUE_CONFIG||{};
-let sb=null, data=null, tab='results', weekSel=null, tSel=null;
+let sb=null, data=null, tab='results', tabChosen=false, weekSel=null, tSel=null;
 // Each league has its own link: index.html?l=<league code>. Every golfer signs in with his own account.
 let slug=new URLSearchParams(location.search).get('l')||get('ml.slug'), me=null, myGcn=null;
 function useLeague(s){ slug=s; put('ml.slug',s);
   if(new URLSearchParams(location.search).get('l')!==s) history.replaceState(null,'','?l='+encodeURIComponent(s)+location.hash); }
-const appUrl=()=>location.origin+location.pathname+'?l='+encodeURIComponent(slug);
+const appUrl=()=>location.origin+location.pathname+(slug?'?l='+encodeURIComponent(slug):'');
 function get(k){ try{return localStorage.getItem(k);}catch(e){return null;} }
 function put(k,v){ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){} }
 const $=id=>document.getElementById(id);
@@ -153,7 +153,7 @@ function installDone(){
 }
 async function doInstall(){ if(!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt=null; drawInstallBox(); }
 function skipInstall(){ skippedInstall=true; document.querySelector('header').style.display=''; startLeague(); }
-async function startLeague(){ if(wantInstallScreen()) return showInstall();
+async function startLeague(){ if(!slug) return startHome(); if(wantInstallScreen()) return showInstall();
   const {data:{session}}=await sb.auth.getSession(); if(session) refresh(); else showSignIn(); }
 
 /* ---------- start ---------- */
@@ -164,11 +164,32 @@ async function startLeague(){ if(wantInstallScreen()) return showInstall();
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
   navigator.serviceWorker && navigator.serviceWorker.addEventListener('message',()=>refresh());
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&data) refresh(); });
-  if(!slug) return showLeagues();
+  if(!slug) return startHome();
   useLeague(slug);
   startLeague();
 })();
 
+// No league link: sign in first, then the app finds the golfer's league from his login
+async function startHome(){ if(wantInstallScreen()) return showInstall();
+  const {data:{session}}=await sb.auth.getSession(); if(session) goHome(); else showSignIn(); }
+async function goHome(){
+  const {data:sl,error}=await sb.rpc('golfer_home',{gc:get('ml.gcn')||''});
+  if(!error&&sl){ useLeague(sl); return refresh(); }
+  const m=error?error.message:'';
+  if(/not signed in/i.test(m)) return showSignIn();
+  if(/need-gcn|no-match|taken/.test(m)) return askGcn(m);
+  $('app').innerHTML='<div class="card center">Can\'t connect. Please check your internet.<br><br><button class="btn" onclick="goHome()">Try Again</button></div>';
+}
+async function askGcn(m){
+  const {data:{user}}=await sb.auth.getUser(); $('tabs').style.display='none';
+  $('app').innerHTML=`<div class="card" style="margin-top:24px"><h2 style="margin-top:0">One more step</h2>
+    ${/taken/.test(m)?'<div class="err">Another account already uses this Golf Canada #. If that is you, sign in with that email.</div>':
+      /no-match/.test(m)?`<div class="err">We couldn't find <b>${esc(user&&user.email||'')}</b> together with that Golf Canada # on the course's master list. Check the number, or ask the pro shop to update your email.</div>`:''}
+    <p class="muted" style="margin-top:0">Type your Golf Canada # so we can find you on the course's list.</p>
+    <label>Your Golf Canada #</label><input id="gcn2" inputmode="numeric" autocomplete="off"><br><br>
+    <button class="btn" onclick="put('ml.gcn',$('gcn2').value.replace(/\\D/g,''));goHome()">Continue</button></div>
+    <button class="btn ghost" onclick="signOut()">Sign out</button>`;
+}
 async function showLeagues(msg){
   $('tabs').style.display='none'; $('hdrBtn').innerHTML=''; $('title').textContent="⛳ Golf League";
   const {data:ls,error}=await sb.rpc('list_leagues');
@@ -177,7 +198,7 @@ async function showLeagues(msg){
 }
 function pickLeague(s){ data=null; useLeague(s); startLeague(); }
 
-async function refresh(){
+async function refresh(){ if(!slug) return goHome();
   const {data:d,error}=await sb.rpc('golfer_data',{s:slug});
   if(error){
     if(/not signed in/i.test(error.message)) return showSignIn();
@@ -185,13 +206,15 @@ async function refresh(){
     if(!data){ $('app').innerHTML='<div class="card center">Can\'t load results. Please check your internet.<br><br><button class="btn" onclick="refresh()">Try Again</button></div>'; }
     return;
   }
-  data=d; me=d.me.id||'none'; myGcn=d.me.gcn; $('title').textContent='⛳ '+d.name;
+  data=d; me=d.me.id||'none'; myGcn=d.me.gcn; $('title').textContent='⛳ '+d.name; d.myRegs=d.myRegs||[];
+  // open on Tournaments when the golfer is registered in one that hasn't finished
+  if(!tabChosen&&d.myRegs.some(r=>{ const ds=(r.rounds||[]).map(x=>x&&x.date).filter(Boolean); return !ds.length||ds[ds.length-1]>=new Date().toISOString().slice(0,10); })) tab='tourn';
   if(!get('ml.asked.'+slug) && (await alertState())==='off') return showAskAlerts();
   draw();
 }
 // First time after the email is confirmed: link this login to the golfer on the master list
 async function claimAccount(){
-  const {error}=await sb.rpc('golfer_claim',{s:slug,gc:get('ml.gcn.'+slug)||''});
+  const {error}=await sb.rpc('golfer_claim',{s:slug,gc:get('ml.gcn.'+slug)||get('ml.gcn')||''});
   if(!error) return refresh();
   const {data:{user}}=await sb.auth.getUser();
   $('tabs').style.display='none';
@@ -204,13 +227,15 @@ async function claimAccount(){
 }
 
 /* ---------- sign in / create account / forgot password ---------- */
-async function leagueTitle(){ const {data:info}=await sb.rpc('league_info',{s:slug}); if(!info){ showLeagues('That league link was not found. Please pick your league.'); return null; }
-  $('title').textContent='⛳ '+info.name; return info; }
+async function leagueTitle(){
+  if(slug){ const {data:info}=await sb.rpc('league_info',{s:slug}); if(info){ $('title').textContent='⛳ '+info.name; return info; }
+    slug=null; put('ml.slug',null); history.replaceState(null,'',location.pathname+location.hash); }   // old or wrong link: sign in finds the league
+  $('title').textContent='⛳ Golf'; return {name:''}; }
 const pwBox=(id,ph,extra='')=>`<div style="position:relative"><input id="${id}" type="password" placeholder="${ph}" style="padding-right:60px" ${extra}><button type="button" onclick="const i=$('${id}');i.type=i.type==='password'?'text':'password'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:1.4rem">👁</button></div>`;
 async function showSignIn(msg,ok){
   $('tabs').style.display='none'; $('hdrBtn').innerHTML=getAppBtn();
   const info=await leagueTitle(); if(!info) return;
-  $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Welcome to ${esc(info.name)}!</h2>
+  $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">${info.name?'Welcome to '+esc(info.name)+'!':'Welcome!'}</h2>
     ${msg?`<div class="${ok?'card':'err'}" style="${ok?'background:var(--green-light);border:0':''}">${msg}</div>`:''}
     <label class="muted">Email</label><input id="em" type="email" autocomplete="username" autocapitalize="off"><br><br>
     <label class="muted">Password</label>${pwBox('pw1','','autocomplete="current-password" onkeydown="if(event.key===\'Enter\')doSignIn()"')}<br>
@@ -218,13 +243,13 @@ async function showSignIn(msg,ok){
     <p class="center"><a href="#" onclick="showForgot();return false">Forgot your password?</a></p></div>
     <div class="card center"><h3>First time here?</h3><p class="muted" style="margin-top:0">Create your own account with your email and Golf Canada #.</p>
     <button class="btn ghost" onclick="showSignUp()">Create My Account</button></div>
-    <button class="btn ghost" onclick="showLeagues()">A different league</button>`;
+`;
 }
 async function doSignIn(){
   const email=$('em').value.trim(), password=$('pw1').value; if(!email||!password) return;
   const {error}=await sb.auth.signInWithPassword({email,password});
   if(error) return showSignIn(/confirm/i.test(error.message)?'Please confirm your email first: open the message we sent you and tap the link.':'That email or password is not right. Please try again.');
-  refresh();
+  slug?refresh():goHome();
 }
 function showSignUp(msg){
   $('tabs').style.display='none';
@@ -244,6 +269,11 @@ async function doSignUp(){
   if(gcn.length<4) return showSignUp('Please type your Golf Canada #.');
   if(p1.length<8) return showSignUp('The password needs at least 8 characters.');
   if(p1!==p2) return showSignUp('The two passwords are not the same.');
+  if(!slug){ const {data:f,error:e0}=await sb.rpc('golfer_find',{em:email,gc:gcn});
+    if(e0) return showSignUp('Can\'t connect. Please check your internet.');
+    if(!f) return showSignUp('That email and Golf Canada # don\'t match the course\'s master list. Please check them, or ask the pro shop to update your information.');
+    useLeague(f); }
+  put('ml.gcn',gcn);
   const {data:chk,error:e1}=await sb.rpc('golfer_check',{s:slug,em:email,gc:gcn});
   if(e1) return showSignUp('Can\'t connect. Please check your internet.');
   if(chk==='no-match') return showSignUp('That email and Golf Canada # don\'t match the course\'s master list. Please check them, or ask the pro shop to update your information.');
@@ -314,10 +344,11 @@ function draw(){
     +`<button id="bell" onclick="showAlertsScreen()" style="margin-right:6px">🔔</button>`
     +`<button onclick="showAccount()">${esc(myName().split(' ')[0])} ▾</button>`;
   updateBell();
-  const T=[['results','⛳','League'],...(data.tournaments.length?[['tourn','🏆','Tournaments']]:[]),['me','📊','My Stats']];
-  if(tab==='tourn'&&!data.tournaments.length) tab='results';
+  const hasT=data.tournaments.length||(data.myRegs||[]).length;
+  const T=[['results','⛳','League'],...(hasT?[['tourn','🏆','Tournaments']]:[]),['me','📊','My Stats']];
+  if(tab==='tourn'&&!hasT) tab='results';
   $('tabs').style.display='flex';
-  $('tabs').innerHTML=T.map(([k,i,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';draw();scrollTo(0,0)"><span>${i}</span>${l}</button>`).join('');
+  $('tabs').innerHTML=T.map(([k,i,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';tabChosen=true;draw();scrollTo(0,0)"><span>${i}</span>${l}</button>`).join('');
   $('app').innerHTML={results:rResults,tourn:rTourn,me:rMe}[tab]();
   if(tab!=='me') alertBanner();
 }
@@ -393,10 +424,27 @@ function rMe(){
 }
 
 /* ---------- tournaments (names, tee times, totals; never anyone's hole-by-hole scores) ---------- */
+// The tournaments the golfer is registered in (shown as soon as the pro shop registers him)
+function rMyRegs(){ const regs=data.myRegs||[]; if(!regs.length) return '';
+  const DV={champ:'Championship',senior:'Senior',super:'Super Senior'}, pub=new Set(data.tournaments.map(t=>t.id));
+  return `<h2 style="margin-top:0">My tournaments</h2>`+regs.map(r=>{ const st=r.settings||{}, m=r.me||{}, max=+st.maxPlayers||0, wait=max>0&&r.pos>max;
+    const days=(r.rounds||[]).map((x,i)=>`${(r.rounds.length>1?'Round '+(i+1)+': ':'')}${x.date?fmtDate(x.date,true):'date to come'}${x.course?' · '+esc(x.course):''}`).join('<br>');
+    const skinsOn=(st.flightSkins&&st.flightSkins!=='off')||st.par3Skins===true;
+    const divs=st.divisions==='champ'?((Array.isArray(m.div)&&m.div.length?m.div:['champ']).map(k=>DV[k]||k).join(' + ')):'';
+    return `<div class="card"><h3 style="margin:0 0 4px">🏆 ${esc(r.name)} ${r.year||''}</h3><p class="muted" style="margin:0 0 10px">${days}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        ${wait?`<span class="pill" style="background:#fff6e0;color:#8a5a00">⏳ Waiting list #${r.pos-max}</span>`:'<span class="pill">✓ Registered</span>'}
+        ${m.paid?'<span class="pill">✓ Paid</span>':'<span class="pill" style="background:#fde8e6;color:#b42318">Not paid yet</span>'}
+        ${skinsOn?(m.skins===false?'<span class="pill" style="background:#eee;color:#555">No skins</span>':'<span class="pill">In the skins</span>'):''}
+        ${divs?`<span class="pill" style="background:#eee;color:#333">${esc(divs)}</span>`:''}</div>
+      ${pub.has(r.id)?`<br><button class="btn ghost" onclick="tSel='${r.id}';draw();setTimeout(()=>{const e=document.getElementById('tpub');if(e)e.scrollIntoView({behavior:'smooth'});},50)">See tee times &amp; results ▼</button>`:'<p class="muted" style="margin:10px 0 0;font-size:.9rem">Tee times will show here when they are posted.</p>'}</div>`; }).join('');
+}
 function rTourn(){
-  const ts=data.tournaments; if(!ts.some(t=>t.id===tSel)) tSel=ts[0].id;
+  const ts=data.tournaments, mr=rMyRegs();
+  if(!ts.length) return mr||'<div class="card center muted">Nothing posted yet.</div>';
+  if(!ts.some(t=>t.id===tSel)) tSel=ts[0].id;
   const t=ts.find(x=>x.id===tSel), st=t.settings||{}, mine=g=>g&&g===myGcn;
-  let h=ts.length>1?`<select onchange="tSel=this.value;draw()">${ts.map(x=>`<option value="${x.id}" ${x.id===tSel?'selected':''}>${esc(x.name)} ${x.year||''}</option>`).join('')}</select>`:'';
+  let h=mr+'<div id="tpub"></div>'+(mr?'<h2>Tee times &amp; results</h2>':'')+(ts.length>1?`<select onchange="tSel=this.value;draw()">${ts.map(x=>`<option value="${x.id}" ${x.id===tSel?'selected':''}>${esc(x.name)} ${x.year||''}</option>`).join('')}</select>`:'');
   h+=`<div id="alertBanner"></div><h2>🏆 ${esc(t.name)} ${t.year||''}</h2>`;
   const R=t.results;
   if(R){ h+=`<p class="muted" style="margin-top:0">${R.final?'Final results':'Leaderboard after round '+R.upto+' of '+st.rounds}</p>`;
