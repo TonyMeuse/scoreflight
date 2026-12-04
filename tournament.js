@@ -899,12 +899,16 @@ function tPrintResults(upto){ const R=tResults(upto), s=T.d.settings, many=upto>
         ${gross?`<td class="n">${r.complete?r.totG:'—'}</td>`:''}${net?`<td class="n">${r.complete?num1(r.totN):'—'}</td>`:''}<td>${a?short(a):''}</td></tr>`; }).join('')}</table>`; };
   const overall=(R.overall||[]).filter(o=>o.awards.length).map(o=>`<div class="rp-ov"><h2>🏆 ${esc(o.name)}</h2>${[...o.awards].sort((x,y)=>x.placeNum-y.placeNum||(x.cat==='Gross'?-1:1))
       .map(a=>`<div class="rp-ol"><span class="pl">${a.place} ${a.cat}</span><b>${esc(a.name)}</b><span class="sc">${a.cat==='Net'?num1(a.score):a.score}</span></div>`).join('')}</div>`).join('');
+  // every skin won, together at the bottom: flight skins (each flight, each round) then the par 3s
+  const skinsAll=()=>{ const fs=R.flights.filter(f=>f.skins.length);
+    const lines=fs.map(f=>f.skins.map(x=>`<p><b>${esc(f.name)}${s.rounds>1?' – round '+x.round:''}${s.skinsMoney&&x.value?` (${money(x.value)} each)`:''}:</b> ${x.holes.length?x.holes.map(o=>`#${o.hole} ${esc(o.name)} (${o.low})`).join(' · '):'none won'}</p>`).join('')).join('');
+    return (lines?`<div class="rp-block"><h2>Skins won</h2>${lines}</div>`:'')+tPar3HTML(R); };
   // donated prizes typed on the Results page, listed once at the end (instead of in every row)
   const given=[...(R.overall||[]).flatMap(o=>o.awards.map(a=>({f:o.name,a}))),...R.flights.flatMap(f=>f.awards.map(a=>({f:f.name,a})))].filter(x=>x.a.prize);
   const html=`<div class="rp-sub">${{gross:'Gross',net:'Net',both:'Gross & Net'}[s.mode]} · ${R.flights.reduce((n,f)=>n+f.rows.length,0)} golfers · # = position by ${basis==='totG'?'gross':'net'}</div><div class="rp-ovs">${overall}</div>
-    <div class="rp-cols">${R.flights.map(f=>`<div class="rp-block"><h2>${esc(f.name)}</h2>${table(f)}${tFlightSkinsHTML(f)}</div>`).join('')}</div>
+    <div class="rp-cols">${R.flights.map(f=>`<div class="rp-block"><h2>${esc(f.name)}</h2>${table(f)}</div>`).join('')}</div>
     ${given.length?`<div class="rp-o"><b>🎁 Prizes:</b> ${given.map(x=>`${esc(x.f)} ${x.a.place} ${x.a.cat}: ${esc(x.a.name)} – ${esc(x.a.prize)}`).join(' · ')}</div>`:''}
-    ${tPar3HTML(R)}${tMoneyHTML(R)}`;
+    ${skinsAll()}${tMoneyHTML(R)}`;
   tPrint(`${T.d.name} ${T.d.year||''} – ${upto===s.rounds?'Final Results':'After Round '+upto}`,html,'results',el=>{ const h1=el.querySelector('h1'); if(!h1) return; let f=24; h1.style.fontSize=f+'px'; while(h1.scrollWidth>h1.clientWidth&&f>12){ f-=0.5; h1.style.fontSize=f+'px'; } }); }
 
 /* ---------- publish to the golfer app (names, tee times, scores totals; never hole-by-hole) ---------- */
