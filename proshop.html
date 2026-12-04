@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204181944';</script>
+<script>window.APP_VERSION='20261204182551';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -166,7 +166,7 @@ function renderLW(){ const lw=S.lw, sg=lwSigned(), list=[...sg.values()].map(x=>
     ${tab('paid','Paid',nPaid)}${tab('unpaid','Not Paid',list.length-nPaid)}${tab('all','All golfers',list.length)}</div><div id="lrqNone" class="card muted" style="display:none">No signed-up golfer matches.</div>`;
   h+=list.length?`<div class="card" style="overflow-x:auto"><table><tr><th>#</th><th>Golfer</th><th>Index</th><th>Skins</th><th>Paid</th><th></th></tr>
     ${list.map((x,i)=>`<tr data-lid="${x.gid}"${x.data.paid?' data-paid="1"':''} data-n="${esc(String(x.g.name).toLowerCase())}" class="${S.llast===x.gid?'new':''}"><td class="muted">${i+1}</td>
-      <td><b style="cursor:pointer;text-decoration:underline dotted" onclick="lwPop('${x.gid}')">${esc(x.g.name)}</b></td><td>${showIndex(x.g.index)}</td>
+      <td><b style="cursor:pointer;text-decoration:underline dotted" onclick="lwPop('${x.gid}')">${esc(x.g.name)}</b>${x.data.skins===false?' <span class="pill" style="background:#eee;color:#555">No skins</span>':''}</td><td>${showIndex(x.g.index)}</td>
       <td><label class="tick"><input type="checkbox" ${x.data.skins!==false?'checked':''} onchange="lwSet('${x.gid}','skins',this.checked)"> In</label></td>
       <td><label class="tick"><input type="checkbox" ${x.data.paid?'checked':''} onchange="lwSet('${x.gid}','paid',this.checked)"> Paid</label></td>
       <td><button class="btn small danger" onclick="lwRemove('${x.gid}')">Remove</button></td></tr>`).join('')}</table></div>`:'<div class="card muted">Nobody signed up yet.</div>';
@@ -283,7 +283,7 @@ function filterReg(){ const q=S.rq.trim().toLowerCase(); let n=0;
 function openOnlyMatch(){ const v=[...document.querySelectorAll('tr[data-n]')].filter(tr=>tr.style.display!=='none'); if(v.length===1) payPop(v[0].dataset.id); }
 function table(list,isWait){ const sk=skinsOn(), mixed=(S.t.settings.gender||'mixed')==='mixed', all=roster();
   return `<div class="card" style="overflow-x:auto"><datalist id="pnames">${[...all].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))).map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist><table><tr><th>#</th><th>Golfer</th>${mixed?'<th>M/F</th>':''}<th>Index</th>${divsOn()?'<th>Division</th>':''}${sk?'<th>Skins</th>':''}<th>Paid</th>${partnersOn()?'<th>Plays with</th>':''}<th></th></tr>
-    ${list.map((p,i)=>`<tr data-id="${p.id}"${p.paid?' data-paid="1"':''} data-n="${esc(String(p.name||'').toLowerCase())}" class="${S.last===p.id?'new':''}"><td class="muted">${i+1}</td><td><b style="cursor:pointer;text-decoration:underline dotted" title="Mark paid" onclick="payPop('${p.id}')">${esc(p.name)}</b>${p.notOnMaster?' <span class="pill no">⚠ Not on master list</span>':''}${p.club?`<br><span class="muted" style="font-size:.85rem">${esc(p.club)}</span>`:''}</td>
+    ${list.map((p,i)=>`<tr data-id="${p.id}"${p.paid?' data-paid="1"':''} data-n="${esc(String(p.name||'').toLowerCase())}" class="${S.last===p.id?'new':''}"><td class="muted">${i+1}</td><td><b style="cursor:pointer;text-decoration:underline dotted" title="Mark paid" onclick="payPop('${p.id}')">${esc(p.name)}</b>${sk&&p.skins===false?' <span class="pill" style="background:#eee;color:#555">No skins</span>':''}${p.notOnMaster?' <span class="pill no">⚠ Not on master list</span>':''}${p.club?`<br><span class="muted" style="font-size:.85rem">${esc(p.club)}</span>`:''}</td>
       ${mixed?`<td>${gender(p.gender)||'?'}</td>`:''}<td>${showIndex(p.index)}</td>${divsOn()?`<td style="white-space:nowrap">${divNames(p)}</td>`:''}
       ${sk?`<td><label class="tick"><input type="checkbox" ${p.skins!==false?'checked':''} onchange="setP('${p.id}','skins',this.checked?null:false)"> In</label></td>`:''}
       <td><label class="tick"><input type="checkbox" ${p.paid?'checked':''} onchange="setP('${p.id}','paid',this.checked||null)"> Paid</label></td>
