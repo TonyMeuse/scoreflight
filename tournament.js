@@ -12,7 +12,8 @@ const T={ list:null, id:null, code:null, ver:0, d:null, meta:null, tab:'setup', 
 const DRAW={ ctx:null };   // the draw being edited on screen (a tournament round or the league night)
 
 (function(){ const st=document.createElement('style'); st.textContent=`
-  .areas{display:flex;gap:6px;margin-right:14px;padding-right:14px;border-right:2px solid rgba(255,255,255,.25)}
+  .areas{display:flex;gap:6px;flex-basis:100%;padding-bottom:8px;margin-bottom:2px;border-bottom:2px solid rgba(255,255,255,.18)}
+  .areas:last-child{flex-basis:auto;padding-bottom:0;margin-bottom:0;border-bottom:0}
   nav button.area{background:rgba(255,255,255,.12)}
   nav button.area.on{background:var(--gold);color:#fff;border-color:var(--gold)}
   .tlist button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;margin-bottom:10px}
