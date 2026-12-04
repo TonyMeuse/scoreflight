@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204185647';</script>
+<script>window.APP_VERSION='20261204190026';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -418,9 +418,10 @@ async function addTest(n){
   while(list.length<n){ const id='test'+k++; if(taken.has(id)) continue;
     const d=real.shift(), sex=d?sexOf(d):g==='men'?'M':g==='women'?'F':(Math.random()<0.2?'F':'M');
     const p={id,name:d?d.name:pick(sex==='F'?TEST_FIRST_F:TEST_FIRST)+' '+pick(TEST_LAST),gcn:d&&d.gcn?String(d.gcn).replace(/\D/g,''):String(9990000+k),index:d?parseIndex(d.index):Math.round(Math.random()*300)/10,club:d&&d.club||'',gender:sex,
-      by:'shop',test:true,paid:Math.random()<0.7,skins:skinsOn()?Math.random()<0.6:false};
+      by:'shop',test:true,paid:true,skins:skinsOn()?Math.random()<0.6:false};
     if(divsOn()){ const r=Math.random(); p.div=r<0.6?['champ']:r<0.8?['senior']:r<0.9?['champ','senior']:['super']; }
     list.push(p); }
+  { const k=Math.min(list.length,2+Math.floor(Math.random()*2)); [...list].sort(()=>Math.random()-0.5).slice(0,k).forEach(p=>{ p.paid=false; }); }   // only 2 or 3 have not paid
   S.busy++; let bad=0;
   try{ for(let i=0;i<list.length;i+=5){ $('title').textContent=`🧪 Adding test players… ${i}/${list.length}`;
       const rs=await Promise.all(list.slice(i,i+5).map(p=>{ const {id,waiting,regAt,...data}=p; return sb.rpc('shop_reg_set',{s:S.slug,code:S.code,tid:S.t.id,p:id,pdata:data}); }));
