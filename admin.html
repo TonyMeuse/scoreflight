@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204161944';</script>
+<script>window.APP_VERSION='20261204162253';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -67,6 +67,12 @@
   .pill.yes{background:var(--green-light);color:var(--green-dark)}
   .pill.no{background:#eee;color:#777}
   .stat{display:inline-block;margin-right:28px}
+  .sumgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+  .sumbox{border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:#fafcfa}
+  .sumbox h4{margin:0 0 8px;font-size:.95rem;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .sumbox .sl{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:1.1rem}
+  .sumbox .sl.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700}
+  .sumbox.big{display:flex;flex-direction:column;justify-content:center} .sumbox.big b{font-size:2.2rem;color:var(--green-dark)}
   .stat b{display:block;font-size:1.6rem}
   .flights{display:flex;flex-direction:column;gap:16px;max-width:760px}   /* one flight under another */
   @media print{ .flights{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));max-width:none} }   /* printed: side by side, fewer pages */
@@ -644,14 +650,19 @@ function resultsHTML(res){
   const payouts=Object.entries(res.payouts).map(([id,p])=>p).filter(p=>p.total>0.004).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
   let h=`<div class="print-only"><h1>${esc(league?league.name:'League')} Results</h1></div>
   <div class="card"><h2 style="margin-top:0">${fmtDate(res.date)} · ${esc(res.courseName)}</h2>
-    <div class="stat"><span class="muted">Players</span><b>${res.playerCount}</b></div>
-    <div class="stat"><span class="muted">Round money</span><b>${money(res.collectedRound)}</b></div>
-    <div class="stat"><span class="muted">Skins money</span><b>${money(res.collectedSkins)}</b></div>
-    ${res.collectedPar3!=null?`<div class="stat"><span class="muted">Par 3 money</span><b>${money(res.collectedPar3)}</b></div>`:''}
-    <div class="stat"><span class="muted">Par 3 carried in</span><b>${money(res.carryInTotal)}</b></div>
-    <div class="stat"><span class="muted">Paid out</span><b>${money(res.paid)}</b></div>
-    <div class="stat"><span class="muted">Par 3 rolls to next week</span><b>${money(res.rollover)}</b></div>
-    <p class="muted" style="margin-bottom:0">${modeTxt} · ${res.places} place${res.places>1?'s':''} paid per flight</p></div>`;
+    <p class="muted" style="margin:-4px 0 14px">${res.playerCount} players · ${modeTxt} · ${res.places} place${res.places>1?'s':''} paid per flight</p>
+    <div class="sumgrid">
+      <div class="sumbox"><h4>Collected tonight</h4>
+        <div class="sl"><span>Round prizes</span><b>${money(res.collectedRound)}</b></div>
+        <div class="sl"><span>Skins</span><b>${money(res.collectedSkins)}</b></div>
+        ${res.collectedPar3!=null?`<div class="sl"><span>Par 3s</span><b>${money(res.collectedPar3)}</b></div>`:''}
+        <div class="sl tot"><span>Total</span><b>${money((+res.collectedRound||0)+(+res.collectedSkins||0)+(+res.collectedPar3||0))}</b></div></div>
+      <div class="sumbox"><h4>Par 3 pot</h4>
+        <div class="sl"><span>Carried in</span><b>${money(res.carryInTotal)}</b></div>
+        ${res.collectedPar3!=null?`<div class="sl"><span>Added tonight</span><b>${money(res.collectedPar3)}</b></div>`:''}
+        <div class="sl tot"><span>Rolls to next week</span><b>${money(res.rollover)}</b></div></div>
+      <div class="sumbox big"><h4>Paid out tonight</h4><b>${money(res.paid)}</b></div>
+    </div></div>`;
   if(res.warnings.length) h+=`<div class="warn"><b>Please check:</b><ul style="margin:6px 0 0">${res.warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`;
   h+=`<h2>Payouts</h2><div class="card">${payouts.length?`<table><tr><th>Golfer</th><th class="num">Round</th><th class="num">Skins</th><th class="num">Par 3</th><th class="num">Total</th></tr>
     ${payouts.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="num">${p.round?money(p.round):''}</td><td class="num">${p.skins?money(p.skins):''}</td><td class="num">${p.par3?money(p.par3):''}</td><td class="num money">${money(p.total)}</td></tr>`).join('')}</table>`:'<p class="muted">No payouts yet — enter scores.</p>'}</div>`;
@@ -1323,6 +1334,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204161944"></script>
+<script src="tournament.js?v=20261204162253"></script>
 </body>
 </html>
