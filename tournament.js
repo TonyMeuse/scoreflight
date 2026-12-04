@@ -670,7 +670,7 @@ function tAutoDraw(){ const r=T.d.rounds[0]; if(!r||r.draw.mode==='none'||r.draw
   r.draw.groups=ps.length?tDrawMake(ps,r.draw,T.d.together,null):null; r.draw.key=key; r.draw.auto=true; tSave(); return true; }
 function tDrawHTML(){
   const ri=T.round, r=T.d.rounds[ri], ps=tPlayers(ri);
-  if(!ps.length) return tRoundSeg()+'<div class="card empty">Add players first (2. Players).</div>';
+  if(!ps.length) return tRoundSeg()+'<div class="card empty">Add players first.</div>';
   if(ri===0) tAutoDraw();
   const c=r.course, P=Object.fromEntries(ps.map(p=>[p.id,p]));
   const asked=Object.entries(T.d.players).filter(([id,p])=>p.partner&&P[id]&&P[p.partner]&&!((T.d.players[p.partner]||{}).partner===id&&id>p.partner));   // each pair once
@@ -686,7 +686,7 @@ function tDrawHTML(){
 function tScoresHTML(){
   const ri=T.round, r=T.d.rounds[ri], c=r.course;
   if(!c) return tRoundSeg()+`<div class="card empty">Choose the course for Round ${ri+1} first (1. Setup).</div>`;
-  const ps=tPlayers(ri); if(!ps.length) return tRoundSeg()+'<div class="card empty">Add players first (2. Players).</div>';
+  const ps=tPlayers(ri); if(!ps.length) return tRoundSeg()+'<div class="card empty">Add players first.</div>';
   const P=Object.fromEntries(ps.map(p=>[p.id,p]));
   // order: by the draw's groups when there is one, else by flight then name
   let blocks;
