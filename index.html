@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261203200419';</script>
+<script>window.APP_VERSION='20261203200759';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -292,13 +292,31 @@ async function doSignUp(){
 }
 function showForgot(){
   $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Forgot your password?</h2>
-    <p class="muted">Type your email. We'll send you a link to choose a new password.</p>
+    <p class="muted">Type your email. We'll email you a code to choose a new password.</p>
     <input id="em" type="email" autocomplete="username" autocapitalize="off"><br><br>
-    <button class="btn" onclick="doForgot()">Send the Link</button></div><button class="btn ghost" onclick="showSignIn()">◀ Back</button>`;
+    <button class="btn" onclick="doForgot()">Send Me a Code</button></div><button class="btn ghost" onclick="showSignIn()">◀ Back</button>`;
 }
-async function doForgot(){ const email=$('em').value.trim(); if(!email) return;
+async function doForgot(){ const email=$('em').value.trim(); if(!email.includes('@')) return;
   await sb.auth.resetPasswordForEmail(email,{redirectTo:appUrl()});
-  showSignIn(`If <b>${esc(email)}</b> has an account, a message with a link is on its way. Open it on this phone.`,true); }
+  showCode(email); }
+// The reset email has a 6-digit code: the golfer types it here, so everything stays in the app (an email link would open Safari)
+function showCode(email,msg){
+  $('tabs').style.display='none';
+  $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Check your email</h2>
+    <p class="muted" style="margin-top:0">If <b>${esc(email)}</b> has an account, we just emailed it a <b>code</b>. Open the email (look in Spam too), then come back here and type the code.</p>
+    ${msg?`<div class="err">${msg}</div>`:''}
+    <label class="muted">Code from the email</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" style="font-size:1.6rem;letter-spacing:6px;text-align:center" onkeydown="if(event.key==='Enter')doCode()"><br><br>
+    <button class="btn" onclick="doCode()">Continue</button></div>
+    <button class="btn ghost" onclick="doForgotAgain()">Send me a new code</button>
+    <button class="btn ghost" onclick="showSignIn()">◀ Back to sign in</button>`;
+  window._resetEmail=email; setTimeout(()=>{ const i=$('otp'); if(i) i.focus(); },50);
+}
+async function doCode(){ const email=window._resetEmail, token=($('otp').value||'').replace(/\D/g,''); if(token.length<6) return showCode(email,'Please type the whole code.');
+  const {error}=await sb.auth.verifyOtp({email,token,type:'recovery'});
+  if(error) return showCode(email,'That code is not right or has expired. Check the newest email, or tap "Send me a new code".');
+  showNewPassword(); }
+async function doForgotAgain(){ const email=window._resetEmail; const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:appUrl()});
+  showCode(email,error&&/seconds|rate/i.test(error.message)?'Please wait a minute before asking for another code.':''); }
 var pwShown=false;
 function showNewPassword(msg){ pwShown=true; const hd=document.querySelector('header'); if(hd) hd.style.display='';
   $('tabs').style.display='none';
