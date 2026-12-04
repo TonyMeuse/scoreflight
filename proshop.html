@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204122514';</script>
+<script>window.APP_VERSION='20261204123203';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -178,49 +178,58 @@ function table(list,isWait){ const sk=skinsOn(), mixed=(S.t.settings.gender||'mi
       <td><label class="tick"><input type="checkbox" ${p.paid?'checked':''} onchange="setP('${p.id}','paid',this.checked||null)"> Paid</label></td>
       <td><input list="pnames" style="width:170px;padding:6px" placeholder="—" value="${esc((S.t.players[p.partner]||{}).name||'')}" onchange="setPartner('${p.id}',this.value)"></td>
       <td><button class="btn small danger" onclick="unregister('${p.id}')">Remove</button></td></tr>`).join('')}</table></div>`; }
-function drawResults(){ const el=$('results'); if(!el) return; const q=S.q.trim().toLowerCase();
-  if(S.dir===null){ el.innerHTML='<p class="muted">Loading the master list…</p>'; return; }
-  if(q.length<2){ el.innerHTML='<p class="muted" style="margin:6px 0 0">Type at least 2 letters of the name.</p>'; return; }
+// Only rebuild the results when they actually change, so the button under the mouse keeps its hand cursor
+function drawResults(){ const el=$('results'); if(!el) return; const h=resultsHTML(); if(el.__h!==h||!el.firstChild){ el.__h=h; el.innerHTML=h; } }
+function resultsHTML(){ const q=S.q.trim().toLowerCase();
+  if(S.dir===null) return '<p class="muted">Loading the master list…</p>';
+  if(q.length<2) return '<p class="muted" style="margin:6px 0 0">Type at least 2 letters of the name.</p>';
   const g=S.t.settings.gender||'mixed', reg=new Set(Object.values(S.t.players).map(p=>p.gcn));
   const list=S.dir.filter(p=>p.name&&p.name.toLowerCase().includes(q)).slice(0,20);
-  el.innerHTML=list.map(p=>{ const miss=[!p.hasEmail&&'email',!p.gcn&&'Golf Canada #',(p.index==null||p.index==='')&&'handicap'].filter(Boolean), sex=gender(p.gender);
+  let h=list.map(p=>{ const miss=[!p.hasEmail&&'email',!p.gcn&&'Golf Canada #',(p.index==null||p.index==='')&&'handicap'].filter(Boolean), sex=gender(p.gender);
     const wrong=(g==='men'&&sex==='F')||(g==='women'&&sex==='M');
     let act;
     if(p.gcn&&reg.has(p.gcn)) act='<span class="pill">✓ Registered</span>';
     else if(miss.length) act=`<span class="pill no">Missing ${miss.join(', ')}</span>`;
     else if(wrong) act=`<span class="pill no">${g==='men'?'Men only':'Women only'}</span>`;
-    else if(!sex&&g==='mixed') act=`<span class="muted" style="font-size:.85rem">Register as:</span> <button class="btn small" onclick="regDir('${esc(p.gcn)}','M')">Man</button> <button class="btn small" onclick="regDir('${esc(p.gcn)}','F')">Woman</button>`;
-    else act=`<button class="btn small" onclick="regDir('${esc(p.gcn)}','${sex||(g==='women'?'F':'M')}')">Register</button>`;
+    else if(!sex&&g==='mixed') act=`<span class="muted" style="font-size:.85rem">Register as:</span> <button class="btn small" onclick="regDir('${esc(p.gcn)}','M',this)">Man</button> <button class="btn small" onclick="regDir('${esc(p.gcn)}','F',this)">Woman</button>`;
+    else act=`<button class="btn small" onclick="regDir('${esc(p.gcn)}','${sex||(g==='women'?'F':'M')}',this)">Register</button>`;
     return `<div class="res"><span><span class="nm">${esc(p.name)}</span> <span class="muted">${esc(p.club||'')}${p.index?' · '+esc(p.index):''}${sex?' · '+sex:''}</span></span><span>${act}</span></div>`; }).join('')
     ||'<p class="muted" style="margin:6px 0 0">No one on the master list matches. Check the spelling, or use <b>+ Golfer not on the master list</b>.</p>';
-  if(list.some(p=>!p.hasEmail||!p.gcn||p.index==null||p.index==='')) el.innerHTML+='<p class="muted" style="margin:8px 0 0">To play, a golfer needs an email, a Golf Canada # and a handicap on the master list.</p>'; }
+  if(list.some(p=>!p.hasEmail||!p.gcn||p.index==null||p.index==='')) h+='<p class="muted" style="margin:8px 0 0">To play, a golfer needs an email, a Golf Canada # and a handicap on the master list.</p>';  return h; }
 function addForm(){ const g=S.t.settings.gender||'mixed';
   return `<div class="warn" style="margin:0"><b>⚠ This golfer is not on the master list.</b> Fill in everything below. The league admin will be told to add him/her to the master list.</div><br>
     <div class="row"><div><label>First name</label><input id="nf" style="width:200px"></div><div><label>Last name</label><input id="nl" style="width:200px"></div>
       <div><label>Email</label><input id="ne" type="email" style="width:260px"></div></div><br>
     <div class="row"><div><label>Golf Canada #</label><input id="ng" inputmode="numeric" style="width:200px"></div><div><label>Handicap index</label><input id="ni" style="width:140px" placeholder="e.g. 12.4"></div>
       ${g==='mixed'?`<div><label>Man or woman</label><select id="nx" style="width:160px"><option value="">—</option><option value="M">Man</option><option value="F">Woman</option></select></div>`:''}</div><br>
-    <div class="row"><button class="btn big" onclick="regNew()">Register</button><button class="btn big ghost" onclick="S.adding=false;render()">Cancel</button></div>`; }
+    <div class="row"><button id="nfSave" class="btn big" onclick="regNew()">Register</button><button class="btn big ghost" onclick="S.adding=false;render()">Cancel</button></div>`; }
 
 /* ---------- saving ---------- */
 async function save(p){ const {id,regAt,waiting,...data}=p; S.busy++;
   try{ const r=await rpc('shop_reg_set',{tid:S.t.id,p:id,pdata:data}); if(r.error){ alert(/closed/i.test(r.error.message)?'Registration for this tournament is closed.':'Could not save. Please check the internet and try again.'); await refresh(true); return false; } return true; }
   catch(e){ return false; } finally{ S.busy--; } }
-async function register(p){
+async function register(p,btn){
+  if(S.registering) return;   // a second click while the first one is saving does nothing
   if(Object.values(S.t.players).some(x=>x.gcn&&x.gcn===p.gcn)) return alert(p.name+' is already registered.');
-  p.id='p'+p.gcn; p.by='shop'; p.paid=false; p.skins=false; p.regAt=new Date().toISOString(); S.t.players[p.id]=p;
-  if(!await save(p)){ delete S.t.players[p.id]; return render(); }
-  S.last=p.id; S.q=''; S.adding=false; await refresh(true);
-  const me=roster().find(x=>x.id===p.id); if(me&&me.waiting){ alert(`The tournament is full: ${p.name} is on the waiting list (#${roster().filter(x=>x.waiting).indexOf(me)+1}).`); const q=$('q'); if(q) q.focus(); return; }
-  payPop(p.id); }   // ask right away: did the golfer pay?
-function regDir(gcn,sex){ const d=S.dir.find(x=>x.gcn===gcn); if(!d) return; const idx=parseIndex(d.index); if(idx==null) return alert(d.name+' has no handicap on the master list.');
-  register({name:d.name,gcn,index:idx,club:d.club||'',gender:sex}); }
+  S.registering=true;
+  // Show right away that the click worked (saving takes a moment)
+  document.querySelectorAll('#results button, #nfSave').forEach(b=>{ b.disabled=true; b.style.cursor='wait'; });
+  if(btn){ btn.textContent='Registering…'; btn.style.opacity='.7'; }
+  try{
+    p.id='p'+p.gcn; p.by='shop'; p.paid=false; p.skins=false; p.regAt=new Date().toISOString(); S.t.players[p.id]=p;
+    if(!await save(p)){ delete S.t.players[p.id]; return render(); }
+    S.last=p.id; S.q=''; S.adding=false; render();   // show the list now; the 15-second refresh catches up in the background
+    const me=roster().find(x=>x.id===p.id); if(me&&me.waiting){ alert(`The tournament is full: ${p.name} is on the waiting list (#${roster().filter(x=>x.waiting).indexOf(me)+1}).`); const q=$('q'); if(q) q.focus(); return; }
+    payPop(p.id);   // ask right away: did the golfer pay?
+  } finally { S.registering=false; } }
+function regDir(gcn,sex,btn){ const d=S.dir.find(x=>x.gcn===gcn); if(!d) return; const idx=parseIndex(d.index); if(idx==null) return alert(d.name+' has no handicap on the master list.');
+  register({name:d.name,gcn,index:idx,club:d.club||'',gender:sex},btn); }
 function regNew(){ const v=id=>($(id)?$(id).value.trim():''); const g=S.t.settings.gender||'mixed';
   const first=v('nf'), last=v('nl'), email=v('ne'), gcn=v('ng').replace(/\D/g,''), idx=parseIndex(v('ni')), sex=g==='mixed'?v('nx'):(g==='women'?'F':'M');
   const miss=[!first&&'first name',!last&&'last name',!/^\S+@\S+\.\S+$/.test(email)&&'email',!gcn&&'Golf Canada #',idx==null&&'handicap index',!sex&&'man or woman'].filter(Boolean);
   if(miss.length) return alert('Please fill in: '+miss.join(', ')+'.');
   const onList=(S.dir||[]).find(x=>x.gcn===gcn); if(onList) return alert(`Golf Canada # ${gcn} is already on the master list (${onList.name}). Search for the name above instead.`);
-  register({name:first+' '+last,gcn,index:idx,club:'',gender:sex,email,notOnMaster:true}); }
+  register({name:first+' '+last,gcn,index:idx,club:'',gender:sex,email,notOnMaster:true},$('nfSave')); }
 // Popup for one golfer: Paid / Not paid, and (when the tournament has them) Skins In / Out and the division(s).
 // o = {name, paid, skins (undefined = no skins game), divs (undefined = no divisions), onDone({paid,skins,divs})}
 // With no skins and no divisions, one tap on Paid / Not paid saves.
