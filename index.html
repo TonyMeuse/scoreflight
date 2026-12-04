@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204191953';</script>
+<script>window.APP_VERSION='20261204192350';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -238,6 +238,13 @@ async function refresh(){ if(!slug) return goHome();
   }
   data=d; me=d.me.id||'none'; myGcn=d.me.gcn; $('title').textContent='⛳ '+d.name; d.myRegs=d.myRegs||[];
   // open on Tournaments when the golfer is registered in one that hasn't finished
+  // Something was just posted for one of my tournaments (in the last 30 minutes) and I haven't seen it yet: open it.
+  // This works even when the tapped alert doesn't tell the app where to go (iPhone).
+  if(!openTourn){ const mine=new Set((d.myRegs||[]).map(r=>r.id)), seen=(()=>{ try{ return JSON.parse(get('ml.seenPub')||'{}'); }catch(e){ return {}; } })();
+    const fresh=(d.tournaments||[]).filter(t=>mine.has(t.id)&&t.pubAt&&seen[t.id]!==t.pubAt&&Date.now()-Date.parse(t.pubAt)<30*60000).sort((a,b)=>b.pubAt.localeCompare(a.pubAt))[0];
+    (d.tournaments||[]).forEach(t=>{ if(t.pubAt) seen[t.id]=t.pubAt; }); put('ml.seenPub',JSON.stringify(seen));
+    if(fresh){ openTourn=fresh.id; openWhat=fresh.pubWhat||'res'; } }
+  else { try{ const seen=JSON.parse(get('ml.seenPub')||'{}'); (d.tournaments||[]).forEach(t=>{ if(t.pubAt) seen[t.id]=t.pubAt; }); put('ml.seenPub',JSON.stringify(seen)); }catch(e){} }
   if(openTourn){ tab='tourn'; tOpen=openTourn; tabChosen=true; openTourn=null;
     // jump to what the alert was about: the latest tee times, or the leaderboard
     pendingJump=openWhat||'res'; openWhat=null; }

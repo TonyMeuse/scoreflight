@@ -947,7 +947,8 @@ async function tPublish(what){
   if(what==='draw'){ const r=d.rounds[T.round]; if(!r.draw.groups) return; r.draw.published=true; }
   else d.pubResults=true;
   await tFlush();
-  const {error}=await sb.rpc('tourn_publish',{tid:T.id,code:T.code,pub:tPublicCopy()});
+  // pubAt / pubWhat: when and what was just posted (the golfer app opens it when it comes on screen soon after)
+  const {error}=await sb.rpc('tourn_publish',{tid:T.id,code:T.code,pub:{...tPublicCopy(),pubAt:new Date().toISOString(),pubWhat:what==='draw'?'tee':'res'}});
   if(error){ console.error(error); return alert('Could not publish. Please check the internet.'); }
   const gcns=tPlayers(0).map(p=>p.gcn).filter(Boolean);
   // The alert says which tournament and what was posted; tapping it opens that tournament in the app
