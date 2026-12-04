@@ -899,10 +899,16 @@ function tPrintResults(upto){ const R=tResults(upto), s=T.d.settings, many=upto>
         ${gross?`<td class="n">${r.complete?r.totG:'—'}</td>`:''}${net?`<td class="n">${r.complete?num1(r.totN):'—'}</td>`:''}<td>${a?short(a):''}</td></tr>`; }).join('')}</table>`; };
   const overall=(R.overall||[]).filter(o=>o.awards.length).map(o=>`<div class="rp-ov"><h2>🏆 ${esc(o.name)}</h2>${[...o.awards].sort((x,y)=>x.placeNum-y.placeNum||(x.cat==='Gross'?-1:1))
       .map(a=>`<div class="rp-ol"><span class="pl">${a.place} ${a.cat}</span><b>${esc(a.name)}</b><span class="sc">${a.cat==='Net'?num1(a.score):a.score}</span></div>`).join('')}</div>`).join('');
-  // every skin won, together at the bottom: flight skins (each flight, each round) then the par 3s
-  const skinsAll=()=>{ const fs=R.flights.filter(f=>f.skins.length);
-    const lines=fs.map(f=>f.skins.map(x=>`<p><b>${esc(f.name)}${s.rounds>1?' – round '+x.round:''}${s.skinsMoney&&x.value?` (${money(x.value)} each)`:''}:</b> ${x.holes.length?x.holes.map(o=>`#${o.hole} ${esc(o.name)} (${o.low})`).join(' · '):'none won'}</p>`).join('')).join('');
-    return (lines?`<div class="rp-block"><h2>Skins won</h2>${lines}</div>`:'')+tPar3HTML(R); };
+  // every skin won, together at the bottom, one row per skin: flight skins (each flight, each round) then the par 3s
+  const skinsAll=()=>{ const many=s.rounds>1, rows=[];
+    R.flights.forEach(f=>f.skins.forEach(x=>x.holes.forEach(o=>rows.push({what:f.name,round:x.round,hole:o.hole,name:o.name,low:o.low,amt:s.skinsMoney?x.value:null}))));
+    (R.par3||[]).filter(p=>p.winner).forEach(p=>rows.push({what:'Par 3',round:p.round,hole:p.hole,name:p.name,low:p.low,amt:s.skinsMoney?p.pot:null}));
+    if(!rows.length&&!(s.flightSkins&&s.flightSkins!=='off')&&!s.par3Skins) return '';
+    const money_=s.skinsMoney;
+    return `<div class="rp-block"><h2>Skins won</h2>${rows.length?`<table><colgroup><col style="width:24%">${many?'<col style="width:9%">':''}<col style="width:9%"><col><col style="width:12%">${money_?'<col style="width:14%">':''}</colgroup>
+      <tr><th>Skin</th>${many?'<th>Round</th>':''}<th>Hole</th><th>Winner</th><th class="n">Score</th>${money_?'<th class="n">Amount</th>':''}</tr>
+      ${rows.map(x=>`<tr><td>${esc(x.what)}</td>${many?`<td>${x.round}</td>`:''}<td>#${x.hole}</td><td><b>${esc(x.name)}</b></td><td class="n">${x.low}</td>${money_?`<td class="n">${x.amt!=null?money(x.amt):''}</td>`:''}</tr>`).join('')}</table>`
+      :'<p>No skins won.</p>'}</div>`; };
   // donated prizes typed on the Results page, listed once at the end (instead of in every row)
   const given=[...(R.overall||[]).flatMap(o=>o.awards.map(a=>({f:o.name,a}))),...R.flights.flatMap(f=>f.awards.map(a=>({f:f.name,a})))].filter(x=>x.a.prize);
   const html=`<div class="rp-sub">${{gross:'Gross',net:'Net',both:'Gross & Net'}[s.mode]} · ${R.flights.reduce((n,f)=>n+f.rows.length,0)} golfers · # = position by ${basis==='totG'?'gross':'net'}</div><div class="rp-ovs">${overall}</div>

@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204183709';</script>
+<script>window.APP_VERSION='20261204184102';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -760,11 +760,14 @@ function resultsHTML(res){
       <table class="mt"><colgroup><col style="width:12%"><col><col style="width:13%"></colgroup><tr><th>Hole</th><th>Result</th><th class="num">Amount</th></tr>${f.holes.map(x=>`<tr${x.winner?'':' class="noprint"'}><td>#${x.hole}</td><td>${x.winner?`<b>${esc(x.winnerName)}</b> with a ${x.low}`:x.low==null?'<span class="muted">—</span>':`<span class="muted">Tied (${x.tied} with ${x.low}) — no skin</span>`}</td><td class="num money">${x.winner?money(f.skinValue):''}</td></tr>`).join('')}</table>${f.holes.some(x=>x.winner)?'':'<p class="print-only" style="margin:6px 0 0">No skins won.</p>'}</div>
     </div>`;
   });
-  // printed only: every skin won tonight, together at the bottom
-  const won=x=>`<b>${esc(x.winnerName)}</b> (${x.low})`;
-  h+=`<div class="print-only"><h2>Skins won</h2><div class="card">
-    <p style="margin:0 0 6px"><b>Par 3s:</b> ${res.par3.some(p=>p.winner)?res.par3.filter(p=>p.winner).map(p=>`#${p.hole} ${won(p)} ${money(p.pot)}`).join(' · '):'none won'}${res.rollover>0.004?` — ${money(res.rollover)} rolls to next week`:''}</p>
-    ${res.flights.map(f=>`<p style="margin:0 0 6px"><b>${esc(f.name)}${f.skinsWon?` (${money(f.skinValue)} each)`:''}:</b> ${f.skinsWon?f.holes.filter(x=>x.winner).map(x=>`#${x.hole} ${won(x)}`).join(' · '):'none won'}</p>`).join('')}</div></div>`;
+  // printed only: every skin won tonight, together at the bottom, one row per skin
+  const sk=[...res.par3.filter(p=>p.winner).map(p=>({what:'Par 3',hole:p.hole,name:p.winnerName,low:p.low,amt:p.pot})),
+    ...res.flights.flatMap(f=>f.holes.filter(x=>x.winner).map(x=>({what:f.name,hole:x.hole,name:x.winnerName,low:x.low,amt:f.skinValue})))];
+  h+=`<div class="print-only"><h2>Skins won</h2><div class="card">${sk.length?`<table class="mt"><colgroup><col style="width:22%"><col style="width:10%"><col><col style="width:13%"><col style="width:15%"></colgroup>
+      <tr><th>Skin</th><th>Hole</th><th>Winner</th><th class="num">Score</th><th class="num">Amount</th></tr>
+      ${sk.map(x=>`<tr><td>${esc(x.what)}</td><td>#${x.hole}</td><td><b>${esc(x.name)}</b></td><td class="num">${x.low}</td><td class="num">${money(x.amt)}</td></tr>`).join('')}</table>`:'<p style="margin:0">No skins won tonight.</p>'}
+    ${res.rollover>0.004?`<p style="margin:8px 0 0">Par 3 money not won tonight: <b>${money(res.rollover)}</b> rolls to next week.</p>`:''}
+    ${res.flights.some(f=>!f.skinsWon)?`<p class="muted" style="margin:6px 0 0">No flight skin won in ${res.flights.filter(f=>!f.skinsWon).map(f=>esc(f.name)).join(', ')}.</p>`:''}</div></div>`;
   return h;
 }
 function golferUrl(){ return new URL('./',location.href).href+'?l='+league.slug; }
@@ -1411,6 +1414,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204183709"></script>
+<script src="tournament.js?v=20261204184102"></script>
 </body>
 </html>
