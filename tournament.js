@@ -33,9 +33,9 @@ const DRAW={ ctx:null };   // the draw being edited on screen (a tournament roun
   #tprint h1{font-size:1.8rem;margin:0 0 4px} #tprint table{margin-bottom:14px} #tprint h2{margin:14px 0 6px}
   @media print{ #tprint th,#tprint td{font-size:12px;padding:4px 6px} }
   /* printed tee sheet */
-  #tprint.teesheet{width:7.7in;max-width:100%}
+  #tprint.teesheet{width:7.6in;max-width:100%}
   @media print{ #tprint.teesheet{width:auto} }
-  #tprint.teesheet h1{font-size:22px;margin:0 0 2px;padding-bottom:6px;border-bottom:3px solid #1f6b3a}
+  #tprint.teesheet h1{font-size:22px;margin:0 0 2px;padding-bottom:6px;border-bottom:3px solid #1f6b3a;white-space:nowrap;overflow:hidden}
   #tprint .ts-sub{font-size:13px;color:#555;margin:4px 0 12px}
   #tprint .ts{column-gap:14px;font-size:calc(15px * var(--s))}
   #tprint .ts-g{break-inside:avoid;-webkit-column-break-inside:avoid;border:1.5px solid #333;border-radius:8px;margin:0 0 calc(12px * var(--s));overflow:hidden}
@@ -45,9 +45,9 @@ const DRAW={ ctx:null };   // the draw being edited on screen (a tournament roun
   #tprint .ts-r:first-of-type{border-top:0}
   #tprint .ts-n{color:#888;font-size:.8em;width:1em}
   #tprint .ts-nm{flex:1;font-weight:600}
-  #tprint .ts-x{color:#555;font-size:.85em;white-space:nowrap}
+  #tprint .ts-empty .ts-n{color:#ccc}
   #tprint .ts-foot{font-size:11px;color:#777;margin-top:8px;text-align:right}
-  @media print{ @page{margin:0.4in} }`;
+  @media print{ #tprint{padding:0.45in 0.45in 0.3in} }`;
   document.head.appendChild(st);
   const pr=document.createElement('div'); pr.id='tprint'; document.body.appendChild(pr);
 })();
@@ -73,8 +73,13 @@ function tFlightNames(fl){ const n={}, k={}; fl.forEach(g=>{ n[g.key]=(n[g.key]|
     return 'Flight '+L; }); }
 function tTime(hhmm,addMin){ const [h,m]=String(hhmm||'08:00').split(':').map(Number); let t=(h*60+(m||0)+addMin)%(24*60);
   const H=Math.floor(t/60), M=t%60; return `${(H+11)%12+1}:${String(M).padStart(2,'0')} ${H<12?'AM':'PM'}`; }
+// Prints one of our sheets. The page margin is set to 0 so the browser leaves out its own date, page title and
+// web address at the top and bottom; the sheet keeps its own white margin instead.
 function tPrint(title,html,kind,fit){ const el=document.getElementById('tprint'); el.className=kind||''; el.innerHTML=`<h1>${esc(title)}</h1>${html}`;
-  document.body.classList.add('t-printing'); if(fit) fit(el); setTimeout(()=>{ window.print(); document.body.classList.remove('t-printing'); },200); }
+  let pg=document.getElementById('tpPage'); if(!pg){ pg=document.createElement('style'); pg.id='tpPage'; document.head.appendChild(pg); }
+  pg.textContent='@page{margin:0}';
+  document.body.classList.add('t-printing'); if(fit) fit(el);
+  setTimeout(()=>{ window.print(); document.body.classList.remove('t-printing'); pg.textContent=''; },200); }
 function tBusy(){ return T.dirty||T.saving; }
 const _busyLeague=window.isBusySaving;
 window.isBusySaving=()=>((_busyLeague&&_busyLeague())||tBusy());
@@ -177,14 +182,16 @@ function drawMoveTo(gi){ const d=DRAW.ctx.draw, g=d.groups;
 // Printed tee sheet: one box per group (time + golfers one per line), in 2–4 columns, sized to fill a letter page
 function drawPrint(){ const c=DRAW.ctx, d=c.draw, P=Object.fromEntries(c.players.map(p=>[p.id,p]));
   const groups=d.groups.map(g=>g.filter(id=>P[id])).filter(g=>g.length), n=groups.length, total=groups.reduce((a,g)=>a+g.length,0);
+  const rows=Math.max(+d.size||4,...groups.map(g=>g.length));   // every box gets the same number of lines, so the columns line up
   const html=`<div class="ts-sub">${d.mode==='shotgun'?'Shotgun start':'Tee times'} · ${n} groups · ${total} golfers</div>
     <div class="ts">${groups.map((g,i)=>`<div class="ts-g">
       <div class="ts-h"><b>${drawLabel(d,i,d.groups.length)}</b><span>${d.mode==='shotgun'?'':'Group '+(i+1)}</span></div>
-      ${g.map((id,k)=>`<div class="ts-r"><span class="ts-n">${k+1}</span><span class="ts-nm">${esc(P[id].name)}</span><span class="ts-x">${esc(P[id].sub||'')}</span></div>`).join('')}</div>`).join('')}</div>
+      ${Array.from({length:rows},(_,k)=>g[k]?`<div class="ts-r"><span class="ts-n">${k+1}</span><span class="ts-nm">${esc(P[g[k]].name)}</span></div>`:`<div class="ts-r ts-empty"><span class="ts-n">${k+1}</span><span class="ts-nm">&nbsp;</span></div>`).join('')}</div>`).join('')}</div>
     <div class="ts-foot">Printed ${new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</div>`;
   tPrint(c.title,html,'teesheet',tsFit); }
 // Measure the sheet at page width: use the fewest columns (biggest text) that fit on one page, then grow the text to fill it
 function tsFit(el){ const ts=el.querySelector('.ts'); if(!ts) return;
+  const h1=el.querySelector('h1'); if(h1){ let f=22; h1.style.fontSize=f+'px'; while(h1.scrollWidth>h1.clientWidth&&f>12){ f-=0.5; h1.style.fontSize=f+'px'; } }   // title on one line
   const avail=10.1*96-(el.offsetHeight-ts.offsetHeight)-8;   // letter page minus margins, title and footer
   const h=(k,s)=>{ ts.style.columnCount=k; ts.style.setProperty('--s',s); return ts.offsetHeight; };
   let cols=4; for(const k of [2,3,4]){ if(h(k,0.8)<=avail){ cols=k; break; } }
