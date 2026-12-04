@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204192350';</script>
+<script>window.APP_VERSION='20261204192610';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -396,8 +396,7 @@ window.addEventListener('resize',setHdrHeight);
 function draw(){
   if(data) syncPush();
   if(pendingJump) requestAnimationFrame(()=>setTimeout(()=>{ if(!pendingJump||tab!=='tourn') return;
-    const el=pendingJump==='tee'?[...document.querySelectorAll('.tee-sec')].pop():document.getElementById('res-sec');
-    if(el){ el.scrollIntoView({block:'start'}); pendingJump=null; } },50));
+    window.scrollTo(0,0); pendingJump=null; },50));   // opened from an alert / a new post: show the tournament from the very top
   setTimeout(setHdrHeight,0);
   $('hdrBtn').innerHTML=(canInstall()?`<button onclick="showInstall()" style="background:#fff;color:var(--green);margin-right:6px">📲 Get App</button>`:'')
     +`<button id="bell" onclick="showAlertsScreen()" style="margin-right:6px">🔔</button>`
