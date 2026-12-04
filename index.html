@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261203200759';</script>
+<script>window.APP_VERSION='20261204074152';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -525,11 +525,17 @@ async function alertsOn(){
   try{
     const perm=await Notification.requestPermission();
     if(perm!=='granted') return drawAlerts();
-    const reg=await swReady();
-    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(cfg.vapidPublicKey)});
+    // Make sure the background helper is installed and running (it can be missing after an update)
+    let reg=await navigator.serviceWorker.getRegistration();
+    if(!reg) reg=await navigator.serviceWorker.register('sw.js');
+    await Promise.race([navigator.serviceWorker.ready, new Promise(r=>setTimeout(r,10000))]);
+    reg=(await navigator.serviceWorker.getRegistration())||reg;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(cfg.vapidPublicKey)});
     const {error}=await sb.rpc('golfer_save_push',{s:slug,sub:sub.toJSON()});
     if(error) throw error;
-  }catch(e){ console.error(e); alert('Could not turn on alerts. Please try again.'); }
+  }catch(e){ console.error(e);
+    alert('Could not turn on alerts.\n\nClose the app completely (swipe it away), open it again and try once more.\n\nIf it still fails, tell your league admin this message: '+((e&&e.message)||e)); }
   drawAlerts(); updateBell();
 }
 async function alertsOff(){
