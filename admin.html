@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204140049';</script>
+<script>window.APP_VERSION='20261204140642';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -124,7 +124,9 @@
   @media print{ #qrsheet{padding-top:0} #qrsheet h1{font-size:2rem} }
   body.qr-printing header,body.qr-printing nav,body.qr-printing main{display:none!important}
   body.qr-printing #qrsheet{display:block}
-  @media (max-width:800px){.scoreLayout{grid-template-columns:1fr}}
+  /* Scores: the scorecard stays in view (just under the top bar) while the list of names scrolls */
+  .scoreLayout > div:last-child{position:sticky;top:calc(var(--navh,80px) + 12px)}
+  @media (max-width:800px){.scoreLayout{grid-template-columns:1fr} .scoreLayout > div:last-child{position:static}}
   @media print{
     html{font-size:13px}
     nav,header,.noprint,.btn{display:none!important}
@@ -1265,6 +1267,9 @@ async function openLeague(l){
   if(fresh) alert(`Welcome to ${l.name}!\n\nStart here in Settings: add your course and set the league password.\n\n100 test golfers have been added so you can try things out. Remove them in Settings when you're ready.`);
 }
 async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
+// The top bar's height, so things that stay in view (the scorecard) sit just under it
+(function(){ const nav=document.getElementById('nav'); if(!nav||!window.ResizeObserver) return;
+  new ResizeObserver(()=>document.documentElement.style.setProperty('--navh',(nav.offsetHeight||0)+'px')).observe(nav); })();
 (async function boot(){
   const cfg=window.LEAGUE_CONFIG||{};
   if(!window.supabase || !cfg.supabaseUrl || !cfg.supabaseAnonKey){
@@ -1275,6 +1280,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204140049"></script>
+<script src="tournament.js?v=20261204140642"></script>
 </body>
 </html>
