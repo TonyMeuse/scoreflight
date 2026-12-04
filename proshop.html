@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204120710';</script>
+<script>window.APP_VERSION='20261204120956';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -98,7 +98,7 @@ function boot(){
   if(S.code) showList(); else showCode();
 }
 function header(){
-  $('who').textContent=S.league||'';
+  $('who').textContent='';
   $('hdrBtns').innerHTML=S.code?`${S.t?'<button class="btn ghost small" onclick="showList()">◀ All tournaments</button> ':''}<button class="btn ghost small" onclick="signOut()">Lock</button>`:'';
 }
 function showCode(msg){
