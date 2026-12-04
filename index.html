@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261203195524';</script>
+<script>window.APP_VERSION='20261203200419';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -160,7 +160,15 @@ async function startLeague(){ if(!slug) return startHome(); if(wantInstallScreen
 (function boot(){
   if(!window.supabase||!cfg.supabaseUrl){ $('app').innerHTML='<div class="card center">Can\'t connect right now. Please check your internet and try again.</div>'; return; }
   sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{storageKey:'ml-golfer-auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  sb.auth.onAuthStateChange(ev=>{ if(ev==='PASSWORD_RECOVERY') setTimeout(showNewPassword,0); });
+  sb.auth.onAuthStateChange(ev=>{ if(ev==='PASSWORD_RECOVERY') setTimeout(()=>{ if(!pwShown) showNewPassword(); },0); });
+  // Opened from the "Reset your password" email: go straight to choosing a new password (no install screen, no results)
+  const link=location.hash+location.search;
+  if(/error_code=|error=access_denied/.test(link)){ history.replaceState(null,'',location.pathname); skippedInstall=true;
+    return setTimeout(()=>showSignIn('That link has expired or was already used. Tap "Forgot your password?" below to get a new one.'),0); }
+  if(/type=recovery/.test(link)){ skippedInstall=true; $('app').innerHTML='<div class="card center muted">One moment…</div>';
+    setTimeout(async()=>{ if(pwShown) return; const {data:{session}}=await sb.auth.getSession();
+      if(session) showNewPassword(); else showSignIn('That link has expired or was already used. Tap "Forgot your password?" below to get a new one.'); },2500);
+    return; }
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
   navigator.serviceWorker && navigator.serviceWorker.addEventListener('message',()=>refresh());
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&data) refresh(); });
@@ -291,7 +299,8 @@ function showForgot(){
 async function doForgot(){ const email=$('em').value.trim(); if(!email) return;
   await sb.auth.resetPasswordForEmail(email,{redirectTo:appUrl()});
   showSignIn(`If <b>${esc(email)}</b> has an account, a message with a link is on its way. Open it on this phone.`,true); }
-function showNewPassword(msg){
+var pwShown=false;
+function showNewPassword(msg){ pwShown=true; const hd=document.querySelector('header'); if(hd) hd.style.display='';
   $('tabs').style.display='none';
   $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Choose a new password</h2>${msg?`<div class="err">${msg}</div>`:''}
     <label class="muted">New password (at least 8 characters)</label>${pwBox('pw1','','autocomplete="new-password"')}<br>
@@ -301,7 +310,7 @@ function showNewPassword(msg){
 async function doNewPassword(){ const p1=$('pw1').value, p2=$('pw2').value;
   if(p1.length<8) return showNewPassword('At least 8 characters, please.'); if(p1!==p2) return showNewPassword('The two passwords are not the same.');
   const {error}=await sb.auth.updateUser({password:p1}); if(error) return showNewPassword('Could not save it. Please try again.');
-  history.replaceState(null,'',appUrl()); alert('Your new password is saved.'); refresh(); }
+  pwShown=false; history.replaceState(null,'',appUrl()); alert('Your new password is saved. Use it in the app and in League Admin.'); refresh(); }
 async function signOut(){ try{ await sb.auth.signOut(); }catch(e){} data=null; me=null; showSignIn('You are signed out.',true); }
 function showAccount(){
   $('app').innerHTML=`<h2>${esc(myName())}</h2><div class="card"><p style="margin-top:0">Signed in to <b>${esc(data.name)}</b>. Only you can see your scorecards and stats.</p>
