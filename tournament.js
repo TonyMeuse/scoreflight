@@ -106,7 +106,7 @@ function drawUI(ctx){
   if(d.mode==='none') return h;
   h+=`<div class="card"><div class="row">
       <div><label>Golfers per group</label>${seg('size',[[2,'2'],[3,'3'],[4,'4']],d.size)}</div>
-      <div><label>${d.mode==='tee'?'First tee time':'Start time'}</label><input type="time" value="${esc(d.first||'08:00')}" onchange="drawSet('first',this.value)" style="width:170px"></div>
+      <div><label>${d.mode==='tee'?'First tee time':'Start time'}</label><input type="time" value="${esc(d.first||'08:00')}" onchange="drawSet('first',this.value)" style="width:auto;min-width:240px"></div>
       ${d.mode==='tee'?`<div><label>Minutes between groups</label><input type="number" min="5" max="20" value="${d.interval||10}" onchange="drawSet('interval',this.value)" style="width:120px"></div>`:''}</div><br>
     <div class="row"><div><label>Sort the groups</label>${seg('order',ctx.canStandings?[['hcp','By handicap'],['standings','By standings']]:[['hcp','By handicap']],d.order)}</div>
       <div><label>Best players tee off</label>${seg('best',[['last','Last'],['first','First']],d.best||'last')}</div></div></div>`;
