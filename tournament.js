@@ -469,6 +469,9 @@ function tSetupHTML(){
     <h2>Divisions</h2><div class="card">
       ${seg([['none','No divisions'],['champ','Championship · Senior · Super Senior']],s.divisions||'none','tSetDivisions')}
       <p class="muted" style="margin-bottom:0">${tDivsOn()?'Each golfer picks 1 or 2 divisions when registering (the pro shop asks). Each division has its own flights by handicap, prizes and results. A golfer in 2 divisions plays the same rounds and can win in both; his prize money and flight skins are counted in his first division.'+(s.gender==='mixed'?' Women have their own Ladies divisions.':''):'All golfers play together, in flights by handicap.'}</p></div>
+    <h2>Play with a friend</h2><div class="card">
+      ${seg([['yes','Allowed'],['no','Not allowed']],tPartnersOn()?'yes':'no','tSetPartners')}
+      <p class="muted" style="margin-bottom:0">${tPartnersOn()?'When registering, a golfer can ask to play with someone (the <b>Plays with</b> column). The draw puts them in the same group.':'Golfers can\'t ask to play with someone. The <b>Plays with</b> column is hidden and the draw ignores any requests already made.'}</p></div>
     <h2>Scoring</h2><div class="card">
       <label>Prizes for</label>${seg([['gross','Gross only'],['net','Net only'],['both','Gross & Net']],s.mode,"tSetS.bind(null,'mode')")}
       ${s.mode==='both'?'<p class="muted">A golfer can only win one prize: he gets the better one.</p>':'<br>'}
@@ -518,6 +521,8 @@ function tSetRounds(n){ n=+n; const s=T.d.settings;
   s.rounds=n; while(T.d.rounds.length<n) T.d.rounds.push(tNewRound(T.d.rounds.length)); T.d.rounds=T.d.rounds.slice(0,Math.max(n,1));
   if(T.round>=n) T.round=n-1; tSave(); tRender(); }
 function tSetRound(i,k,v){ const r=T.d.rounds[i]; if(k==='course'){ const c=(T.meta.courses||[])[+v]; r.course=c?JSON.parse(JSON.stringify(c)):null; } else r[k]=v; tSave(); tRender(); }
+const tPartnersOn=()=>T.d.settings.partners!==false;   // golfers may ask to play with someone (default: yes)
+function tSetPartners(v){ T.d.settings.partners=v==='yes'; tSave(); tAutoDraw(); tRender(); }
 function tSetDivisions(v){ T.d.settings.divisions=v; tResetFlights(); tSave(); tRender(); }
 function tSetS(k,v){ const s=T.d.settings; s[k]=(k==='places')?+v:v; tSave(); tRender(); }
 function tSetPurse(v){ T.d.settings.purse=v==='on'; tSave(); tRender(); }
@@ -561,9 +566,9 @@ function tPlayersHTML(){
       ${isWait?'<td class="muted">waiting</td>':`<td>${fOf[p.id]||''}</td>`}
       ${anySk?`<td><label class="tick"><input type="checkbox" ${tInSkins(p.id)?'checked':''} onchange="tSetPlayerSkins('${p.id}',this.checked)"> In</label></td>`:''}
       <td><label class="tick"><input type="checkbox" ${p.paid?'checked':''} onchange="tSetPlayer('${p.id}','paid',this.checked)"> Paid</label></td>
-      <td><input list="tpnames" style="width:170px;padding:6px" placeholder="—" value="${esc(pName(p.partner))}" onchange="tSetPartnerName('${p.id}',this.value)"></td>
+      ${tPartnersOn()?`<td><input list="tpnames" style="width:170px;padding:6px" placeholder="—" value="${esc(pName(p.partner))}" onchange="tSetPartnerName('${p.id}',this.value)"></td>`:''}
       <td><button class="btn small danger" onclick="tRemovePlayer('${p.id}')">Remove</button></td></tr>`;
-  const head=`<tr><th>#</th><th>Name</th><th>${mixed?'M/F':'M/F'}</th><th>Index</th>${tDivsOn()?'<th>Division</th>':''}<th>Flight</th>${anySk?'<th>Skins</th>':''}<th>Paid</th><th>Plays with</th><th></th></tr>`;
+  const head=`<tr><th>#</th><th>Name</th><th>${mixed?'M/F':'M/F'}</th><th>Index</th>${tDivsOn()?'<th>Division</th>':''}<th>Flight</th>${anySk?'<th>Skins</th>':''}<th>Paid</th>${tPartnersOn()?'<th>Plays with</th>':''}<th></th></tr>`;
   h+=`<div class="card"><p class="muted" style="margin-top:0">${T.d.flights?'Flights are set and stay the same for the whole tournament. To change them, go to Flights.':'Flights are made by handicap'+(mixed?' (women in their own Ladies flight)':'')+' and are set once round 1 scores are entered.'}</p>
     <datalist id="tpnames">${[...roster].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))).map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist>
     <div style="overflow-x:auto"><table>${head}${field.map((p,i)=>row(p,i,false)).join('')}</table></div>
@@ -653,7 +658,7 @@ function tStandings(ri){ const r=tResults(ri), st={}, net=T.d.settings.mode==='n
   r.flights.forEach(f=>f.rows.forEach(x=>{ if(x.complete) st[x.id]=net?x.totN:x.totG; })); return st; }
 // "Keep together" requests: the ones made on the Draw page plus "plays with" from registration, merged
 function tTogether(base){ const sets=(base||T.d.together||[]).map(x=>[...x]);
-  Object.entries(T.d.players).forEach(([id,p])=>{ if(p.partner&&T.d.players[p.partner]) sets.push([id,p.partner]); });
+  if(tPartnersOn()) Object.entries(T.d.players).forEach(([id,p])=>{ if(p.partner&&T.d.players[p.partner]) sets.push([id,p.partner]); });
   const out=[]; sets.forEach(x=>{ let m=[...new Set(x)]; for(let i=out.length-1;i>=0;i--) if(out[i].some(y=>m.includes(y))){ m=[...new Set([...out[i],...m])]; out.splice(i,1); } if(m.length>1) out.push(m); });
   return out; }
 // The tournament draw: in a men & women tournament the women play together, last
@@ -673,7 +678,7 @@ function tDrawHTML(){
   if(!ps.length) return tRoundSeg()+'<div class="card empty">Add players first.</div>';
   if(ri===0) tAutoDraw();
   const c=r.course, P=Object.fromEntries(ps.map(p=>[p.id,p]));
-  const asked=Object.entries(T.d.players).filter(([id,p])=>p.partner&&P[id]&&P[p.partner]&&!((T.d.players[p.partner]||{}).partner===id&&id>p.partner));   // each pair once
+  const asked=!tPartnersOn()?[]:Object.entries(T.d.players).filter(([id,p])=>p.partner&&P[id]&&P[p.partner]&&!((T.d.players[p.partner]||{}).partner===id&&id>p.partner));   // each pair once
   let h=tRoundSeg();
   if(ri===0&&r.draw.mode!=='none') h+=`<p class="muted">${r.draw.auto===false?'You changed this draw by hand, so new players are <b>not</b> added automatically (they show under "Not in the draw yet"). Press <b>Make the Draw Again</b> to go back to automatic.':'This draw updates itself as players register, until you change it by hand.'}${tS().gender==='mixed'?' Women play together, last.':''}</p>`;
   if(asked.length) h+=`<div class="card"><b>Asked to play together at registration:</b> ${asked.map(([id,p])=>`<span class="chip">${esc(P[id].name)} &amp; ${esc(P[p.partner].name)}</span>`).join('')}</div>`;
