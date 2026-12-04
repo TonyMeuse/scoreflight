@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204123510';</script>
+<script>window.APP_VERSION='20261204125053';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -68,7 +68,8 @@
   .pill.no{background:#eee;color:#777}
   .stat{display:inline-block;margin-right:28px}
   .stat b{display:block;font-size:1.6rem}
-  .flights{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+  .flights{display:flex;flex-direction:column;gap:16px;max-width:760px}   /* one flight under another */
+  @media print{ .flights{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));max-width:none} }   /* printed: side by side, fewer pages */
   .flight h3{display:flex;justify-content:space-between}
   .fl-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
   .fl-row .nm{flex:1;font-weight:600}
@@ -1263,6 +1264,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204123510"></script>
+<script src="tournament.js?v=20261204125053"></script>
 </body>
 </html>
