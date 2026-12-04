@@ -878,9 +878,11 @@ function tOverallHTML(R,print){ if(!(R.overall||[]).length) return '';
     ${o.awards.length?o.awards.map(a=>`<tr><td><b>${a.place} ${a.cat}</b></td><td><b>${esc(a.name)}</b></td><td class="num">${a.cat==='Net'?num1(a.score):a.score}</td><td>${a.prize?'🎁 '+esc(a.prize):''}</td></tr>`).join('')
       :'<tr><td colspan="4" class="muted">No complete scores yet.</td></tr>'}</table>${print?'':'</div>'}`).join(''); }
 function tFlightSkinsHTML(f){ const s=T.d.settings; if(!f.skins.length) return '';
-  return `<h3 style="margin-top:14px">Flight skins</h3>${f.skins.map(x=>`<p style="margin:4px 0">${s.rounds>1?`<b>Round ${x.round}:</b> `:''}${x.holes.length
-    ?x.holes.map(o=>`#${o.hole} ${esc(o.name)} (${o.low})`).join(' · ')+(s.skinsMoney&&x.value?` – <b>${money(x.value)}</b> each`:'')
-    :`<span class="muted">no skins won${s.skinsMoney&&x.pot?` (${money(x.pot)} not paid out)`:''}</span>`}</p>`).join('')}`; }
+  return `<h3 style="margin-top:16px">Flight skins</h3>${f.skins.map(x=>`${s.rounds>1?`<div class="muted" style="font-weight:700;margin:10px 0 2px">Round ${x.round}${s.skinsMoney&&x.value?` · ${money(x.value)} each`:''}</div>`:''}
+    ${x.holes.length?`<table class="mt" style="max-width:640px"><colgroup><col style="width:14%"><col><col style="width:14%">${s.skinsMoney?'<col style="width:18%">':''}</colgroup>
+      <tr><th>Hole</th><th>Winner</th><th class="num">Score</th>${s.skinsMoney?'<th class="num">Won</th>':''}</tr>
+      ${x.holes.map(o=>`<tr><td><b>#${o.hole}</b></td><td>${esc(o.name)}</td><td class="num">${o.low}</td>${s.skinsMoney?`<td class="num money">${money(x.value)}</td>`:''}</tr>`).join('')}</table>`
+    :`<p class="muted" style="margin:4px 0">No skins won${s.skinsMoney&&x.pot?` (${money(x.pot)} not paid out)`:''}</p>`}`).join('')}`; }
 function tPar3HTML(R){ const s=T.d.settings; if(!s.par3Skins||!R.par3.length) return '';
   const won=R.par3.filter(p=>p.winner).length;
   return `<h2>Par 3 skins</h2><div class="card">
