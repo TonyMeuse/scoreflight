@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204114935';</script>
+<script>window.APP_VERSION='20261204115323';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -129,11 +129,8 @@
 </style>
 </head>
 <body>
-<header><h1>⛳ League Manager</h1><span id="hdrInfo"></span><span id="saveStatus" class="status"></span></header>
+<header><h1>⛳ League Manager</h1><span id="hdrInfo"></span><span id="saveStatus" class="status"></span><button id="qBtn" class="noprint" onclick="showQuestions()" style="display:none;background:#fff6e0;color:#5a4300;border:2px solid #e0b030;border-radius:999px;padding:8px 16px;font-weight:700;font-size:1rem;cursor:pointer">❓ Questions (2)</button></header>
 <nav id="nav" style="display:none"></nav>
-<!-- TEMPORARY reminder for the league admin (remove once answered) -->
-<div class="noprint" style="background:#fff6e0;border:2px solid #e0b030;border-radius:12px;padding:10px 16px;margin:12px 24px 0;font-weight:600">📝 <b>Reminder to ask:</b> in tournaments with divisions, can a golfer entered in 2 divisions (for example Championship + Senior) win a prize in both? Right now the program lets them win both.</div>
-<div class="noprint" style="background:#fff6e0;border:2px solid #e0b030;border-radius:12px;padding:10px 16px;margin:8px 24px 0;font-weight:600">📝 <b>Reminder to ask:</b> how do courses handle tournament par 3 skins that nobody wins? Right now the whole par 3 pot is split among the par 3 skins won outright (a tie = no skin). If nobody wins any, it is split among the golfers tied for low on the last par 3.</div>
 <main id="app"><div class="card empty">Loading…</div></main>
 <div id="qrsheet"><h1>⛳ League</h1><p>Point your phone's camera at the code and tap the link that appears.</p>
   <div id="qrbox"></div><div class="addr" id="qraddr"></div>
@@ -353,6 +350,20 @@ function computeResults(){
   res.carryInTotal=res.par3.reduce((a,p)=>a+p.carryIn,0);
   return res;
 }
+
+// Questions to ask the course (shown with the ❓ Questions button at the top)
+const QUESTIONS=[
+  'In tournaments with divisions, can a golfer entered in 2 divisions (for example Championship + Senior) win a prize in both? Right now the program lets them win both.',
+  'How do courses handle tournament par 3 skins that nobody wins? Right now the whole par 3 pot is split among the par 3 skins won outright (a tie = no skin). If nobody wins any, it is split among the golfers tied for low on the last par 3.'];
+function showQuestions(){
+  const o=document.createElement('div'); o.id='qPop';
+  o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px';
+  o.onclick=e=>{ if(e.target===o) o.remove(); };
+  o.innerHTML=`<div class="card" style="max-width:600px;width:100%;max-height:85vh;overflow:auto;margin:0">
+    <h2 style="margin-top:0">❓ Questions to ask</h2>
+    <ol style="font-size:1.1rem;line-height:1.5;padding-left:22px">${QUESTIONS.map(q=>`<li style="margin-bottom:14px">${esc(q)}</li>`).join('')}</ol>
+    <button class="btn big" style="width:100%" onclick="document.getElementById('qPop').remove()">Close</button></div>`;
+  document.body.appendChild(o); }
 
 /* ======================= RENDER: SHELL ======================= */
 function render(){
@@ -1053,7 +1064,7 @@ const lsGet=k=>{ try{return localStorage.getItem(k);}catch(e){return null;} };
 const lsSet=(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){} };
 const box=inner=>`<div class="card" style="max-width:580px;margin:40px auto">${inner}</div>`;
 function signedOutLook(){
-  document.getElementById('nav').style.display='none';
+  document.getElementById('nav').style.display='none'; document.getElementById('qBtn').style.display='none';
   document.querySelector('header h1').textContent='⛳ League Manager';
   document.getElementById('hdrInfo').textContent=''; setStatus('');
 }
@@ -1180,6 +1191,7 @@ async function openLeague(l){
   if(!fresh) state.area='home';
   loadDir();
   document.getElementById('nav').style.display='';
+  document.getElementById('qBtn').style.display='';
   render();
   if(fresh) alert(`Welcome to ${l.name}!\n\nStart here in Settings: add your course and set the league password.\n\n100 test golfers have been added so you can try things out. Remove them in Settings when you're ready.`);
 }
@@ -1194,6 +1206,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204114935"></script>
+<script src="tournament.js?v=20261204115323"></script>
 </body>
 </html>
