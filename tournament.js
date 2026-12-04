@@ -127,9 +127,11 @@ function drawUI(ctx){
     <div class="row"><div><label>Sort the groups</label>${seg('order',ctx.canStandings?[['hcp','By handicap'],['standings','By standings']]:[['hcp','By handicap']],d.order)}</div>
       <div><label>Best players tee off</label>${seg('best',[['last','Last'],['first','First']],d.best||'last')}</div></div></div>`;
   // requests
-  const tg=ctx.together||[];
+  const tg=ctx.together||[], asked=ctx.asked||[];   // asked = "plays with" requests made when registering (pro shop / Players)
   h+=`<div class="card"><h3>Requests: golfers who play together</h3>
-    ${tg.length?tg.map((s,i)=>`<div class="req">${s.filter(id=>P[id]).map(id=>`<span class="chip">${esc(P[id].name)}</span>`).join('')}<button class="btn small danger" onclick="drawUntogether(${i})">Remove</button></div>`).join(''):'<p class="muted" style="margin-top:0">None yet.</p>'}
+    ${asked.map(([a,b])=>`<div class="req"><span class="chip">${esc(P[a].name)}</span><span class="chip">${esc(P[b].name)}</span><span class="muted" style="font-size:.85rem;margin-right:auto">from registration</span><button class="btn small danger" onclick="tSetPartner('${a}','')">Remove</button></div>`).join('')}
+    ${tg.map((s,i)=>`<div class="req">${s.filter(id=>P[id]).map(id=>`<span class="chip">${esc(P[id].name)}</span>`).join('')}<button class="btn small danger" style="margin-left:auto" onclick="drawUntogether(${i})">Remove</button></div>`).join('')}
+    ${!tg.length&&!asked.length?'<p class="muted" style="margin-top:0">None yet.</p>':''}
     <details style="margin-top:12px" ${T.reqOpen?'open':''} ontoggle="T.reqOpen=this.open"><summary style="cursor:pointer;font-weight:700">+ Add a request</summary>
       <p class="muted">Tap the golfers who asked to play together, then press <b>Keep Together</b>.</p>
       <div class="namegrid">${[...ctx.players].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<button class="namebtn ${T.pick.includes(p.id)?'on':''}" onclick="drawPick('${p.id}')">${esc(p.name)}</button>`).join('')}</div><br>
@@ -712,9 +714,8 @@ function tDrawHTML(){
   const asked=!tPartnersOn()?[]:Object.entries(T.d.players).filter(([id,p])=>p.partner&&P[id]&&P[p.partner]&&!((T.d.players[p.partner]||{}).partner===id&&id>p.partner));   // each pair once
   let h=tRoundSeg();
   if(ri===0&&r.draw.mode!=='none') h+=`<p class="muted">${r.draw.auto===false?'You changed this draw by hand, so new players are <b>not</b> added automatically (they show under "Not in the draw yet"). Press <b>Make the Draw Again</b> to go back to automatic.':'This draw updates itself as players register, until you change it by hand.'}${tS().gender==='mixed'?' Women play together, last.':''}</p>`;
-  if(asked.length) h+=`<div class="card"><b>Asked to play together at registration:</b> ${asked.map(([id,p])=>`<span class="chip">${esc(P[id].name)} &amp; ${esc(P[p.partner].name)}</span>`).join('')}</div>`;
   return h+drawUI({title:`${T.d.name} – Round ${ri+1}${r.date?' – '+fmtDate(r.date):''}${c?' – '+c.name:''}`,
-    players:ps,draw:r.draw,together:T.d.together,standings:ri?tStandings(ri):null,canStandings:ri>0,make:tDrawMake,
+    players:ps,draw:r.draw,together:T.d.together,asked:asked.map(([id,p])=>[id,p.partner]),standings:ri?tStandings(ri):null,canStandings:ri>0,make:tDrawMake,
     save:tSave,rerender:tRender,publish:()=>tPublish('draw')});
 }
 
