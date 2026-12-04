@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204161137';</script>
+<script>window.APP_VERSION='20261204161541';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -511,7 +511,7 @@ function toggleSkins(id){ db.week.players[id].skins=!db.week.players[id].skins; 
 function togglePaid(id){ db.week.players[id].paid=!db.week.players[id].paid; sgPut(id); save(); render(); }
 /* ---------- Pro shop sign-ups for the league night (table league_signups), kept in sync both ways ---------- */
 async function sgPut(id){ const w=db.week, wp=w.players[id]; if(!wp||!w.date) return;
-  const {error}=await sb.from('league_signups').upsert({league_id:league.id,week_date:w.date,golfer_id:id,data:{skins:!!wp.skins,paid:!!wp.paid,by:'admin'},updated_at:new Date().toISOString()});
+  const {error}=await sb.from('league_signups').upsert({league_id:league.id,week_date:w.date,golfer_id:id,data:{skins:!!wp.skins,paid:!!wp.paid,by:'admin',...(wp.test?{test:true}:{})},updated_at:new Date().toISOString()});
   if(error) console.error(error); }
 async function sgDel(id){ const w=db.week; if(!w.date) return;
   const {error}=await sb.from('league_signups').delete().eq('league_id',league.id).eq('week_date',w.date).eq('golfer_id',id); if(error) console.error(error); }
@@ -528,7 +528,7 @@ async function syncSignups(){ if(!league||!db||!db.week||!db.week.date||sgBusy) 
       w.sgSeed=d; changed=true; }
     const byId=new Map(rows.map(r=>[r.golfer_id,r.data||{}]));
     for(const [id,dt] of byId){ if(!golfer(id)) continue; const wp=w.players[id], sk=dt.skins!==false, pd=!!dt.paid;
-      if(!wp){ w.players[id]={skins:sk,paid:pd}; changed=true; }
+      if(!wp){ w.players[id]={skins:sk,paid:pd,...(dt.test?{test:true}:{})}; changed=true; }
       else if(!!wp.skins!==sk||!!wp.paid!==pd){ wp.skins=sk; wp.paid=pd; changed=true; } }
     for(const id of Object.keys(w.players)) if(!byId.has(id)){
       if(((w.scores||{})[id]||[]).some(v=>+v>0)) sgPut(id);   // already has scores: keep him (put him back in the table)
@@ -1311,6 +1311,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204161137"></script>
+<script src="tournament.js?v=20261204161541"></script>
 </body>
 </html>
