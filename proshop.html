@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204145257';</script>
+<script>window.APP_VERSION='20261204145624';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -101,7 +101,7 @@ function header(){
   $('who').textContent='';
   $('hdrBtns').innerHTML=S.code?`${S.t?'<button class="btn ghost small" onclick="showList()">◀ All tournaments</button> ':''}<button class="btn ghost small" onclick="signOut()">Lock</button>`:'';
 }
-function showCode(msg){
+function showCode(msg){ S.onList=false;
   S.t=null; header(); $('title').textContent='🏌️ Pro Shop – Tournament Registration';
   app().innerHTML=`<div class="card" style="max-width:520px;margin:30px auto">${msg?`<div class="bad">${esc(msg)}</div>`:''}
     <h2 style="margin-top:0">Pro shop code</h2><p class="muted">Type the pro shop code from the league admin. This computer remembers it.</p>
@@ -118,9 +118,12 @@ function signOut(){ if(!confirm('Lock this page? The pro shop code will be neede
 async function rpc(fn,args){ const r=await sb.rpc(fn,{s:S.slug,code:S.code,...args}); if(r.error&&/wrong code/i.test(r.error.message)){ store.set('ml.shop.code.'+S.slug,null); S.code=null; showCode('That pro shop code is not right (or it was changed). Please type it again.'); throw r.error; } return r; }
 
 /* ---------- list of tournaments ---------- */
-async function showList(){
-  S.t=null; app().innerHTML='<div class="card muted">Loading…</div>';
+// quiet = the automatic refresh: no "Loading…", and the page is only redrawn when something changed
+async function showList(quiet){
+  if(!quiet){ S.t=null; S.onList=true; app().innerHTML='<div class="card muted">Loading…</div>'; }
   let r; try{ r=await rpc('shop_tourns',{}); }catch(e){ return false; }
+  if(quiet){ if(r.error||S.t||!S.onList) return false; const sig=JSON.stringify(r.data); if(sig===S.listSig) return true; S.listSig=sig; }
+  else S.listSig=r.error?null:JSON.stringify(r.data);
   if(r.error){ app().innerHTML=`<div class="card">Could not reach the database. Please check the internet.<br><br><button class="btn" onclick="showList()">Try Again</button></div>`; return false; }
   S.league=r.data.league; S.list=r.data.tournaments; header(); $('title').textContent='🏌️ Pro Shop – Tournament Registration';
   app().innerHTML=`<h2 style="margin-top:0">Tournaments</h2>${S.list.length?`<div class="tlist">${S.list.map(t=>{ const st=t.settings||{}, max=+st.maxPlayers||0, dates=(t.dates||[]).slice(0,st.rounds||1).filter(Boolean);
@@ -131,7 +134,7 @@ async function showList(){
 }
 
 /* ---------- one tournament ---------- */
-async function openT(id){ app().innerHTML='<div class="card muted">Opening…</div>'; S.q=''; S.rq=''; S.view='all'; S.keep.clear(); S.adding=false; S.last=null;
+async function openT(id){ S.onList=false; app().innerHTML='<div class="card muted">Opening…</div>'; S.q=''; S.rq=''; S.view='all'; S.keep.clear(); S.adding=false; S.last=null;
   if(!await loadT(id)) return; if(!S.dir) loadDir(); render(); window.scrollTo(0,0); }
 async function loadT(id){ let r; try{ r=await rpc('shop_open',{tid:id}); }catch(e){ return false; }
   if(r.error){ app().innerHTML='<div class="card">Could not open the tournament. Please check the internet.<br><br><button class="btn" onclick="showList()">◀ Back</button></div>'; return false; }
@@ -335,7 +338,9 @@ async function refresh(force){ if(!S.t) return; const id=S.t.id;
   if(document.getElementById('payPop')) return;   // never redraw behind an open popup
   render(); window.scrollTo(0,y);
   if(fid){ const q=$(fid); if(q){ q.focus(); q.setSelectionRange(pos,pos); } } }
-setInterval(()=>{ if(S.t&&!document.hidden&&!S.busy) refresh(false); },15000);
+setInterval(()=>{ if(document.hidden||S.busy) return; if(S.t) refresh(false); else if(S.onList&&S.code) showList(true); },15000);
+// coming back to the window: catch up right away (new tournaments, new registrations)
+window.addEventListener('focus',()=>{ if(S.busy) return; if(S.t) refresh(false); else if(S.onList&&S.code) showList(true); });
 
 
 boot();
