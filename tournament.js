@@ -337,12 +337,13 @@ function tResults(upto){
     }); return {rows,fin:rows.filter(r=>r.complete&&upto>0)}; });
   // Overall winners: the whole field (women, and each division, have their own overall). Prizes are typed (no money).
   out.overall=[]; const noFlight=new Set();
-  if(s.overall&&upto>0){ const keys=[...new Set(fl.map(f=>f.key))], n=Math.min(3,Math.max(1,+s.overallPlaces||1)), share=s.mode==='both'?0.5:1;
+  const om=s.overallMode||s.mode;   // overall by gross, net or both (can differ from the flights)
+  if(s.overall&&upto>0){ const keys=[...new Set(fl.map(f=>f.key))], n=Math.min(3,Math.max(1,+s.overallPlaces||1)), share=om==='both'?0.5:1;
     keys.forEach(k=>{ const seen=new Set(), fin=[];
       fl.forEach((f,fi)=>{ if(f.key===k) F[fi].fin.forEach(r=>{ if(!seen.has(r.id)){ seen.add(r.id); fin.push(r); } }); });
       const name=tOverallName(k), cats=[];
-      if(s.mode!=='net') cats.push({key:'Gross',purse:100*share,list:ranked(fin,false,'O|'+k+'|Gross',name,'Gross')});
-      if(s.mode!=='gross') cats.push({key:'Net',purse:100*share,list:ranked(fin,true,'O|'+k+'|Net',name,'Net')});
+      if(om!=='net') cats.push({key:'Gross',purse:100*share,list:ranked(fin,false,'O|'+k+'|Gross',name,'Gross')});
+      if(om!=='gross') cats.push({key:'Net',purse:100*share,list:ranked(fin,true,'O|'+k+'|Net',name,'Net')});
       const awards=awardPlaces(cats,n,s.pct[n]||[100]).map(a=>({...a,amount:0,name:P[a.id].name,prize:(((T.d.prizes['O|'+k])||{})[a.cat]||{})[a.placeNum]||''}));
       if(!s.overallAlsoFlight) awards.forEach(a=>noFlight.add(k+'|'+a.id));
       out.overall.push({key:k,name,awards}); }); }
@@ -572,9 +573,10 @@ function tSetupHTML(){
       ${s.mode==='both'?'<p class="muted">A golfer can only win one prize: he gets the better one.</p>':'<br>'}
       <label>Places in each flight</label>${seg([[1,'1 place'],[2,'2 places'],[3,'3 places']],s.places,"tSetS.bind(null,'places')")}<br>
       <label>Overall winner</label>${seg([['off','No'],['on','Yes']],s.overall?'on':'off',"tSetB.bind(null,'overall')")}
-      ${s.overall?`<br><label>Overall places</label>${seg([[1,'1 place'],[2,'2 places'],[3,'3 places']],s.overallPlaces||1,"tSetS.bind(null,'overallPlaces')")}
+      ${s.overall?`<br><label>Overall winner by</label>${seg([['gross','Gross'],['net','Net'],['both','Gross & Net']],s.overallMode||s.mode,"tSetS.bind(null,'overallMode')")}
+      <br><label>Overall places</label>${seg([[1,'1 place'],[2,'2 places'],[3,'3 places']],s.overallPlaces||1,"tSetS.bind(null,'overallPlaces')")}
       <br><label>Overall winners can also win in their flight</label>${seg([['off','No'],['on','Yes']],s.overallAlsoFlight?'on':'off',"tSetB.bind(null,'overallAlsoFlight')")}
-      <p class="muted">The best ${s.mode==='both'?'gross and net ':s.mode==='net'?'net ':'gross '}scores of the whole field${tDivsOn()||(s.gender||'mixed')==='mixed'?' (women and each division have their own overall)':''}. ${s.overallAlsoFlight?'An overall winner can also win a prize in his flight.':'An overall winner does not win a flight prize: the next golfers in his flight move up.'} Type the overall prizes on the Results page.</p>`:'<br>'}
+      <p class="muted">The best ${(s.overallMode||s.mode)==='both'?'gross and net ':(s.overallMode||s.mode)==='net'?'net ':'gross '}scores of the whole field${tDivsOn()||(s.gender||'mixed')==='mixed'?' (women and each division have their own overall)':''}. ${s.overallAlsoFlight?'An overall winner can also win a prize in his flight.':'An overall winner does not win a flight prize: the next golfers in his flight move up.'} Type the overall prizes on the Results page.</p>`:'<br>'}
       <label>Handicaps</label>${seg([['index','Golf Canada index (with decimals)'],['course','Course handicap (slope & rating)']],s.hcpMethod,"tSetS.bind(null,'hcpMethod')")}
       <p class="muted">Each golfer's handicap stays the same for every round.</p>
       <label>Ties for 1st place</label>${seg([['cardoff','Card-off (last 9, 6, 3, 1)'],['playoff','Playoff']],s.tieFirst,"tSetS.bind(null,'tieFirst')")}
@@ -855,7 +857,7 @@ function tResultsHTML(){
   // typed prizes
   const cats=s.mode==='both'?['Gross','Net']:[s.mode==='gross'?'Gross':'Net'];
   h+=`<h2>Prizes</h2><div class="card noprint"><p class="muted" style="margin-top:0">Type what each place wins (e.g. "Callaway driver – donated by Smith's Hardware"). It shows with the results and prints.</p>
-    ${(R.overall||[]).map(o=>`<h3>${esc(o.name)}</h3><div class="row">${cats.map(cat=>Array.from({length:s.overallPlaces||1},(_,i)=>`<div style="flex:1;min-width:230px"><label>${ordinal(i+1)} ${cat}</label>
+    ${(R.overall||[]).map(o=>`<h3>${esc(o.name)}</h3><div class="row">${((s.overallMode||s.mode)==='both'?['Gross','Net']:[(s.overallMode||s.mode)==='gross'?'Gross':'Net']).map(cat=>Array.from({length:s.overallPlaces||1},(_,i)=>`<div style="flex:1;min-width:230px"><label>${ordinal(i+1)} ${cat}</label>
       <input style="width:100%" value="${esc(((T.d.prizes['O|'+o.key]||{})[cat]||{})[i+1]||'')}" onchange="tSetPrize('O|${o.key}','${cat}',${i+1},this.value)"></div>`).join('')).join('')}</div>`).join('')}
     ${R.flights.map((f,fi)=>`<h3>${f.name}</h3><div class="row">${cats.map(cat=>Array.from({length:s.places},(_,i)=>`<div style="flex:1;min-width:230px"><label>${ordinal(i+1)} ${cat}</label>
       <input style="width:100%" value="${esc(((T.d.prizes[fi]||{})[cat]||{})[i+1]||'')}" onchange="tSetPrize(${fi},'${cat}',${i+1},this.value)"></div>`).join('')).join('')}</div>`).join('')}</div>`;
