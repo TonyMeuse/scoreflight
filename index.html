@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204191258';</script>
+<script>window.APP_VERSION='20261204191653';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -186,7 +186,8 @@ async function startLeague(){ if(!slug) return startHome(); if(wantInstallScreen
     return; }
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});   // always pick up the newest alert helper
   navigator.serviceWorker && navigator.serviceWorker.addEventListener('message',e=>{ const u=e.data&&e.data.open; if(u){ const q=new URL(u,location.href).searchParams; if(q.get('t')){ openTourn=q.get('t'); openWhat=q.get('v'); } } refresh(); });
-  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&(data||slug)) refresh(); });
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&(data||slug)){ refresh(); watchOpenNote(); } });
+  watchOpenNote();
   if(!slug) return startHome();
   useLeague(slug);
   startLeague();
@@ -222,8 +223,10 @@ async function showLeagues(msg){
 function pickLeague(s){ data=null; useLeague(s); startLeague(); }
 
 // A tapped alert leaves a note saying which tournament (and tee times or results) to open
-async function takeOpenNote(){ try{ if(!('caches' in window)) return; const c=await caches.open('ml-open'), r=await c.match('/__open'); if(!r) return;
-  await c.delete('/__open'); const q=new URL(await r.text(),location.href).searchParams; if(q.get('t')){ openTourn=q.get('t'); openWhat=q.get('v'); } }catch(e){} }
+async function takeOpenNote(){ try{ if(!('caches' in window)) return false; const c=await caches.open('ml-open'), r=await c.match('/__open'); if(!r) return false;
+  await c.delete('/__open'); const q=new URL(await r.text(),location.href).searchParams; if(q.get('t')){ openTourn=q.get('t'); openWhat=q.get('v'); return true; } }catch(e){} return false; }
+// On iPhone the app comes to the front BEFORE the tapped alert has written its note, so keep looking for a few seconds
+function watchOpenNote(){ [400,1000,2000,3500,6000].forEach(ms=>setTimeout(async()=>{ if(await takeOpenNote()) refresh(); },ms)); }
 async function refresh(){ if(!slug) return goHome();
   await takeOpenNote();
   const {data:d,error}=await sb.rpc('golfer_data',{s:slug});
