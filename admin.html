@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204154951';</script>
+<script>window.APP_VERSION='20261204161137';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -234,7 +234,7 @@ function weekPlayers(){
   const w=db.week, c=getCourse(w.courseId);
   return Object.keys(w.players).map(id=>{const g=golfer(id); if(!g) return null;
     const wp=w.players[id], calc=courseHcp(g.index,c), over=wp.ch!=null&&wp.ch!=='';
-    return {id,name:g.name,index:g.index,ch:over?+wp.ch:calc,chCalc:calc,chOverride:over,skins:!!wp.skins};}).filter(Boolean);
+    return {id,name:g.name,index:g.index,ch:over?+wp.ch:calc,chCalc:calc,chOverride:over,skins:!!wp.skins,paid:!!wp.paid};}).filter(Boolean);
 }
 const MAX_FLIGHTS=4;   // the league never uses more than 4 flights
 function flightCount(n){ return n<10?1:Math.min(MAX_FLIGHTS,Math.floor(n/10)); }
@@ -470,7 +470,7 @@ function rCheckin(){
   const sizes=n?makeFlights(ps).map(f=>f.length).join(' / '):'';
   return `
   <div class="card"><div class="row">
-    <div><label>League night</label><input type="date" value="${w.date}" onchange="db.week.date=this.value;save();render()"></div>
+    <div><label>League night</label><input type="date" value="${w.date}" onchange="db.week.date=this.value;save();render();syncSignups()"></div>
     <div style="align-self:center;font-size:1.25rem;font-weight:800;padding-top:18px">${fmtDate(w.date)}</div>
     <div><label>Course</label><select onchange="db.week.courseId=this.value;save();render()">${db.courses.map(c=>`<option value="${c.id}" ${c.id===w.courseId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
     <div style="flex:1"></div>
@@ -484,9 +484,10 @@ function rCheckin(){
   <input id="search" style="width:100%" placeholder="🔍  Type a name to find a golfer…" value="${esc(state.search)}" oninput="state.search=this.value;drawGrid()">
   <div id="grid" class="namegrid">${gridHTML()}</div>
   <h2>Playing this week (${n})</h2>
-  ${n?`<div class="card"><table><tr><th>Name</th><th class="num">Index</th><th class="num" title="Leave blank to use the handicap">Strokes this week</th><th>Skins</th><th></th></tr>
+  ${n?`<div class="card"><table><tr><th>Name</th><th class="num">Index</th><th class="num" title="Leave blank to use the handicap">Strokes this week</th><th>Skins</th><th>Paid</th><th></th></tr>
   ${[...ps].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="num">${showIndex(p.index)}</td><td class="num"><input inputmode="decimal" style="width:90px;text-align:center;min-height:44px;padding:6px;${p.chOverride?'border-color:var(--gold);font-weight:700':''}" value="${p.chOverride?showStrokes(p.ch):''}" placeholder="${showStrokes(p.chCalc)}" title="Strokes this week. Leave blank to use the handicap." onchange="setStrokes('${p.id}',this.value)"></td>
     <td><button class="btn small ${p.skins?'':'ghost'}" onclick="toggleSkins('${p.id}')">${p.skins?'✓ In skins':'Not in skins'}</button></td>
+    <td><button class="btn small ${p.paid?'':'ghost'}" onclick="togglePaid('${p.id}')">${p.paid?'✓ Paid':'Not paid'}</button></td>
     <td><button class="btn small danger" onclick="togglePlay('${p.id}')">Remove</button></td></tr>`).join('')}</table></div>`:'<p class="muted">Nobody checked in yet.</p>'}
   `;
 }
@@ -500,13 +501,43 @@ function drawGrid(){ document.getElementById('grid').innerHTML=gridHTML(); }
 function togglePlay(id){ const w=db.week;
   if(!w.players[id]){ const g=golfer(id), miss=playMissing(g);
     if(miss.length) return alert(`${g.name} can't be checked in: ${miss[0]==='not in the Course Directory'?'he is not in the Course Directory':'missing '+miss.join(', ')+' in the Course Directory'}.\n\nUpdate the master list (Settings → Course Directory → Load Newer Spreadsheet), or turn this rule off in Settings → Who can play.`); }
-  if(w.players[id]) delete w.players[id]; else w.players[id]={skins:true}; save(); render(); const s=document.getElementById('search'); if(s&&state.search){s.focus();} }
+  if(w.players[id]){ delete w.players[id]; sgDel(id); } else { w.players[id]={skins:true}; sgPut(id); } save(); render(); const s=document.getElementById('search'); if(s&&state.search){s.focus();} }
 const showStrokes=n=>n<0?'+'+num1(-n):num1(n);
 // Strokes for this week only (e.g. the course handicap from the pro shop). Blank = worked out from the handicap.
 function setStrokes(id,v){ v=String(v).trim(); const wp=db.week.players[id];
   if(v===''){ delete wp.ch; } else { const n=parseIndex(v); if(n==null) return alert('Please type a number of strokes, like 12 or 12.4 (or +2 for a plus handicap).'); wp.ch=db.settings.hcpMethod==='course'?Math.round(n):r1(n); }
   db.week.flightsKey=''; save(); render(); }
-function toggleSkins(id){ db.week.players[id].skins=!db.week.players[id].skins; save(); render(); }
+function toggleSkins(id){ db.week.players[id].skins=!db.week.players[id].skins; sgPut(id); save(); render(); }
+function togglePaid(id){ db.week.players[id].paid=!db.week.players[id].paid; sgPut(id); save(); render(); }
+/* ---------- Pro shop sign-ups for the league night (table league_signups), kept in sync both ways ---------- */
+async function sgPut(id){ const w=db.week, wp=w.players[id]; if(!wp||!w.date) return;
+  const {error}=await sb.from('league_signups').upsert({league_id:league.id,week_date:w.date,golfer_id:id,data:{skins:!!wp.skins,paid:!!wp.paid,by:'admin'},updated_at:new Date().toISOString()});
+  if(error) console.error(error); }
+async function sgDel(id){ const w=db.week; if(!w.date) return;
+  const {error}=await sb.from('league_signups').delete().eq('league_id',league.id).eq('week_date',w.date).eq('golfer_id',id); if(error) console.error(error); }
+let sgBusy=false;
+async function syncSignups(){ if(!league||!db||!db.week||!db.week.date||sgBusy) return; sgBusy=true;
+  try{ const d=db.week.date;
+    const {data:rows,error}=await sb.from('league_signups').select('golfer_id,data').eq('league_id',league.id).eq('week_date',d);
+    if(error||!db.week||db.week.date!==d) return;
+    const w=db.week; let changed=false;
+    if(w.sgSeed!==d){   // first time for this night: golfers already checked in here go into the table too
+      const have=new Set(rows.map(r=>r.golfer_id));
+      const add=Object.keys(w.players).filter(id=>!have.has(id)).map(id=>({league_id:league.id,week_date:d,golfer_id:id,data:{skins:!!w.players[id].skins,paid:!!w.players[id].paid,by:'admin'}}));
+      if(add.length){ const {error:e2}=await sb.from('league_signups').upsert(add); if(e2) return; add.forEach(x=>rows.push({golfer_id:x.golfer_id,data:x.data})); }
+      w.sgSeed=d; changed=true; }
+    const byId=new Map(rows.map(r=>[r.golfer_id,r.data||{}]));
+    for(const [id,dt] of byId){ if(!golfer(id)) continue; const wp=w.players[id], sk=dt.skins!==false, pd=!!dt.paid;
+      if(!wp){ w.players[id]={skins:sk,paid:pd}; changed=true; }
+      else if(!!wp.skins!==sk||!!wp.paid!==pd){ wp.skins=sk; wp.paid=pd; changed=true; } }
+    for(const id of Object.keys(w.players)) if(!byId.has(id)){
+      if(((w.scores||{})[id]||[]).some(v=>+v>0)) sgPut(id);   // already has scores: keep him (put him back in the table)
+      else { delete w.players[id]; changed=true; } }
+    if(changed){ save(); const a=document.activeElement, typing=a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='search';
+      if(state.area==='league'&&['checkin','flights'].includes(state.tab)&&!typing){ const y=window.scrollY; render(); window.scrollTo(0,y); } }
+  }catch(e){ console.error(e); } finally{ sgBusy=false; } }
+setInterval(()=>{ if(league&&!document.hidden) syncSignups(); },15000);
+window.addEventListener('focus',()=>{ if(league) syncSignups(); });
 function clearWeekConfirm(){
   const hasScores=Object.values(db.week.scores).some(a=>a&&a.some(v=>v));
   const n=Object.keys(db.week.players).length;
@@ -1260,7 +1291,7 @@ async function openLeague(l){
   if(!db.week.courseId && db.courses.length) db.week.courseId=db.courses[0].id;
   if(fresh){ await flush(); state.tab='settings'; } else { setStatus('✓ Saved','ok'); syncRoster(); }
   if(!fresh) state.area='home';
-  loadDir();
+  loadDir(); syncSignups();
   document.getElementById('nav').style.display='';
   document.getElementById('qBtn').style.display='';
   render();
@@ -1280,6 +1311,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204154951"></script>
+<script src="tournament.js?v=20261204161137"></script>
 </body>
 </html>
