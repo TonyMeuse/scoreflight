@@ -46,22 +46,24 @@ const DRAW={ ctx:null };   // the draw being edited on screen (a tournament roun
   #tprint .ts-n{color:#888;font-size:.8em;width:1em}
   #tprint .ts-nm{flex:1;font-weight:600}
   #tprint .ts-empty .ts-n{color:#ccc}
-  /* printed standings */
+  /* printed standings (compact) */
   #tprint.results{width:7.6in;max-width:100%}
   @media print{ #tprint.results{width:auto} }
-  #tprint.results h1{font-size:22px;margin:0 0 2px;padding-bottom:6px;border-bottom:3px solid #1f6b3a;white-space:nowrap;overflow:hidden}
-  #tprint .rp-sub{font-size:13px;color:#555;margin:4px 0 10px}
-  #tprint .rp-block{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid;margin-bottom:14px}
-  #tprint.results h2{font-size:17px;margin:12px 0 6px;padding:4px 8px;background:#e3efe6;border-left:4px solid #1f6b3a;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  #tprint.results h2 span{font-size:12px;font-weight:600;color:#555;margin-left:6px}
-  #tprint.results table{width:100%;table-layout:fixed;border-collapse:collapse;margin:0 0 8px}
-  #tprint.results th,#tprint.results td{font-size:12px;padding:3px 6px;border-bottom:1px solid #ddd;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #tprint.results th{font-size:10.5px;text-transform:uppercase;color:#555;border-bottom:1.5px solid #333}
+  #tprint.results h1{font-size:20px;margin:0;padding-bottom:4px;border-bottom:2px solid #1f6b3a;white-space:nowrap;overflow:hidden}
+  #tprint .rp-sub{font-size:10.5px;color:#555;margin:3px 0 6px}
+  #tprint .rp-o{font-size:11px;margin:0 0 6px;line-height:1.45}
+  #tprint .rp-cols{column-count:2;column-gap:16px}
+  #tprint .rp-block{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid;margin-bottom:8px}
+  #tprint.results h2{font-size:13px;margin:0 0 2px;padding:2px 6px;background:#e3efe6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #tprint.results h3{font-size:11px;margin:4px 0 2px}
+  #tprint.results p{font-size:10px;margin:2px 0}
+  #tprint.results table{width:100%;table-layout:fixed;border-collapse:collapse;margin:0}
+  #tprint.results th,#tprint.results td{font-size:10.5px;padding:1px 4px;border-bottom:1px solid #e2e2e2;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #tprint.results th{font-size:9px;text-transform:uppercase;color:#555;border-bottom:1px solid #333}
   #tprint.results .n{text-align:right}
-  #tprint .rp-win{border:1.5px solid #c99a2e;background:#fbf3df;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  #tprint .rp-win th{background:#c99a2e;color:#fff;border:0}
-  #tprint .rp-win td{border-bottom:1px solid #ecdcb2}
+  #tprint.results tr.w td{background:#fbf3df;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #tprint.results .card{border:0;padding:0;margin:0}
+  #tprint.results > h2{margin-top:8px}
   #tprint .ts-foot{font-size:11px;color:#777;margin-top:8px;text-align:right}
   @media print{ #tprint{padding:0.45in 0.45in 0.3in} }`;
   document.head.appendChild(st);
@@ -877,27 +879,27 @@ function tMoneyHTML(R){ const s=T.d.settings; const list=Object.values(R.payouts
   return `<h2>Money</h2><div class="card"><table><tr><th>Golfer</th>${s.purse?'<th class="num">Prizes</th>':''}${fsOn?'<th class="num">Flight skins</th>':''}${s.par3Skins&&s.skinsMoney?'<th class="num">Par 3 skins</th>':''}<th class="num">Total</th></tr>
     ${list.map(p=>`<tr><td><b>${esc(p.name)}</b></td>${s.purse?`<td class="num">${p.prize?money(p.prize):''}</td>`:''}${fsOn?`<td class="num">${p.skins?money(p.skins):''}</td>`:''}${s.par3Skins&&s.skinsMoney?`<td class="num">${p.par3?money(p.par3):''}</td>`:''}<td class="num money"><b>${money(p.total)}</b></td></tr>`).join('')}</table></div>`; }
 function tSetPrize(fi,cat,place,v){ const p=T.d.prizes; p[fi]=p[fi]||{}; p[fi][cat]=p[fi][cat]||{}; p[fi][cat][place]=v.trim(); tSave(); }
-// Printed standings: for each flight, the prize winners first (in prize order), then every golfer in finishing order.
-// Every table has the same columns and widths, and a flight never splits across two pages.
+// Printed standings, compact: flights two side by side; one table per flight in finishing order,
+// prize winners highlighted in their row. Same columns in every flight; a flight never splits across pages.
 function tPrintResults(upto){ const R=tResults(upto), s=T.d.settings, many=upto>1, net=s.mode!=='gross', gross=s.mode!=='net';
-  const basis=s.mode==='gross'?'totG':'totN', score=(a)=>a.cat==='Net'?num1(a.score):a.score;
-  const prizeOrder=(x,y)=>x.placeNum-y.placeNum||(x.cat==='Gross'?-1:1);
-  const winners=(aw,title)=>aw.length?`<table class="rp-win"><colgroup><col style="width:22%"><col><col style="width:12%"><col style="width:30%"></colgroup>
-      ${title?`<tr><th colspan="4">${title}</th></tr>`:''}
-      ${[...aw].sort(prizeOrder).map(a=>`<tr><td><b>${a.place} ${a.cat}</b></td><td><b>${esc(a.name)}</b></td><td class="n"><b>${score(a)}</b></td>
-        <td>${s.purse&&a.amount?money(a.amount):''}${a.prize?(s.purse&&a.amount?' · ':'')+'🎁 '+esc(a.prize):''}</td></tr>`).join('')}</table>`:'';
-  const cols=`<colgroup><col style="width:7%"><col>${many?Array.from({length:upto},()=>'<col style="width:8%">').join(''):''}${gross?'<col style="width:10%">':''}${net?'<col style="width:10%">':''}</colgroup>`;
-  const field=f=>{ const rows=[...f.rows].sort((a,b)=>(b.done-a.done)||((a[basis]??1e9)-(b[basis]??1e9))||((a.totG??1e9)-(b.totG??1e9))||a.name.localeCompare(b.name));
+  const basis=s.mode==='gross'?'totG':'totN', short=a=>a.place+' '+(a.cat==='Gross'?'G':'N')+(s.purse&&a.amount?' '+money(a.amount):'');
+  const cols=`<colgroup><col style="width:9%"><col>${many?Array.from({length:upto},()=>'<col style="width:8%">').join(''):''}${gross?'<col style="width:14%">':''}${net?'<col style="width:12%">':''}<col style="width:${s.purse?24:15}%"></colgroup>`;
+  const table=(f)=>{ const aw=Object.fromEntries(f.awards.map(a=>[a.id,a]));
+    const rows=[...f.rows].sort((a,b)=>(b.done-a.done)||((a[basis]??1e9)-(b[basis]??1e9))||((a.totG??1e9)-(b.totG??1e9))||a.name.localeCompare(b.name));
     let pos=0, last=null; const P=rows.map((r,i)=>{ const v=r.complete?r[basis]:null; if(v==null) return '—'; if(v!==last){ pos=i+1; last=v; } return pos; });
-    const tie=P.map((p,i)=>p!=='—'&&(P[i-1]===p||P[i+1]===p)?'T'+p:p);
-    return `<table class="rp-field">${cols}<tr><th>Pos</th><th>Golfer</th>${many?Array.from({length:upto},(_,i)=>`<th class="n">R${i+1}</th>`).join(''):''}${gross?'<th class="n">Gross</th>':''}${net?'<th class="n">Net</th>':''}</tr>
-      ${rows.map((r,i)=>`<tr><td>${tie[i]}</td><td>${esc(r.name)}</td>${many?r.rounds.map(x=>`<td class="n">${x?x.gross:'—'}</td>`).join(''):''}
-        ${gross?`<td class="n"><b>${r.complete?r.totG:'—'}</b></td>`:''}${net?`<td class="n"><b>${r.complete?num1(r.totN):'—'}</b></td>`:''}</tr>`).join('')}</table>`; };
-  const html=`<div class="rp-sub">${{gross:'Gross',net:'Net',both:'Gross & Net'}[s.mode]} · ${R.flights.reduce((n,f)=>n+f.rows.length,0)} golfers${s.rounds>1?` · ${upto===s.rounds?'final':'after round '+upto+' of '+s.rounds}`:''}</div>
-    ${(R.overall||[]).filter(o=>o.awards.length).map(o=>`<div class="rp-block"><h2>🏆 ${esc(o.name)}</h2>${winners(o.awards)}</div>`).join('')}
-    ${R.flights.map(f=>`<div class="rp-block"><h2>${esc(f.name)} <span>${f.rows.length} golfers</span></h2>${winners(f.awards,'Prize winners')}${field(f)}${tFlightSkinsHTML(f)}</div>`).join('')}
-    <div class="rp-block">${tPar3HTML(R)}</div>${tMoneyHTML(R)}`;
-  tPrint(`${T.d.name} ${T.d.year||''} – ${upto===s.rounds?'Final Results':'After Round '+upto}`,html,'results',el=>{ const h1=el.querySelector('h1'); if(!h1) return; let f=22; h1.style.fontSize=f+'px'; while(h1.scrollWidth>h1.clientWidth&&f>12){ f-=0.5; h1.style.fontSize=f+'px'; } }); }
+    const lab=P.map((p,i)=>p!=='—'&&(P[i-1]===p||P[i+1]===p)?'T'+p:p);
+    return `<table>${cols}<tr><th>Pos</th><th>Golfer</th>${many?Array.from({length:upto},(_,i)=>`<th class="n">R${i+1}</th>`).join(''):''}${gross?'<th class="n">Gross</th>':''}${net?'<th class="n">Net</th>':''}<th>Prize</th></tr>
+      ${rows.map((r,i)=>{ const a=aw[r.id]; return `<tr${a?' class="w"':''}><td>${lab[i]}</td><td>${esc(r.name)}</td>${many?r.rounds.map(x=>`<td class="n">${x?x.gross:'—'}</td>`).join(''):''}
+        ${gross?`<td class="n">${r.complete?r.totG:'—'}</td>`:''}${net?`<td class="n">${r.complete?num1(r.totN):'—'}</td>`:''}<td>${a?short(a):''}</td></tr>`; }).join('')}</table>`; };
+  const overall=(R.overall||[]).filter(o=>o.awards.length).map(o=>`<div class="rp-o"><b>🏆 ${esc(o.name)}:</b> ${[...o.awards].sort((x,y)=>x.placeNum-y.placeNum||(x.cat==='Gross'?-1:1))
+      .map(a=>`${a.place} ${a.cat} <b>${esc(a.name)}</b> ${a.cat==='Net'?num1(a.score):a.score}`).join(' · ')}</div>`).join('');
+  // donated prizes typed on the Results page, listed once at the end (instead of in every row)
+  const given=[...(R.overall||[]).flatMap(o=>o.awards.map(a=>({f:o.name,a}))),...R.flights.flatMap(f=>f.awards.map(a=>({f:f.name,a})))].filter(x=>x.a.prize);
+  const html=`<div class="rp-sub">${{gross:'Gross',net:'Net',both:'Gross & Net'}[s.mode]} · ${R.flights.reduce((n,f)=>n+f.rows.length,0)} golfers · Pos by ${basis==='totG'?'gross':'net'} · G = gross, N = net</div>${overall}
+    <div class="rp-cols">${R.flights.map(f=>`<div class="rp-block"><h2>${esc(f.name)}</h2>${table(f)}${tFlightSkinsHTML(f)}</div>`).join('')}</div>
+    ${given.length?`<div class="rp-o"><b>🎁 Prizes:</b> ${given.map(x=>`${esc(x.f)} ${x.a.place} ${x.a.cat}: ${esc(x.a.name)} – ${esc(x.a.prize)}`).join(' · ')}</div>`:''}
+    ${tPar3HTML(R)}${tMoneyHTML(R)}`;
+  tPrint(`${T.d.name} ${T.d.year||''} – ${upto===s.rounds?'Final Results':'After Round '+upto}`,html,'results',el=>{ const h1=el.querySelector('h1'); if(!h1) return; let f=20; h1.style.fontSize=f+'px'; while(h1.scrollWidth>h1.clientWidth&&f>12){ f-=0.5; h1.style.fontSize=f+'px'; } }); }
 
 /* ---------- publish to the golfer app (names, tee times, scores totals; never hole-by-hole) ---------- */
 function tPublicCopy(){
