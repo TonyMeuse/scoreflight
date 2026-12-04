@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204175826';</script>
+<script>window.APP_VERSION='20261204180729';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -81,6 +81,7 @@
   @media print{ .flights{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));max-width:none} }   /* printed: side by side, fewer pages */
   .flight h3{display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;margin-bottom:0}
   .flight h3 > span{white-space:nowrap}
+  .gname{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
   .flight h3 .arr{display:inline-block;width:1.3em;color:var(--green);transition:transform .15s}
   .flight.closed h3 .arr{transform:rotate(-90deg)}
   .flight .fl-body{margin-top:10px}
@@ -164,10 +165,10 @@
 /* ======================= DATA ======================= */
 const KEY = 'mensLeague.v1';
 const TABS = [
-  ['checkin','1. Check-In'],['flights','2. Flights'],['scores','3. Scores'],['results','4. Results'],
+  ['flights','1. Flights'],['scores','2. Scores'],['results','3. Results'],
   ['roster','Roster'],['history','History'],['settings','Settings']
 ];
-let db, state = {area:'league', tab:'checkin', search:'', scoreId:null, editCourse:null, viewWeek:null, dir:{q:'',g:'',club:'',r:''}};
+let db, state = {area:'league', tab:'flights', search:'', scoreId:null, editCourse:null, viewWeek:null, dir:{q:'',g:'',club:'',r:''}};
 
 function todayStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
@@ -569,28 +570,67 @@ async function syncSignups(){ if(!league||!db||!db.week||!db.week.date||sgBusy) 
       if(((w.scores||{})[id]||[]).some(v=>+v>0)) sgPut(id);   // already has scores: keep him (put him back in the table)
       else { delete w.players[id]; changed=true; } }
     if(changed){ save(); const a=document.activeElement, typing=a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='search';
-      if(state.area==='league'&&['checkin','flights'].includes(state.tab)&&!typing){ const y=window.scrollY; render(); window.scrollTo(0,y); } }
+      if(state.area==='league'&&['flights'].includes(state.tab)&&!typing){ const y=window.scrollY; render(); window.scrollTo(0,y); } }
   }catch(e){ console.error(e); } finally{ sgBusy=false; } }
 setInterval(()=>{ if(league&&!document.hidden) syncSignups(); },15000);
 window.addEventListener('focus',()=>{ if(league) syncSignups(); });
 function clearWeekConfirm(){
   const hasScores=Object.values(db.week.scores).some(a=>a&&a.some(v=>v));
   const n=Object.keys(db.week.players).length;
-  if(!confirm(`Clear this week?\n\nThis removes all ${n} golfer${n===1?'':'s'} from Check-In`+(hasScores?' and ERASES all the scores entered this week (they have not been published).':'.')+`\n\nThis cannot be undone.`)) return;
+  if(!confirm(`Clear this week?\n\nThis removes all ${n} golfer${n===1?'':'s'} from tonight`+(hasScores?' and ERASES all the scores entered this week (they have not been published).':'.')+`\n\nThis cannot be undone.`)) return;
   const keepDate=db.week.date; db.week=newWeek(db.week.courseId||(db.courses[0]||{}).id); db.week.date=keepDate; state.scoreId=null; save(); render();
-  alert('This week has been cleared. Check-In is empty.');
+  alert('This week has been cleared. Nobody is playing yet.');
 }
 
 /* ======================= FLIGHTS ======================= */
+// Top of Flights: the league night (date, course), counts, and adding a golfer by hand (the pro shop usually signs them up)
+function nightHeadHTML(){ const w=db.week, ps=weekPlayers();
+  return `<div class="card noprint"><div class="row" style="align-items:flex-end;gap:18px">
+      <div><label>League night</label><input type="date" value="${w.date}" onchange="db.week.date=this.value;save();render();syncSignups()"></div>
+      <div><label>Course</label><select onchange="db.week.courseId=this.value;db.week.flightsKey='';save();render()">${db.courses.map(c=>`<option value="${c.id}" ${c.id===w.courseId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div style="flex:1"></div>
+      <div class="stat"><span class="muted">Playing</span><b>${ps.length}</b></div>
+      <div class="stat"><span class="muted">Paid</span><b>${ps.filter(p=>p.paid).length}</b></div>
+      <div class="stat" style="margin-right:0"><span class="muted">In skins</span><b>${ps.filter(p=>p.skins).length}</b></div></div>
+    <div style="margin-top:14px;max-width:460px"><label>+ Add a golfer <span class="muted" style="font-weight:400">(the pro shop usually does this)</span></label>
+      <input id="search" type="search" style="width:100%" placeholder="🔍 Type a name from the roster…" value="${esc(state.search)}" oninput="state.search=this.value;drawAdd()" autocomplete="off" data-form-type="other" data-1p-ignore data-lpignore="true">
+      <div id="addres">${addResHTML()}</div></div></div>`; }
+function addResHTML(){ const q=state.search.trim().toLowerCase(); if(q.length<2) return '';
+  const list=db.golfers.filter(g=>g.active!==false&&!db.week.players[g.id]&&g.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,8);
+  return list.map(g=>{ const m=playMissing(g);
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${esc(g.name)}</b> <span class="muted">${showIndex(g.index)}</span></span>
+      ${m.length?`<span class="pill no">Missing ${esc(m.join(', '))}</span>`:`<button class="btn small" onclick="addTonight('${g.id}')">Add</button>`}</div>`; }).join('')
+    ||'<p class="muted" style="margin:6px 0 0">No one on the roster matches (or he is already playing).</p>'; }
+function drawAdd(){ const e=document.getElementById('addres'); if(e) e.innerHTML=addResHTML(); }
+function addTonight(id){ state.search=''; togglePlay(id); }
+// Popup for one golfer playing tonight: Paid, Skins, Strokes this week, Remove
+function golferPop(id){ const p=weekPlayers().find(x=>x.id===id), wp=db.week.players[id]; if(!p||!wp) return;
+  const old=document.getElementById('gPop'); if(old) old.remove();
+  const o=document.createElement('div'); o.id='gPop';
+  o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px';
+  o.onclick=e=>{ if(e.target===o) o.remove(); };
+  const seg2=(on,a,b,fa,fb)=>`<div class="seg"><button class="${on?'on':''}" onclick="${fa}">${a}</button><button class="${on?'':'on'}" onclick="${fb}">${b}</button></div>`;
+  o.innerHTML=`<div class="card" style="max-width:460px;width:100%;margin:0">
+    <h2 style="margin-top:0">${esc(p.name)}</h2><p class="muted" style="margin-top:-6px">Handicap index ${showIndex(p.index)} · ${showStrokes(p.ch)} strokes tonight</p>
+    <label>Paid?</label>${seg2(p.paid,'✓ Paid','Not paid',`gpSet('${id}','paid',true)`,`gpSet('${id}','paid',false)`)}<br>
+    <label>Skins?</label>${seg2(p.skins,'In the skins','Out',`gpSet('${id}','skins',true)`,`gpSet('${id}','skins',false)`)}<br>
+    <label>Strokes this week <span class="muted" style="font-weight:400">(leave blank to use his handicap: ${showStrokes(p.chCalc)})</span></label>
+    <input inputmode="decimal" style="width:140px;text-align:center" value="${p.chOverride?esc(String(wp.ch)):''}" placeholder="${showStrokes(p.chCalc)}" onchange="setStrokes('${id}',this.value);golferPop('${id}')"><br><br>
+    <div style="display:flex;gap:10px"><button class="btn danger" style="flex:1" onclick="gpRemove('${id}')">Remove from tonight</button>
+      <button class="btn" style="flex:1" onclick="document.getElementById('gPop').remove()">Done</button></div></div>`;
+  document.body.appendChild(o); }
+function gpRemove(id){ const g=golfer(id); if(!confirm('Remove '+(g?g.name:'this golfer')+' from tonight?')) return; const e=document.getElementById('gPop'); if(e) e.remove(); togglePlay(id); }
+function gpSet(id,k,v){ const wp=db.week.players[id]; if(!wp||!!wp[k]===v) return golferPop(id); if(k==='paid') togglePaid(id); else toggleSkins(id); golferPop(id); }
 function rFlights(){
   if(!db.courses.length) return needCourse();
-  const ps=weekPlayers(); if(!ps.length) return `<div class="card empty">Nobody is checked in yet.<br><br><button class="btn big" onclick="go('checkin')">Go to Check-In</button></div>`;
+  const ps=weekPlayers(); if(!ps.length) return nightHeadHTML()+`<div class="card empty">Nobody is playing yet.<br><span class="muted">The pro shop signs golfers up for this night, or add one above.</span></div>`;
   const P=Object.fromEntries(ps.map(p=>[p.id,p])), fl=ensureFlights();
-  return `<div class="row noprint" style="margin-bottom:16px"><p class="muted" style="flex:1;margin:0">Flights are made by handicap, lowest in Flight A. Use ▲ ▼ to move a golfer to another flight.</p>
+  return nightHeadHTML()+`<div class="row noprint" style="margin-bottom:16px"><p class="muted" style="flex:1;margin:0">Flights are made by handicap, lowest in Flight A. Use ▲ ▼ to move a golfer to another flight. Click a name for Paid, Skins, Strokes or to remove him.</p>
     <button class="btn ghost" onclick="if(confirm('Re-make flights by handicap? Any manual moves will be undone.')){ensureFlights(true);render()}">Re-make Flights</button>
     <button class="btn" onclick="window.print()">Print</button></div>
   <div class="flights">${fl.map((ids,fi)=>`<div class="card flight${flCls('L'+fi)}">${flHead('L'+fi,'Flight '+String.fromCharCode(65+fi),ids.length)}<div class="fl-body">
-    ${ids.map(id=>P[id]).filter(Boolean).sort((a,b)=>a.ch-b.ch).map(p=>`<div class="fl-row"><span class="nm">${esc(p.name)}</span><span class="muted">${showStrokes(p.ch)}</span>
+    ${ids.map(id=>P[id]).filter(Boolean).sort((a,b)=>a.ch-b.ch).map(p=>`<div class="fl-row"><span class="nm"><a href="javascript:void 0" class="gname" onclick="golferPop('${p.id}')">${esc(p.name)}</a>
+        <span class="noprint">${p.paid?'':'<span class="pill no" style="font-size:.75rem">Not paid</span>'} ${p.skins?'<span class="pill" style="font-size:.75rem">Skins</span>':''}</span></span><span class="muted">${p.chOverride?'<b title="Strokes typed for this week">':''}${showStrokes(p.ch)}${p.chOverride?'</b>':''}</span>
       <span class="noprint">${fi>0?`<button class="btn small ghost" onclick="moveFlight('${p.id}',${fi},-1)">▲</button>`:''}${fi<fl.length-1?` <button class="btn small ghost" onclick="moveFlight('${p.id}',${fi},1)">▼</button>`:''}</span></div>`).join('')}
   </div></div>`).join('')}</div>`+(db.settings.leagueDraw?leagueDrawHTML(ps):'');
 }
@@ -620,7 +660,7 @@ function moveFlight(id,fi,d){ const f=db.week.flights; f[fi]=f[fi].filter(x=>x!=
 /* ======================= SCORES ======================= */
 function rScores(){
   const c=getCourse(db.week.courseId); if(!c) return needCourse();
-  const ps=weekPlayers(); if(!ps.length) return `<div class="card empty">Nobody is checked in yet.<br><br><button class="btn big" onclick="go('checkin')">Go to Check-In</button></div>`;
+  const ps=weekPlayers(); if(!ps.length) return `<div class="card empty">Nobody is playing yet.<br><br><button class="btn big" onclick="go('flights')">Go to Flights</button></div>`;
   const P=Object.fromEntries(ps.map(p=>[p.id,p])), fl=ensureFlights();
   const order=fl.flatMap(ids=>ids.filter(id=>P[id]).sort((a,b)=>P[a].name.localeCompare(P[b].name)));
   if(!state.scoreId || !P[state.scoreId]) state.scoreId=order[0];
@@ -668,7 +708,7 @@ function focusFirstEmpty(){ const ins=[...document.querySelectorAll('.card-grid 
 function rResults(){
   if(state.viewWeek){ const wk=db.history.find(h=>h.id===state.viewWeek); if(wk) return `<div class="row noprint" style="margin-bottom:16px"><button class="btn ghost" onclick="state.viewWeek=null;state.tab='history';render()">◀ Back to History</button><div style="flex:1"></div><button class="btn" onclick="window.print()">Print</button></div>`+resultsHTML(wk.results); }
   if(!getCourse(db.week.courseId)) return needCourse();
-  if(!weekPlayers().length) return `<div class="card empty">Nobody is checked in yet.</div>`;
+  if(!weekPlayers().length) return `<div class="card empty">Nobody is playing yet.</div>`;
   const res=computeResults();
   return `<div class="row noprint" style="margin-bottom:16px"><div style="flex:1"></div>
     <button class="btn ghost big" onclick="window.print()">🖨 Print Results</button>
@@ -761,7 +801,7 @@ async function publishWeek(){
   const next=nextLeagueDate();
   db.week=newWeek(db.week.courseId); db.week.date=next; state.scoreId=null; save();
   go('history');
-  alert(msg+`\n\nThe next league night (${fmtDate(next)}) is ready on Check-In.`);
+  alert(msg+`\n\nThe next league night (${fmtDate(next)}) is ready on Flights.`);
 }
 function nextLeagueDate(){
   const last=sortedHistory().map(h=>h.date).pop()||db.week.date;
@@ -911,9 +951,9 @@ function rSettings(){
     <br><label>Percentage for each place (must add up to 100)</label><div class="row">
     ${s.pct[s.places].map((p,i)=>`<div><label>${ordinal(i+1)} place %</label><input type="number" min="0" max="100" value="${p}" style="width:130px" onchange="setPct(${i},this.value)"></div>`).join('')}
     <div style="padding-bottom:14px">${(()=>{const t=s.pct[s.places].reduce((a,b)=>a+(+b||0),0);return t===100?'<span class="pill yes">Total 100% ✓</span>':`<span class="pill no" style="background:var(--red-light);color:var(--red)">Total ${t}% — should be 100%</span>`})()}</div></div></div>
-  <h2>Who can play</h2><div class="card"><label>Golfers need an email, a Golf Canada # and a handicap index in the Course Directory to be checked in</label>
+  <h2>Who can play</h2><div class="card"><label>Golfers need an email, a Golf Canada # and a handicap index in the Course Directory to play</label>
     <div class="seg">${[['on','Yes'],['off','No']].map(([k,l])=>`<button class="${(db.settings.requireInfo!==false?'on':'off')===k?'on':''}" onclick="db.settings.requireInfo=${k==='on'};save();render()">${l}</button>`).join('')}</div>
-    <p class="muted" style="margin-bottom:0">Golfers who are missing something are shown on Check-In and can't be checked in until the Course Directory is updated.</p></div>
+    <p class="muted" style="margin-bottom:0">Golfers who are missing something can't be signed up or added until the Course Directory is updated.</p></div>
   <h2>Draw &amp; tee times on league nights</h2><div class="card">
     <div class="seg">${[['off','Off – golfers pick their own group'],['on','On']].map(([k,l])=>`<button class="${(db.settings.leagueDraw?'on':'off')===k?'on':''}" onclick="db.settings.leagueDraw=${k==='on'};save();render()">${l}</button>`).join('')}</div>
     <p class="muted" style="margin-bottom:0">When on, the <b>2. Flights</b> page also makes the draw (groups and tee times) for the night.</p></div>
@@ -921,7 +961,7 @@ function rSettings(){
     <div class="row"><button class="btn big" onclick="backup()">⬇ Back Up Data</button>
     <label class="btn big ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--green);font-size:1.3rem">⬆ Restore From Backup<input type="file" accept=".json,application/json" style="display:none" onchange="restore(this)"></label></div></div>
   <h2>Clear this week</h2><div class="card"><p class="muted" style="margin-top:0">Not needed on a normal night: publishing the results starts the next week automatically.
-    Only use this if this week was set up wrong and you want to remove everyone from Check-In and erase this week's scores.</p>
+    Only use this if this week was set up wrong and you want to remove everyone from tonight and erase this week's scores.</p>
     <button class="btn danger" onclick="clearWeekConfirm()">Clear this week</button></div>
   <h2>Account</h2><div class="card"><p class="muted" style="margin-top:0">You are working on <b style="color:var(--ink)">${esc(league.name)}</b>.</p>
     <div class="row"><button class="btn big ghost" onclick="switchLeague()">Switch League / Create Another</button><button class="btn big danger" onclick="signOut()">Sign Out</button></div></div>`;
@@ -1015,7 +1055,7 @@ async function loadDir(){
   dirErr=false;
   const {data,error}=await sb.from('course_directory').select('data').eq('league_id',league.id).maybeSingle();
   if(error){ console.error(error); dirErr=true; } else { dir=data?data.data:null; dirMaps=null; fillGcn(); }
-  if(state.area==='league'&&['directory','checkin'].includes(state.tab)) render();
+  if(state.area==='league'&&['directory','flights'].includes(state.tab)) render();
 }
 // Quick lookups into the Course Directory, and the Golf Canada # of each roster golfer
 let dirMaps=null;
@@ -1220,7 +1260,7 @@ function signedOutLook(){
 function showStart(){
   signedOutLook();
   app().innerHTML=box(`<h2 style="margin-top:0">⛳ League Manager</h2>
-    <p class="muted">Check-in, flights, scores, payouts, and results on your golfers' phones.</p>
+    <p class="muted">Flights, scores, payouts, and results on your golfers' phones.</p>
     <button class="btn big" style="width:100%" onclick="showLogin()">Sign In</button><br><br>
     <button class="btn big ghost" style="width:100%" onclick="showCreate()">+ Create a New League</button><br><br>
     <button class="btn big ghost" style="width:100%" onclick="showTournamentPicker()">🏆 Open a Tournament (access code)</button>`);
@@ -1327,7 +1367,7 @@ async function createLeague(name){
 async function openLeague(l){
   if(dirty) await flush();
   league=l; lsSet('ml.lastLeague',l.id); dir=undefined; dirErr=false; dirMaps=null;
-  state={area:'league',tab:'checkin',search:'',scoreId:null,editCourse:null,viewWeek:null,dir:{q:'',g:'',club:'',r:''}};
+  state={area:'league',tab:'flights',search:'',scoreId:null,editCourse:null,viewWeek:null,dir:{q:'',g:'',club:'',r:''}};
   if(window.T){ T.view='list'; T.id=null; T.manager=false; }
   document.querySelector('header h1').textContent='⛳ '+l.name;
   document.title=l.name+' – Admin';
@@ -1358,6 +1398,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204175826"></script>
+<script src="tournament.js?v=20261204180729"></script>
 </body>
 </html>

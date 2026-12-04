@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204175826';</script>
+<script>window.APP_VERSION='20261204180729';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -138,7 +138,7 @@ async function showList(quiet){
 }
 
 /* ---------- men's league: sign golfers up for the next league night ---------- */
-// The night is the "League night" date on League Admin → Check-In. Sign-ups go in their own table; League Admin picks them up.
+// The night is the "League night" date on League Admin → Flights. Sign-ups go in their own table; League Admin picks them up.
 async function openLW(){ S.onList=false; S.t=null; S.lg=true; S.lq=''; S.lrq=''; S.lview='all'; S.lkeep=new Set(); S.llast=null;
   app().innerHTML='<div class="card muted">Opening…</div>'; if(!await loadLW()) return; if(!S.dir) loadDir(); renderLW(); window.scrollTo(0,0); }
 async function loadLW(){ let r; try{ r=await rpc('shop_league_week',{}); }catch(e){ return false; }
@@ -155,7 +155,7 @@ function lwMissing(g){ if(S.lw.requireInfo===false||!S.dir) return [];
 function renderLW(){ const lw=S.lw, sg=lwSigned(), list=[...sg.values()].map(x=>({...x,g:lwG(x.gid)})).filter(x=>x.g);
   header(); $('title').textContent='⛳ Men\'s League – '+fmtDate(lw.date);
   const nPaid=list.filter(x=>x.data.paid).length;
-  let h=`<p class="muted" style="margin-top:0">${lw.course?esc(lw.course)+' · ':''}League night ${fmtDate(lw.date)} (set by the league admin on Check-In)</p>
+  let h=`<p class="muted" style="margin-top:0">${lw.course?esc(lw.course)+' · ':''}League night ${fmtDate(lw.date)} (set by the league admin on Flights)</p>
     <div class="stats"><div class="stat">Signed up<b>${list.length}</b></div><div class="stat">Paid<b>${nPaid}</b></div><div class="stat">Not paid<b>${list.length-nPaid}</b></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn ghost small" onclick="lwAddTest(45)">🧪 Add 45 test golfers</button>${list.some(x=>x.data.test)?`<button class="btn ghost small" onclick="lwRemoveTest()">🗑 Remove test golfers (${list.filter(x=>x.data.test).length})</button>`:''}</div>
     <h2>Sign up a golfer</h2><div class="card"><input id="lq" name="lookup-lq" type="search" style="width:100%" placeholder="🔍  Search the league roster…" value="${esc(S.lq)}" oninput="S.lq=this.value;drawLWResults()" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-1p-ignore data-lpignore="true">
