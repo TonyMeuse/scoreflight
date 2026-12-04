@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204125743';</script>
+<script>window.APP_VERSION='20261204130035';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -171,7 +171,7 @@ function filterReg(){ const q=S.rq.trim().toLowerCase(); let n=0;
   const e=$('rqNone'); if(e){ e.textContent=q?'No registered golfer matches.':S.view==='unpaid'?'Everyone has paid.':'Nobody has paid yet.'; e.style.display=(q||S.view!=='all')&&!n?'':'none'; } }
 function openOnlyMatch(){ const v=[...document.querySelectorAll('tr[data-n]')].filter(tr=>tr.style.display!=='none'); if(v.length===1) payPop(v[0].dataset.id); }
 function table(list,isWait){ const sk=skinsOn(), mixed=(S.t.settings.gender||'mixed')==='mixed', all=roster();
-  return `<div class="card" style="overflow-x:auto"><datalist id="pnames">${all.map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist><table><tr><th>#</th><th>Golfer</th>${mixed?'<th>M/F</th>':''}<th>Index</th>${divsOn()?'<th>Division</th>':''}${sk?'<th>Skins</th>':''}<th>Paid</th><th>Plays with</th><th></th></tr>
+  return `<div class="card" style="overflow-x:auto"><datalist id="pnames">${[...all].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))).map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist><table><tr><th>#</th><th>Golfer</th>${mixed?'<th>M/F</th>':''}<th>Index</th>${divsOn()?'<th>Division</th>':''}${sk?'<th>Skins</th>':''}<th>Paid</th><th>Plays with</th><th></th></tr>
     ${list.map((p,i)=>`<tr data-id="${p.id}"${p.paid?' data-paid="1"':''} data-n="${esc(String(p.name||'').toLowerCase())}" class="${S.last===p.id?'new':''}"><td class="muted">${i+1}</td><td><b style="cursor:pointer;text-decoration:underline dotted" title="Mark paid" onclick="payPop('${p.id}')">${esc(p.name)}</b>${p.notOnMaster?' <span class="pill no">⚠ Not on master list</span>':''}${p.club?`<br><span class="muted" style="font-size:.85rem">${esc(p.club)}</span>`:''}</td>
       ${mixed?`<td>${gender(p.gender)||'?'}</td>`:''}<td>${showIndex(p.index)}</td>${divsOn()?`<td style="white-space:nowrap">${divNames(p)}</td>`:''}
       ${sk?`<td><label class="tick"><input type="checkbox" ${p.skins!==false?'checked':''} onchange="setP('${p.id}','skins',this.checked?null:false)"> In</label></td>`:''}

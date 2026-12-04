@@ -565,7 +565,7 @@ function tPlayersHTML(){
       <td><button class="btn small danger" onclick="tRemovePlayer('${p.id}')">Remove</button></td></tr>`;
   const head=`<tr><th>#</th><th>Name</th><th>${mixed?'M/F':'M/F'}</th><th>Index</th>${tDivsOn()?'<th>Division</th>':''}<th>Flight</th>${anySk?'<th>Skins</th>':''}<th>Paid</th><th>Plays with</th><th></th></tr>`;
   h+=`<div class="card"><p class="muted" style="margin-top:0">${T.d.flights?'Flights are set and stay the same for the whole tournament. To change them, go to Flights.':'Flights are made by handicap'+(mixed?' (women in their own Ladies flight)':'')+' and are set once round 1 scores are entered.'}</p>
-    <datalist id="tpnames">${roster.map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist>
+    <datalist id="tpnames">${[...roster].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))).map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist>
     <div style="overflow-x:auto"><table>${head}${field.map((p,i)=>row(p,i,false)).join('')}</table></div>
     <br><button class="btn ghost" onclick="tGo('flights')">See Flights ▶</button></div>`;
   if(wait.length) h+=`<h2>Waiting list (${wait.length})</h2><div class="card"><p class="muted" style="margin-top:0">The tournament is full (${s.maxPlayers} players). When someone is removed, the first one here moves in by himself.</p>
