@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204113448';</script>
+<script>window.APP_VERSION='20261204114935';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -357,8 +357,10 @@ function computeResults(){
 /* ======================= RENDER: SHELL ======================= */
 function render(){
   if(state.area==='tourn') return tRender();
+  if(state.area==='home') return rHome();
   document.querySelector('header h1').textContent='⛳ '+league.name;
-  document.getElementById('nav').innerHTML=`<span class="areas"><button class="area on" onclick="goArea('league')">⛳ ${esc(league.name)}</button><button class="area" onclick="tToList()">🏆 Tournaments</button></span>`
+  document.getElementById('nav').style.display='';
+  document.getElementById('nav').innerHTML=`<span class="areas"><button class="area" onclick="goArea('home')">🏠</button><button class="area on" onclick="goArea('league')">⛳ ${esc(league.name)}</button><button class="area" onclick="tToList()">🏆 Tournaments</button></span>`
     +TABS.map(([k,l])=>`<button class="${state.tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
   const c=getCourse(db.week.courseId);
   document.getElementById('hdrInfo').textContent=`${fmtDate(db.week.date)}${c?' · '+c.name:''} · ${Object.keys(db.week.players).length} playing`;
@@ -370,7 +372,17 @@ function render(){
   if(state.tab==='settings') sb.rpc('golfer_account_count',{lid:league.id}).then(({data})=>{ const e=document.getElementById('acctCount'); if(e&&data!=null) e.textContent=`${data} golfer${data===1?' has':'s have'} an account so far.`; });
 }
 function go(t){ state.tab=t; state.viewWeek=null; render(); window.scrollTo(0,0); }
-async function goArea(a){ if(a==='league'){ if(window.T&&T.dirty) await tFlush(); state.area='league'; T.view='list'; T.id=null; render(); window.scrollTo(0,0); } }
+async function goArea(a){ if(a==='league'||a==='home'){ if(window.T&&T.dirty) await tFlush(); state.area=a; T.view='list'; T.id=null; render(); window.scrollTo(0,0); } }
+// Start menu: two big choices
+function rHome(){
+  document.querySelector('header h1').textContent='⛳ League Manager';
+  document.getElementById('hdrInfo').textContent='';
+  document.getElementById('nav').style.display='none';
+  app().innerHTML=`<div style="max-width:520px;margin:30px auto;display:flex;flex-direction:column;gap:18px">
+    <h2 style="text-align:center;margin:0 0 6px">What would you like to open?</h2>
+    <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="tToList()">🏆 Tournaments</button>
+    <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="goArea('league')">⛳ ${esc(league.name)}</button></div>`;
+}
 function needCourse(){ return `<div class="card empty">First, add your course in <b>Settings</b>.<br><br><button class="btn big" onclick="go('settings')">Go to Settings</button></div>`; }
 
 /* ======================= CHECK-IN ======================= */
@@ -1165,6 +1177,7 @@ async function openLeague(l){
   if(fresh){ addTestGolfers(); db.testSeeded=true; }
   if(!db.week.courseId && db.courses.length) db.week.courseId=db.courses[0].id;
   if(fresh){ await flush(); state.tab='settings'; } else { setStatus('✓ Saved','ok'); syncRoster(); }
+  if(!fresh) state.area='home';
   loadDir();
   document.getElementById('nav').style.display='';
   render();
@@ -1181,6 +1194,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204113448"></script>
+<script src="tournament.js?v=20261204114935"></script>
 </body>
 </html>
