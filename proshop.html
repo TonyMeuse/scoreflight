@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204132504';</script>
+<script>window.APP_VERSION='20261204133322';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -289,14 +289,21 @@ async function unregister(id){ const p=S.t.players[id]; if(!p) return;
 const TEST_FIRST=['Bob','Gary','Mike','Dave','Steve','Paul','Rick','Tom','Jim','Ken','Doug','Brian','Rob','Terry','Larry','Ron','Dan','Pete','Wayne','Al','Ray','Bill','Joe','Frank','Gord'];
 const TEST_FIRST_F=['Linda','Susan','Karen','Donna','Carol','Diane','Brenda','Janet','Lori','Cathy'];
 const TEST_LAST=['Smith','Brown','Tremblay','Martin','Roy','Wilson','MacDonald','Gagnon','Johnson','Taylor','Campbell','Anderson','Leblanc','Clark','White','Young','Scott','Murray','Fraser','Reid','Stewart','Cormier','Boudreau','Walsh','Kelly'];
+const TEST_WEEK='2026-05-20';   // men's league night whose golfers are used as test players
 async function addTest(n){
   const g=S.t.settings.gender||'mixed', taken=new Set(Object.keys(S.t.players));
-  if(!confirm(`Add ${n} pretend golfers to ${S.t.name}?\n\nThey use real names and handicaps from the master list, but they're marked as test players. Use "Remove test players" to delete them when you're done.`)) return;
+  if(!confirm(`Add ${n} pretend golfers to ${S.t.name}?\n\nThey use the names of the golfers from the May 20 men's league night, but they're marked as test players. Use "Remove test players" to delete them when you're done.`)) return;
   const pick=a=>a[Math.floor(Math.random()*a.length)], list=[]; let k=1;
-  // Real names and handicaps from the master list (shuffled). Their Golf Canada # is NOT used, so nothing shows up in a real golfer's app.
+  // Real names: the golfers who played the May 20 men's league night (handicap index, club and M/F from the master list
+  // when the name is on it). If that week can't be read, real names from the master list. Shuffled.
+  // Their Golf Canada # is NOT used, so nothing shows up in a real golfer's app.
   if(S.dir===null) await loadDir();
   const sexOf=d=>/^(f|w|l)/i.test(String(d.gender||''))?'F':'M', have=new Set(Object.values(S.t.players).map(p=>p.name));
-  const real=(S.dir||[]).filter(d=>d.name&&parseIndex(d.index)!=null&&!have.has(d.name)&&(g==='mixed'||sexOf(d)===(g==='women'?'F':'M')))
+  const byName=new Map((S.dir||[]).map(d=>[String(d.name||'').toLowerCase(),d]));
+  let pool=[]; try{ const r=await rpc('shop_week_names',{d:TEST_WEEK}); pool=(r.data||[]).map(w=>{ const d=byName.get(String(w.name).toLowerCase());
+      return {name:w.name,index:d&&parseIndex(d.index)!=null?d.index:String(w.ch??18),club:d&&d.club||'',gender:d?d.gender:'M'}; }); }catch(e){}
+  if(!pool.length) pool=S.dir||[];
+  const real=pool.filter(d=>d.name&&parseIndex(d.index)!=null&&!have.has(d.name)&&(g==='mixed'||sexOf(d)===(g==='women'?'F':'M')))
     .map(d=>[Math.random(),d]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
   while(list.length<n){ const id='test'+k++; if(taken.has(id)) continue;
     const d=real.shift(), sex=d?sexOf(d):g==='men'?'M':g==='women'?'F':(Math.random()<0.2?'F':'M');
