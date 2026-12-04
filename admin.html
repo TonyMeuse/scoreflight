@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204162627';</script>
+<script>window.APP_VERSION='20261204163114';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -142,6 +142,11 @@
     body{background:#fff}
     main{padding:0}
     .card{border:1px solid #999;break-inside:avoid;padding:10px;margin-bottom:8px}
+    .card:has(table){break-inside:auto}            /* a long table may continue on the next page (no big empty gap) */
+    tr{break-inside:avoid} h2{break-after:avoid}
+    @page{margin:0}                                 /* no browser date, page title or web address at the top and bottom */
+    main{padding:0.45in 0.45in 0.35in!important}
+    body.qr-printing #qrsheet{padding:0.45in!important}
   }
 </style>
 </head>
@@ -1336,6 +1341,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204162627"></script>
+<script src="tournament.js?v=20261204163114"></script>
 </body>
 </html>
