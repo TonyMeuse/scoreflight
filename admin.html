@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204173039';</script>
+<script>window.APP_VERSION='20261204173424';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -911,8 +911,6 @@ function rSettings(){
     <br><label>Percentage for each place (must add up to 100)</label><div class="row">
     ${s.pct[s.places].map((p,i)=>`<div><label>${ordinal(i+1)} place %</label><input type="number" min="0" max="100" value="${p}" style="width:130px" onchange="setPct(${i},this.value)"></div>`).join('')}
     <div style="padding-bottom:14px">${(()=>{const t=s.pct[s.places].reduce((a,b)=>a+(+b||0),0);return t===100?'<span class="pill yes">Total 100% ✓</span>':`<span class="pill no" style="background:var(--red-light);color:var(--red)">Total ${t}% — should be 100%</span>`})()}</div></div></div>
-  <h2>Course Directory</h2><div class="card"><p class="muted" style="margin-top:0">The course's full golfer list, loaded from the pro shop's spreadsheet: search it, see each golfer's contact info, add golfers to the league roster or update their handicap. Only you can see it, never the golfers.</p>
-    <button class="btn big" onclick="openDirectory()">📇 Open Course Directory</button></div>
   <h2>Who can play</h2><div class="card"><label>Golfers need an email, a Golf Canada # and a handicap index in the Course Directory to be checked in</label>
     <div class="seg">${[['on','Yes'],['off','No']].map(([k,l])=>`<button class="${(db.settings.requireInfo!==false?'on':'off')===k?'on':''}" onclick="db.settings.requireInfo=${k==='on'};save();render()">${l}</button>`).join('')}</div>
     <p class="muted" style="margin-bottom:0">Golfers who are missing something are shown on Check-In and can't be checked in until the Course Directory is updated.</p></div>
@@ -1362,6 +1360,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204173039"></script>
+<script src="tournament.js?v=20261204173424"></script>
 </body>
 </html>
