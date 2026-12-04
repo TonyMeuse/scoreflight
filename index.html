@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204190658';</script>
+<script>window.APP_VERSION='20261204191258';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -43,7 +43,7 @@
   .ovr .pl{background:var(--green-light);color:var(--green-dark);border-radius:999px;padding:4px 0;text-align:center;font-weight:700;font-size:.9rem}
   .ovr .nm{min-width:0;overflow-wrap:anywhere} .ovr .sc{text-align:right}
   .treg{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;font:inherit;color:var(--ink);cursor:pointer}
-  .treg .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px} .treg .dl{display:flex;flex-direction:column;gap:2px} .treg .ln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .treg .tx b{font-size:1.15rem} .treg .go{font-size:2rem;color:var(--green);line-height:1}
+  .treg .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px} .treg .dl{display:flex;flex-direction:column;gap:2px} .treg .ln.when{font-weight:700;color:var(--ink);white-space:normal;overflow:visible} .treg .ln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .treg .tx b{font-size:1.15rem} .treg .go{font-size:2rem;color:var(--green);line-height:1}
   .mytee{border:2px solid var(--gold);background:var(--gold-light);text-align:center} .mytee .big{font-size:2.2rem;font-weight:800;color:var(--green-dark);margin:2px 0}
   .card.wide{margin-left:-12px;margin-right:-12px;padding:14px 10px}   /* reaches nearly to the screen edges */
   .card.wide th{white-space:nowrap}
@@ -184,9 +184,9 @@ async function startLeague(){ if(!slug) return startHome(); if(wantInstallScreen
     setTimeout(async()=>{ if(pwShown) return; const {data:{session}}=await sb.auth.getSession();
       if(session) showNewPassword(); else showSignIn('That link has expired or was already used. Tap "Forgot your password?" below to get a new one.'); },2500);
     return; }
-  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});   // always pick up the newest alert helper
   navigator.serviceWorker && navigator.serviceWorker.addEventListener('message',e=>{ const u=e.data&&e.data.open; if(u){ const q=new URL(u,location.href).searchParams; if(q.get('t')){ openTourn=q.get('t'); openWhat=q.get('v'); } } refresh(); });
-  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&data) refresh(); });
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&(data||slug)) refresh(); });
   if(!slug) return startHome();
   useLeague(slug);
   startLeague();
@@ -221,7 +221,11 @@ async function showLeagues(msg){
 }
 function pickLeague(s){ data=null; useLeague(s); startLeague(); }
 
+// A tapped alert leaves a note saying which tournament (and tee times or results) to open
+async function takeOpenNote(){ try{ if(!('caches' in window)) return; const c=await caches.open('ml-open'), r=await c.match('/__open'); if(!r) return;
+  await c.delete('/__open'); const q=new URL(await r.text(),location.href).searchParams; if(q.get('t')){ openTourn=q.get('t'); openWhat=q.get('v'); } }catch(e){} }
 async function refresh(){ if(!slug) return goHome();
+  await takeOpenNote();
   const {data:d,error}=await sb.rpc('golfer_data',{s:slug});
   if(error){
     if(/not signed in/i.test(error.message)) return showSignIn();
@@ -475,12 +479,14 @@ let tOpen=null;
 function rMyRegs(){ const regs=data.myRegs||[];
   if(!regs.length) return '<h2 style="margin-top:0">My tournaments</h2><div class="card center muted">You are not registered for a tournament yet. The pro shop registers you.</div>';
   return `<h2 style="margin-top:0">My tournaments</h2>`+regs.map(r=>{ const st=r.settings||{}, m=r.me||{}, max=+st.maxPlayers||0, wait=max>0&&r.pos>max;
-    // date on one line, course on its own line (never split)
-    const rs=r.rounds||[], courses=[...new Set(rs.map(x=>x.course).filter(Boolean))];
-    const days=rs.map((x,i)=>`<span class="ln">📅 ${rs.length>1?'Round '+(i+1)+': ':''}${x.date?fmtDate(x.date,true):'date to come'}${courses.length>1&&x.course?' · '+esc(x.course):''}</span>`).join('')
-      +(courses.length===1?`<span class="ln">📍 ${esc(courses[0])}</span>`:'');
-    return `<button class="treg" onclick="tOpen='${r.id}';draw();scrollTo(0,0)"><span class="tx"><b>🏆 ${esc(r.name)} ${r.year||''}</b><span class="muted dl">${days}</span>
-        <span>${m.paid?'<span class="pill">✓ Paid</span>':'<span class="pill" style="background:#fde8e6;color:#b42318">Not paid</span>'}${wait?` <span class="pill" style="background:#fff6e0;color:#8a5a00">⏳ Waiting list #${r.pos-max}</span>`:''}</span></span>
+    // when (one line: a date, or first – last day and how many rounds) and where (the course, on its own line)
+    const rs=r.rounds||[], ds=rs.map(x=>x.date).filter(Boolean), courses=[...new Set(rs.map(x=>x.course).filter(Boolean))];
+    const sd=d=>{ const [y,m,dd]=d.split('-').map(Number); return new Date(y,m-1,dd).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}); };
+    const when=!ds.length?'Date to come':ds.length===1?sd(ds[0]):`${sd(ds[0])} – ${sd(ds[ds.length-1])}`;
+    const days=`<span class="ln when">${when}</span>`
+      +(courses.length?`<span class="ln muted">${courses.map(esc).join(' / ')}</span>`:'');
+    return `<button class="treg" onclick="tOpen='${r.id}';draw();scrollTo(0,0)"><span class="tx"><b>🏆 ${esc(r.name)} ${r.year||''}</b><span class="dl">${days}</span>
+        <span>${m.paid?'<span class="pill">✓ Paid</span>':'<span class="pill" style="background:#fde8e6;color:#b42318">Not paid</span>'}${rs.length>1?` <span class="pill" style="background:#eef1ef;color:#3d4a41">${rs.length} rounds</span>`:''}${wait?` <span class="pill" style="background:#fff6e0;color:#8a5a00">⏳ Waiting list #${r.pos-max}</span>`:''}</span></span>
       <span class="go">›</span></button>`; }).join('');
 }
 function rTourn(){
@@ -500,7 +506,7 @@ function rTourn(){
     const badge=l=>{ const m=String(l).match(/^(\d{1,2}:\d{2})\s*(AM|PM)$/i); if(m) return `<b>${m[1]}</b><small>${m[2]}</small>`;
       const hm=String(l).match(/^Hole\s+(.+)$/i); return hm?`<small>Hole</small><b>${esc(hm[1])}</b>`:`<b>${esc(l)}</b>`; };
     const myG=r.draw.groups.find(g=>g.players.some(p=>mine(p.gcn)));
-    h+=`<h2 class="tee-sec" style="scroll-margin-top:80px">Round ${i+1} ${shot?'starting holes':'tee times'}</h2><p class="muted" style="margin-top:-6px;line-height:1.5">${r.date?'📅 '+fmtDate(r.date,true):''}${r.course?'<br>📍 '+esc(r.course):''}</p>`;
+    h+=`<h2 class="tee-sec" style="scroll-margin-top:80px">Round ${i+1} ${shot?'starting holes':'tee times'}</h2><p class="muted" style="margin-top:-6px;line-height:1.5">${r.date?fmtDate(r.date,true):''}${r.course?'<br>'+esc(r.course):''}</p>`;
     if(myG) h+=`<div class="card mytee"><div class="muted" style="font-weight:700">${shot?'You start on':'Your tee time'}</div>
         <div class="big">${esc(myG.label)}</div>
         <div>with ${myG.players.filter(p=>!mine(p.gcn)).map(p=>esc(p.name)).join(', ')||'—'}</div></div>`;

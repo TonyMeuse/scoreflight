@@ -17,7 +17,9 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || './';
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(wins => {
+  // Leave a note for the app saying what to open (on iPhone the link itself does not always reach the app)
+  const note = caches.open('ml-open').then(c => c.put('/__open', new Response(url))).catch(() => {});
+  e.waitUntil(note.then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true })).then(wins => {
     for (const w of wins) { if ('focus' in w) { w.postMessage({ open: url }); return w.focus(); } }
     return self.clients.openWindow(url);
   }));
