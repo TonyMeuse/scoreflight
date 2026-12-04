@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204173424';</script>
+<script>window.APP_VERSION='20261204175826';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -917,8 +917,6 @@ function rSettings(){
   <h2>Draw &amp; tee times on league nights</h2><div class="card">
     <div class="seg">${[['off','Off – golfers pick their own group'],['on','On']].map(([k,l])=>`<button class="${(db.settings.leagueDraw?'on':'off')===k?'on':''}" onclick="db.settings.leagueDraw=${k==='on'};save();render()">${l}</button>`).join('')}</div>
     <p class="muted" style="margin-bottom:0">When on, the <b>2. Flights</b> page also makes the draw (groups and tee times) for the night.</p></div>
-  <h2>Test golfers</h2><div class="card"><p class="muted" style="margin-top:0">${db.golfers.filter(g=>g.test).length} test golfers are on the roster (marked <span class="pill no">TEST</span>). Remove them before the season starts.</p>
-    <div class="row"><button class="btn big danger" onclick="removeTestGolfers()">Remove Test Golfers</button><button class="btn big ghost" onclick="addTestGolfersBtn()">Add 100 Test Golfers</button></div></div>
   <h2>Back up &amp; restore</h2><div class="card"><p class="muted" style="margin-top:0">Everything is saved online automatically. A backup file is extra safety: make one now and then and keep it on a USB stick or in your email.</p>
     <div class="row"><button class="btn big" onclick="backup()">⬇ Back Up Data</button>
     <label class="btn big ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--green);font-size:1.3rem">⬆ Restore From Backup<input type="file" accept=".json,application/json" style="display:none" onchange="restore(this)"></label></div></div>
@@ -1336,7 +1334,7 @@ async function openLeague(l){
   busy('Opening '+l.name+'…');
   let fresh;
   try{ fresh=await loadRemote(); }catch(e){ console.error(e); app().innerHTML=box(`<p>Could not load the league. Please check the internet connection.</p><button class="btn big" onclick="location.reload()">Try Again</button>`); return; }
-  if(fresh){ addTestGolfers(); db.testSeeded=true; }
+  if(fresh) db.testSeeded=true;
   if(!db.week.courseId && db.courses.length) db.week.courseId=db.courses[0].id;
   if(fresh){ await flush(); state.tab='settings'; } else { setStatus('✓ Saved','ok'); syncRoster(); }
   if(!fresh) state.area='home';
@@ -1344,7 +1342,7 @@ async function openLeague(l){
   document.getElementById('nav').style.display='';
   document.getElementById('qBtn').style.display='';
   render();
-  if(fresh) alert(`Welcome to ${l.name}!\n\nStart here in Settings: add your course and set the league password.\n\n100 test golfers have been added so you can try things out. Remove them in Settings when you're ready.`);
+  if(fresh) alert(`Welcome to ${l.name}!\n\nStart here in Settings: add your course and set the pro shop code.`);
 }
 async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
 // The top bar's height, so things that stay in view (the scorecard) sit just under it
@@ -1360,6 +1358,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204173424"></script>
+<script src="tournament.js?v=20261204175826"></script>
 </body>
 </html>
