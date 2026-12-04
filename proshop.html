@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204123203';</script>
+<script>window.APP_VERSION='20261204123510';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -153,12 +153,12 @@ function render(){
   if(closed) h+=`<div class="bad" style="margin-top:14px"><b>Registration is closed.</b> You can still mark golfers as paid. The league admin can reopen it.</div>`;
   else if(max&&field.length>=max) h+=`<div class="warn" style="margin-top:14px"><b>The tournament is full.</b> New golfers go on the waiting list; when someone is removed, the first one waiting moves in.</div>`;
   if(!closed){
-    h+=`<h2>Register a golfer</h2><div class="card"><input id="q" type="search" style="width:100%" placeholder="🔍  Type the golfer's name (master list)…" value="${esc(S.q)}" oninput="S.q=this.value;drawResults()" autocomplete="off">
+    h+=`<h2>Register a golfer</h2><div class="card"><input id="q" name="lookup-q" type="search" style="width:100%" placeholder="🔍  Search the master list…" value="${esc(S.q)}" oninput="S.q=this.value;drawResults()" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-1p-ignore data-lpignore="true">
       <div id="results" style="margin-top:8px"></div>
       <div style="margin-top:12px">${S.adding?addForm():`<button class="btn ghost" onclick="S.adding=true;render();$('nf').focus()">+ Golfer not on the master list</button>`}</div></div>`; }
   h+=`<h2>Registered golfers (${field.length})</h2>`;
   const nPaid=R.filter(p=>p.paid).length, tab=(k,l,n)=>`<button class="btn small ${S.view===k?'':'ghost'}" style="white-space:nowrap" onclick="S.view='${k}';S.keep.clear();render()">${l} (${n})</button>`;
-  if(R.length) h+=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><input id="rq" type="search" style="width:260px;max-width:100%" placeholder="🔍 Search for registered golfer" value="${esc(S.rq)}" oninput="S.rq=this.value;filterReg()" onkeydown="if(event.key==='Enter')openOnlyMatch()" autocomplete="off">
+  if(R.length) h+=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><input id="rq" name="lookup-rq" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-1p-ignore data-lpignore="true" style="width:260px;max-width:100%" placeholder="🔍 Search for registered golfer" value="${esc(S.rq)}" oninput="S.rq=this.value;filterReg()" onkeydown="if(event.key==='Enter')openOnlyMatch()" autocomplete="off">
     ${tab('paid','Paid',nPaid)}${tab('unpaid','Not Paid',R.length-nPaid)}${tab('all','All golfers',R.length)}</div>
     <div id="rqNone" class="card muted" style="display:none">No registered golfer matches.</div>`;
   h+=field.length?table(field,false):'<div class="card muted">Nobody yet.</div>';
@@ -182,7 +182,7 @@ function table(list,isWait){ const sk=skinsOn(), mixed=(S.t.settings.gender||'mi
 function drawResults(){ const el=$('results'); if(!el) return; const h=resultsHTML(); if(el.__h!==h||!el.firstChild){ el.__h=h; el.innerHTML=h; } }
 function resultsHTML(){ const q=S.q.trim().toLowerCase();
   if(S.dir===null) return '<p class="muted">Loading the master list…</p>';
-  if(q.length<2) return '<p class="muted" style="margin:6px 0 0">Type at least 2 letters of the name.</p>';
+  if(q.length<2) return '<p class="muted" style="margin:6px 0 0">Type at least 2 letters.</p>';
   const g=S.t.settings.gender||'mixed', reg=new Set(Object.values(S.t.players).map(p=>p.gcn));
   const list=S.dir.filter(p=>p.name&&p.name.toLowerCase().includes(q)).slice(0,20);
   let h=list.map(p=>{ const miss=[!p.hasEmail&&'email',!p.gcn&&'Golf Canada #',(p.index==null||p.index==='')&&'handicap'].filter(Boolean), sex=gender(p.gender);
