@@ -212,9 +212,9 @@ function tFlightsHTML(){
   const ps=tPlayers(0); if(!ps.length) return `<div class="card empty">Nobody is registered yet.<br><br><button class="btn big" onclick="tGo('players')">Go to Players</button></div>`;
   const P=Object.fromEntries(ps.map(p=>[p.id,p])), fl=tFlights(), names=tFlightNames(fl), mixed=tS().gender==='mixed', dv=tDivsOn();
   const canMove=(i,d)=>{ for(let j=i+d;j>=0&&j<fl.length;j+=d) if(fl[j].key===fl[i].key) return true; return false; };
-  const card=(ids,fi)=>`<div class="card flight"><h3><span>${esc(names[fi])}</span><span class="muted">${ids.length} players</span></h3>
+  const card=(ids,fi)=>`<div class="card flight${flCls('T'+T.id+fi)}">${flHead('T'+T.id+fi,esc(names[fi]),ids.length)}<div class="fl-body">
     ${ids.map(id=>P[id]).filter(Boolean).sort((a,b)=>(a.index??99)-(b.index??99)||a.name.localeCompare(b.name)).map(p=>`<div class="fl-row"><span class="nm">${esc(p.name)}${dv&&tGroupsOf(p.id).length>1?' <span class="muted" style="font-size:.8rem">(2 divisions)</span>':''}</span><span class="muted">${p.sub}</span>
-      <span class="noprint">${canMove(fi,-1)?`<button class="btn small ghost" onclick="tMoveFlight('${p.id}',${fi},-1)">▲</button>`:''}${canMove(fi,1)?` <button class="btn small ghost" onclick="tMoveFlight('${p.id}',${fi},1)">▼</button>`:''}</span></div>`).join('')}</div>`;
+      <span class="noprint">${canMove(fi,-1)?`<button class="btn small ghost" onclick="tMoveFlight('${p.id}',${fi},-1)">▲</button>`:''}${canMove(fi,1)?` <button class="btn small ghost" onclick="tMoveFlight('${p.id}',${fi},1)">▼</button>`:''}</span></div>`).join('')}</div></div>`;
   const body=`<div class="flights">${fl.map(card).join('')}</div>`;
   return `<div class="row noprint" style="margin-bottom:16px"><p class="muted" style="flex:1;margin:0">Flights are made by handicap, lowest in Flight A${dv?', inside each division (Championship, Senior, Super Senior). A golfer in 2 divisions is in both':''}${mixed?'; women play in their own Ladies flights':''}.
       ${T.d.flights?'They are set: new players go to the last flight.':'They update by themselves as players register, until you move someone or scores are entered.'} Use ▲ ▼ to move a golfer to another flight.</p>

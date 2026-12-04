@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204125053';</script>
+<script>window.APP_VERSION='20261204125436';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -70,7 +70,13 @@
   .stat b{display:block;font-size:1.6rem}
   .flights{display:flex;flex-direction:column;gap:16px;max-width:760px}   /* one flight under another */
   @media print{ .flights{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));max-width:none} }   /* printed: side by side, fewer pages */
-  .flight h3{display:flex;justify-content:space-between}
+  .flight h3{display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;margin-bottom:0}
+  .flight h3 > span{white-space:nowrap}
+  .flight h3 .arr{display:inline-block;width:1.3em;color:var(--green);transition:transform .15s}
+  .flight.closed h3 .arr{transform:rotate(-90deg)}
+  .flight .fl-body{margin-top:10px}
+  .flight.closed .fl-body{display:none}
+  @media print{ .flight.closed .fl-body{display:block} .flight h3 .arr{display:none} }
   .fl-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
   .fl-row .nm{flex:1;font-weight:600}
   .scoreLayout{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}
@@ -515,16 +521,21 @@ function rFlights(){
   return `<div class="row noprint" style="margin-bottom:16px"><p class="muted" style="flex:1;margin:0">Flights are made by handicap, lowest in Flight A. Use ▲ ▼ to move a golfer to another flight.</p>
     <button class="btn ghost" onclick="if(confirm('Re-make flights by handicap? Any manual moves will be undone.')){ensureFlights(true);render()}">Re-make Flights</button>
     <button class="btn" onclick="window.print()">Print</button></div>
-  <div class="flights">${fl.map((ids,fi)=>`<div class="card flight"><h3><span>Flight ${String.fromCharCode(65+fi)}</span><span class="muted">${ids.length} players</span></h3>
+  <div class="flights">${fl.map((ids,fi)=>`<div class="card flight${flCls('L'+fi)}">${flHead('L'+fi,'Flight '+String.fromCharCode(65+fi),ids.length)}<div class="fl-body">
     ${ids.map(id=>P[id]).filter(Boolean).sort((a,b)=>a.ch-b.ch).map(p=>`<div class="fl-row"><span class="nm">${esc(p.name)}</span><span class="muted">${showStrokes(p.ch)}</span>
       <span class="noprint">${fi>0?`<button class="btn small ghost" onclick="moveFlight('${p.id}',${fi},-1)">▲</button>`:''}${fi<fl.length-1?` <button class="btn small ghost" onclick="moveFlight('${p.id}',${fi},1)">▼</button>`:''}</span></div>`).join('')}
-  </div>`).join('')}</div>`+(db.settings.leagueDraw?leagueDrawHTML(ps):'');
+  </div></div>`).join('')}</div>`+(db.settings.leagueDraw?leagueDrawHTML(ps):'');
 }
 function leagueDrawHTML(ps){
   const w=db.week; if(!w.draw) w.draw={mode:'tee',size:4,first:'17:00',interval:10,order:'hcp',best:'last',groups:null}; if(!w.together) w.together=[];
   return `<h2 class="noprint">Draw &amp; tee times</h2><div class="noprint">`+drawUI({title:`${league.name} – ${fmtDate(w.date)}`,players:ps.map(p=>({id:p.id,name:p.name,ch:p.ch,sub:showStrokes(p.ch)})),
     draw:w.draw,together:w.together,standings:null,canStandings:false,save:save,rerender:render})+'</div>';
 }
+// Flights that are folded shut (stay shut while you work; everything opens again when the page is reloaded)
+const closedFl=new Set();
+function flHead(key,title,count){ return `<h3 onclick="toggleFl(this,'${key}')"><span><span class="arr">▼</span>${title}</span><span class="muted">${count} players</span></h3>`; }
+function flCls(key){ return closedFl.has(key)?' closed':''; }
+function toggleFl(h,key){ const c=h.parentElement.classList.toggle('closed'); if(c) closedFl.add(key); else closedFl.delete(key); }
 function moveFlight(id,fi,d){ const f=db.week.flights; f[fi]=f[fi].filter(x=>x!==id); f[fi+d].push(id); save(); render(); }
 
 /* ======================= SCORES ======================= */
@@ -1264,6 +1275,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204125053"></script>
+<script src="tournament.js?v=20261204125436"></script>
 </body>
 </html>
