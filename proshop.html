@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204180729';</script>
+<script>window.APP_VERSION='20261204181243';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -145,7 +145,7 @@ async function loadLW(){ let r; try{ r=await rpc('shop_league_week',{}); }catch(
   if(r.error||!r.data){ app().innerHTML='<div class="card">Could not open the men\'s league. Please check the internet.<br><br><button class="btn" onclick="openLW()">Try Again</button></div>'; return false; }
   S.lw=r.data; return true; }
 const lwSigned=()=>new Map((S.lw.signups||[]).map(x=>[x.gid,x]));
-const lwG=id=>(S.lw.golfers||[]).find(g=>g.id===id);
+const lwG=id=>(S.lw.golfers||[]).find(g=>g.id===id)||(()=>{ const x=(S.lw.signups||[]).find(y=>y.gid===id); return x&&x.data&&x.data.newGolfer?{id,...x.data.newGolfer}:null; })();
 const normN=n=>String(n||'').toLowerCase().replace(/[^a-z]/g,'');
 // Same rule as League Admin's Check-In: on the master list with an email, a Golf Canada # and a handicap
 function lwMissing(g){ if(S.lw.requireInfo===false||!S.dir) return [];
@@ -174,10 +174,17 @@ function renderLW(){ const lw=S.lw, sg=lwSigned(), list=[...sg.values()].map(x=>
 function lwResultsHTML(){ const q=S.lq.trim().toLowerCase(), sg=lwSigned();
   if(q.length<2) return '<p class="muted" style="margin:6px 0 0">Type at least 2 letters.</p>';
   const list=(S.lw.golfers||[]).filter(g=>String(g.name||'').toLowerCase().includes(q)).slice(0,20);
+  // master list golfers who are not on the league roster (and not added already)
+  const onRoster=new Set((S.lw.golfers||[]).map(g=>String(g.gcn||'').replace(/\D/g,'')).filter(Boolean)), rosterN=new Set((S.lw.golfers||[]).map(g=>normN(g.name)));
+  const added=new Set((S.lw.signups||[]).map(x=>x.data&&x.data.newGolfer&&x.data.newGolfer.gcn).filter(Boolean));
+  const extra=(S.dir||[]).filter(d=>d.name&&String(d.name).toLowerCase().includes(q)&&!(d.gcn&&onRoster.has(d.gcn))&&!rosterN.has(normN(d.name))&&!(d.gcn&&added.has(d.gcn))).slice(0,10);
+  const extraHTML=extra.length?`<div class="muted" style="margin:12px 0 2px;font-weight:700">On the master list, not on the league roster yet</div>`+extra.map(d=>{
+      const miss=[!d.hasEmail&&'email',!d.gcn&&'Golf Canada #',parseIndex(d.index)==null&&'handicap'].filter(Boolean);
+      return `<div class="res"><span><span class="nm">${esc(d.name)}</span> <span class="muted">${esc(d.club||'')}${parseIndex(d.index)!=null?' · '+showIndex(parseIndex(d.index)):''}</span></span><span>${miss.length?`<span class="pill no">Missing ${miss.join(', ')}</span>`:`<button class="btn small ghost" onclick="lwAddNew('${esc(d.gcn)}',this)">+ Add to league &amp; sign up</button>`}</span></div>`; }).join(''):'';
   return list.map(g=>{ const miss=sg.has(g.id)?[]:lwMissing(g);
     const act=sg.has(g.id)?'<span class="pill">✓ Signed up</span>':miss.length?`<span class="pill no">Missing ${miss.join(', ')}</span>`:`<button class="btn small" onclick="lwSignUp('${g.id}',this)">Sign up</button>`;
     return `<div class="res"><span><span class="nm">${esc(g.name)}</span> <span class="muted">${g.index==null?'':'· '+showIndex(g.index)}</span></span><span>${act}</span></div>`; }).join('')
-    ||'<p class="muted" style="margin:6px 0 0">No one on the league roster matches. New league golfers are added by the league admin (Roster).</p>'; }
+    +extraHTML||'<p class="muted" style="margin:6px 0 0">No one on the league roster or the master list matches.</p>'; }
 function drawLWResults(){ const el=$('lresults'); if(!el) return; const h=lwResultsHTML(); if(el.__h!==h||!el.firstChild){ el.__h=h; el.innerHTML=h; } }
 function filterLW(){ const q=S.lrq.trim().toLowerCase(); let n=0;
   document.querySelectorAll('tr[data-lid]').forEach(tr=>{ const okV=S.lview==='all'||S.lkeep.has(tr.dataset.lid)||(S.lview==='paid')===!!tr.dataset.paid;
@@ -190,6 +197,14 @@ async function lwSignUp(gid,btn){ if(S.registering) return; const sg=lwSigned();
   try{ const data={skins:false,paid:false,by:'shop'};
     if(!await lwSave(gid,data)) return renderLW();
     S.lw.signups.push({gid,data,regAt:new Date().toISOString()}); S.llast=gid; S.lq=''; renderLW(); lwPop(gid);   // ask right away: paid? skins?
+  } finally{ S.registering=false; } }
+// A golfer on the master list but not on the league roster: sign him up; League Admin puts him on the roster
+async function lwAddNew(gcn,btn){ if(S.registering) return; const d=(S.dir||[]).find(x=>x.gcn===gcn); if(!d) return;
+  const gid='m'+gcn; if(lwSigned().has(gid)) return;
+  S.registering=true; document.querySelectorAll('#lresults button').forEach(b=>{ b.disabled=true; b.style.cursor='wait'; }); if(btn){ btn.textContent='Adding…'; btn.style.opacity='.7'; }
+  try{ const data={skins:false,paid:false,by:'shop',newGolfer:{name:d.name,gcn,index:parseIndex(d.index),club:d.club||''}};
+    if(!await lwSave(gid,data)) return renderLW();
+    S.lw.signups.push({gid,data,regAt:new Date().toISOString()}); S.llast=gid; S.lq=''; renderLW(); lwPop(gid);
   } finally{ S.registering=false; } }
 function lwPop(gid){ const x=lwSigned().get(gid), g=lwG(gid); if(!x||!g) return; if(S.lview!=='all') S.lkeep.add(gid);
   payPopup({name:g.name,paid:!!x.data.paid,skins:x.data.skins!==false,onDone:async r=>{ const cur=lwSigned().get(gid); if(!cur) return;
