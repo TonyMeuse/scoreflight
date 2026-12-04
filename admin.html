@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204115323';</script>
+<script>window.APP_VERSION='20261204115605';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -371,7 +371,7 @@ function render(){
   if(state.area==='home') return rHome();
   document.querySelector('header h1').textContent='⛳ '+league.name;
   document.getElementById('nav').style.display='';
-  document.getElementById('nav').innerHTML=`<span class="areas"><button class="area" onclick="goArea('home')">🏠</button><button class="area on" onclick="goArea('league')">⛳ ${esc(league.name)}</button><button class="area" onclick="tToList()">🏆 Tournaments</button></span>`
+  document.getElementById('nav').innerHTML=`<span class="areas"><button class="area" onclick="goArea('home')">🏠 Menu</button></span>`
     +TABS.map(([k,l])=>`<button class="${state.tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
   const c=getCourse(db.week.courseId);
   document.getElementById('hdrInfo').textContent=`${fmtDate(db.week.date)}${c?' · '+c.name:''} · ${Object.keys(db.week.players).length} playing`;
@@ -1206,6 +1206,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204115323"></script>
+<script src="tournament.js?v=20261204115605"></script>
 </body>
 </html>

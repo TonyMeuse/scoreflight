@@ -339,7 +339,7 @@ async function tLoadDir(){ const {data,error}=await sb.rpc('tourn_directory',{ti
 const T_TABS=[['setup','1. Setup'],['players','2. Players'],['flights','3. Flights'],['draw','4. Draw & Tee Times'],['scores','5. Scores'],['results','6. Results']];
 function tNav(){
   const n=document.getElementById('nav'); n.style.display='';
-  const areas=T.manager?'':`<span class="areas"><button class="area" onclick="goArea('home')">🏠</button><button class="area" onclick="goArea('league')">⛳ ${esc(league.name)}</button><button class="area on" onclick="tToList()">🏆 Tournaments</button></span>`;
+  const areas=T.manager?'':`<span class="areas"><button class="area" onclick="goArea('home')">🏠 Menu</button>${T.view==='list'?'':'<button class="area" onclick="tToList()">◀ All tournaments</button>'}</span>`;
   if(T.view==='list'){ n.innerHTML=areas; return; }
   n.innerHTML=areas+T_TABS.map(([k,l])=>`<button class="${T.tab===k?'on':''}" onclick="tGo('${k}')">${l}</button>`).join('')
     +(T.manager?`<button onclick="tClose()" style="margin-left:auto">✕ Close Tournament</button>`:'');
