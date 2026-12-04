@@ -95,7 +95,10 @@ function drawMake(players,opt,together,standings){
     const t=(together||[]).find(s=>s.includes(id)); const u=t?t.filter(x=>P[x]):[id];
     u.forEach(x=>used.add(x)); units.push(u); }
   const n=order.length, size=Math.max(2,+opt.size||4); if(!n) return [];
-  const G=Math.ceil(n/size), caps=Array.from({length:G},(_,i)=>Math.floor(n/G)+(i<n%G?1:0)), groups=caps.map(()=>[]);
+  // The smaller groups (threesomes) go to the highest handicaps, to speed up play:
+  // with the best players last, that's the first tee times; with the best players first, the last ones.
+  const G=Math.ceil(n/size), extra=n%G, bestLast=opt.best!=='first',
+        caps=Array.from({length:G},(_,i)=>Math.floor(n/G)+((bestLast?i>=G-extra:i<extra)?1:0)), groups=caps.map(()=>[]);
   let gi=0;
   for(const u of units){
     while(gi<G&&groups[gi].length>=caps[gi]) gi++;
