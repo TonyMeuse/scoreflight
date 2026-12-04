@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204140642';</script>
+<script>window.APP_VERSION='20261204142441';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -482,6 +482,9 @@ function rTourn(){
   const st=t.settings||{}, mine=g=>g&&g===myGcn;
   const R=t.results;
   if(R){ h+=`<p class="muted" style="margin-top:0">${R.final?'Final results':'Leaderboard after round '+R.upto+' of '+st.rounds}</p>`;
+    (R.overall||[]).forEach(o=>{ if(!o.awards.length) return;
+      h+=`<div class="card"><h3 style="margin-top:0">🏆 ${esc(o.name)}</h3>${o.awards.map(a=>`<div class="${mine(a.gcn)?'me':''}" style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)">
+        <span><span class="pill">${a.place} ${a.cat}</span> <b>${esc(a.name)}</b>${mine(a.gcn)?' (you)':''}${a.prize?`<br><span class="muted" style="font-size:.9rem">🎁 ${esc(a.prize)}</span>`:''}</span><b>${a.cat==='Net'?num1(a.score):a.score}</b></div>`).join('')}</div>`; });
     R.flights.forEach(f=>{ const aw={}; f.awards.forEach(a=>aw[a.gcn]=a); const sk=st.mode==='gross'?'totG':'totN';
       const rows=[...f.rows].sort((a,b)=>((a[sk]??1e9)-(b[sk]??1e9))||((a.totG??1e9)-(b.totG??1e9)));
       const m=f.rows.some(r=>mine(r.gcn));

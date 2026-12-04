@@ -66,6 +66,8 @@ function tGroupsOf(id){ const p=T.d.players[id]||{}, sex=T.d.settings.gender==='
 const tPrimaryGroup=id=>tGroupsOf(id)[0];   // a golfer in 2 divisions pays (prize money and flight skins) in the first one
 function tGroupOrder(){ const sexes=T.d.settings.gender==='mixed'?['M','F']:[''], divs=tDivsOn()?T_DIVS.map(x=>x[0]):['']; return sexes.flatMap(x=>divs.map(d=>x+'|'+d)); }
 // Names of the flights: "Flight A", women "Ladies" / "Ladies A"; with divisions "Senior" / "Senior – Flight B" / "Ladies Senior"
+// "Overall", "Overall – Ladies", "Overall – Senior", "Overall – Ladies Senior"
+function tOverallName(k){ const [sex,div]=String(k||'|').split('|'), parts=[]; if(sex==='F') parts.push('Ladies'); if(div&&tDivsOn()) parts.push(tDivLabel(div)); return 'Overall'+(parts.length?' – '+parts.join(' '):''); }
 function tFlightNames(fl){ const n={}, k={}; fl.forEach(g=>{ n[g.key]=(n[g.key]||0)+1; });
   return fl.map(g=>{ const [sex,div]=String(g.key||'|').split('|'), i=k[g.key]=(k[g.key]||0)+1, L=String.fromCharCode(64+i), many=n[g.key]>1;
     if(div) return (sex==='F'?'Ladies ':'')+tDivLabel(div)+(many?' – Flight '+L:'');
@@ -206,7 +208,7 @@ function tNewRound(i){ return {date:'',course:null,draw:{mode:'none',size:4,firs
 function tDefault(name,year){ return {v:1,name,year,
   // Money (purse on): entryFee = what each golfer pays; prizeFee = gross & net prizes (whole tournament);
   // skinsFee = flight skins, each round; par3Fee = each par 3 skin, each round. The rest is kept by the club.
-  settings:{rounds:1,mode:'both',places:3,hcpMethod:'index',tieFirst:'cardoff',tieRule:'cardoff',purse:false,skinsMoney:false,entryFee:0,prizeFee:0,pct:{1:[100],2:[60,40],3:[50,30,20]},
+  settings:{rounds:1,mode:'both',places:3,overall:false,overallPlaces:1,overallAlsoFlight:false,hcpMethod:'index',tieFirst:'cardoff',tieRule:'cardoff',purse:false,skinsMoney:false,entryFee:0,prizeFee:0,pct:{1:[100],2:[60,40],3:[50,30,20]},
     flightSkins:'off',skinsFee:0,par3Skins:false,par3Fee:0,gender:'mixed',maxPlayers:0,regOpen:true,divisions:'none'},
   rounds:[tNewRound(0)],players:{},together:[],flights:null,flightKeys:null,prizes:{},playoff:{},pubResults:false}; }
 function tNormalize(d){ const def=tDefault(d.name,d.year);
@@ -277,28 +279,41 @@ function tResults(upto){
   const pct=s.pct[s.places]||[], split=s.purse&&s.tieRule==='split';
   const pay=(id,k,amt)=>{ if(!amt) return; const p=out.payouts[id]||(out.payouts[id]={name:P[id].name,prize:0,skins:0,par3:0,total:0}); p[k]+=amt; p.total+=amt; };
   const fNames=tFlightNames(fl);
-  fl.forEach((ids,fi)=>{
-    const name=fNames[fi];
-    const rows=ids.filter(id=>P[id]).map(id=>{
+  // card-off on the last round played: last 9, 6, 3, 1 (net uses that share of the handicap)
+  const tb=(r,net)=>{ if(split) return []; const ri=upto-1, ch=r.rounds[ri]?r.rounds[ri].ch:0; const last=n=>{let t=0;for(let h=18-n;h<18;h++)t+=tHole(ri,r.id,h);return t;};
+    return [[9,1/2],[6,1/3],[3,1/6],[1,1/18]].map(([n,f])=>Math.round((last(n)-(net?ch*f:0))*1000)/1000); };
+  const order=(a,b)=>a.score-b.score||a.tb.reduce((d,v,i)=>d||v-b.tb[i],0);
+  // One category (gross or net) sorted, with the playoff for 1st: the manager picks the winner; until then it is flagged
+  const ranked=(fin,net,k,label,cat)=>{ const list=fin.map(r=>({id:r.id,score:net?r.totN:r.totG,tb:tb(r,net)})).sort(order);
+    if(s.tieFirst==='playoff'&&list.length>1&&list[0].score===list[1].score){
+      const tied=list.filter(x=>x.score===list[0].score), w=T.d.playoff[k];
+      if(w&&tied.some(x=>x.id===w)){ const win=list.find(x=>x.id===w); win.tb=[-1e9]; list.sort(order); }
+      else out.playoffs.push({key:k,flight:label,cat,ids:tied.map(x=>x.id),names:tied.map(x=>P[x.id].name)});
+      tied.forEach(x=>{ if(x.id!==w) x.tb=[0,...x.tb]; });   // keep the card-off order among the others
+    }
+    return list; };
+  // Pass 1: every golfer's rounds and totals, flight by flight
+  const F=fl.map(ids=>{ const rows=ids.filter(id=>P[id]).map(id=>{
       const rs=[]; let tg=0,tn=0,done=0;
       for(let r=0;r<upto;r++){ if(tComplete(r,id)){ const g=tGross(r,id), ch=tCH(P[id],r); rs.push({gross:g,net:r1(g-ch),ch}); tg+=g; tn=r1(tn+g-ch); done++; } else rs.push(null); }
       return {id,name:P[id].name,gcn:P[id].gcn,index:P[id].index,rounds:rs,totG:done?tg:null,totN:done?tn:null,done,complete:done===upto};
-    });
-    const fin=rows.filter(r=>r.complete&&upto>0);
-    // card-off on the last round played: last 9, 6, 3, 1 (net uses that share of the handicap)
-    const tb=(r,net)=>{ if(split) return []; const ri=upto-1, ch=r.rounds[ri]?r.rounds[ri].ch:0; const last=n=>{let t=0;for(let h=18-n;h<18;h++)t+=tHole(ri,r.id,h);return t;};
-      return [[9,1/2],[6,1/3],[3,1/6],[1,1/18]].map(([n,f])=>Math.round((last(n)-(net?ch*f:0))*1000)/1000); };
-    const order=(a,b)=>a.score-b.score||a.tb.reduce((d,v,i)=>d||v-b.tb[i],0);
+    }); return {rows,fin:rows.filter(r=>r.complete&&upto>0)}; });
+  // Overall winners: the whole field (women, and each division, have their own overall). Prizes are typed (no money).
+  out.overall=[]; const noFlight=new Set();
+  if(s.overall&&upto>0){ const keys=[...new Set(fl.map(f=>f.key))], n=Math.min(3,Math.max(1,+s.overallPlaces||1)), share=s.mode==='both'?0.5:1;
+    keys.forEach(k=>{ const seen=new Set(), fin=[];
+      fl.forEach((f,fi)=>{ if(f.key===k) F[fi].fin.forEach(r=>{ if(!seen.has(r.id)){ seen.add(r.id); fin.push(r); } }); });
+      const name=tOverallName(k), cats=[];
+      if(s.mode!=='net') cats.push({key:'Gross',purse:100*share,list:ranked(fin,false,'O|'+k+'|Gross',name,'Gross')});
+      if(s.mode!=='gross') cats.push({key:'Net',purse:100*share,list:ranked(fin,true,'O|'+k+'|Net',name,'Net')});
+      const awards=awardPlaces(cats,n,s.pct[n]||[100]).map(a=>({...a,amount:0,name:P[a.id].name,prize:(((T.d.prizes['O|'+k])||{})[a.cat]||{})[a.placeNum]||''}));
+      if(!s.overallAlsoFlight) awards.forEach(a=>noFlight.add(k+'|'+a.id));
+      out.overall.push({key:k,name,awards}); }); }
+  // Pass 2: flight prizes (overall winners left out unless they may win both) and flight skins
+  fl.forEach((ids,fi)=>{
+    const name=fNames[fi], rows=F[fi].rows, fin=F[fi].fin.filter(r=>!noFlight.has(ids.key+'|'+r.id));
     const payers=ids.filter(id=>P[id]&&tPrimaryGroup(id)===ids.key).length, purse=s.purse?(+s.prizeFee||0)*payers:0, share=s.mode==='both'?0.5:1, cats=[];
-    const mk=(key,net)=>{ const list=fin.map(r=>({id:r.id,score:net?r.totN:r.totG,tb:tb(r,net)})).sort(order);
-      // Playoff for 1st: the manager picks the winner; until then it is flagged
-      if(s.tieFirst==='playoff'&&list.length>1&&list[0].score===list[1].score){
-        const tied=list.filter(x=>x.score===list[0].score), k=fi+'|'+key, w=T.d.playoff[k];
-        if(w&&tied.some(x=>x.id===w)){ const win=list.find(x=>x.id===w); win.tb=[-1e9]; list.sort(order); }
-        else out.playoffs.push({key:k,flight:name,cat:key,ids:tied.map(x=>x.id),names:tied.map(x=>P[x.id].name)});
-        tied.forEach(x=>{ if(x.id!==w) x.tb=[0,...x.tb]; });   // keep the card-off order among the others
-      }
-      cats.push({key,purse:s.purse?purse*share:100*share,list}); };   // without a purse, the % still decide which prize comes first
+    const mk=(key,net)=>{ cats.push({key,purse:s.purse?purse*share:100*share,list:ranked(fin,net,fi+'|'+key,name,key)}); };   // without a purse, the % still decide which prize comes first
     if(s.mode!=='net') mk('Gross',false);
     if(s.mode!=='gross') mk('Net',true);
     const awards=awardPlaces(cats,s.places,pct).map(a=>({...a,amount:s.purse?a.amount:0,name:P[a.id].name,prize:((T.d.prizes[fi]||{})[a.cat]||{})[a.placeNum]||''}));
@@ -519,6 +534,10 @@ function tSetupHTML(){
       <label>Prizes for</label>${seg([['gross','Gross only'],['net','Net only'],['both','Gross & Net']],s.mode,"tSetS.bind(null,'mode')")}
       ${s.mode==='both'?'<p class="muted">A golfer can only win one prize: he gets the better one.</p>':'<br>'}
       <label>Places in each flight</label>${seg([[1,'1 place'],[2,'2 places'],[3,'3 places']],s.places,"tSetS.bind(null,'places')")}<br>
+      <label>Overall winner</label>${seg([['off','No'],['on','Yes']],s.overall?'on':'off',"tSetB.bind(null,'overall')")}
+      ${s.overall?`<br><label>Overall places</label>${seg([[1,'1 place'],[2,'2 places'],[3,'3 places']],s.overallPlaces||1,"tSetS.bind(null,'overallPlaces')")}
+      <br><label>Overall winners can also win in their flight</label>${seg([['off','No'],['on','Yes']],s.overallAlsoFlight?'on':'off',"tSetB.bind(null,'overallAlsoFlight')")}
+      <p class="muted">The best ${s.mode==='both'?'gross and net ':s.mode==='net'?'net ':'gross '}scores of the whole field${tDivsOn()||(s.gender||'mixed')==='mixed'?' (women and each division have their own overall)':''}. ${s.overallAlsoFlight?'An overall winner can also win a prize in his flight.':'An overall winner does not win a flight prize: the next golfers in his flight move up.'} Type the overall prizes on the Results page.</p>`:'<br>'}
       <label>Handicaps</label>${seg([['index','Golf Canada index (with decimals)'],['course','Course handicap (slope & rating)']],s.hcpMethod,"tSetS.bind(null,'hcpMethod')")}
       <p class="muted">Each golfer's handicap stays the same for every round.</p>
       <label>Ties for 1st place</label>${seg([['cardoff','Card-off (last 9, 6, 3, 1)'],['playoff','Playoff']],s.tieFirst,"tSetS.bind(null,'tieFirst')")}
@@ -567,7 +586,7 @@ function tSetRound(i,k,v){ const r=T.d.rounds[i]; if(k==='course'){ const c=(T.m
 const tPartnersOn=()=>T.d.settings.partners!==false;   // golfers may ask to play with someone (default: yes)
 function tSetPartners(v){ T.d.settings.partners=v==='yes'; tSave(); tAutoDraw(); tRender(); }
 function tSetDivisions(v){ T.d.settings.divisions=v; tResetFlights(); tSave(); tRender(); }
-function tSetS(k,v){ const s=T.d.settings; s[k]=(k==='places')?+v:v; tSave(); tRender(); }
+function tSetS(k,v){ const s=T.d.settings; s[k]=(k==='places'||k==='overallPlaces')?+v:v; tSave(); tRender(); }
 function tSetPurse(v){ T.d.settings.purse=v==='on'; tSave(); tRender(); }
 function tSetMax(v){ const n=v===''?0:Math.max(0,Math.round(+v)||0); T.d.settings.maxPlayers=n; tSave(); tAutoDraw(); tRender(); }
 function tRegSummary(){ const r=tRoster(), w=r.filter(p=>p.waiting).length, max=+T.d.settings.maxPlayers||0;
@@ -779,9 +798,10 @@ function tResultsHTML(){
     <div class="row noprint" style="margin-bottom:14px"><p style="flex:1;margin:0;font-size:1.15rem"><b>${final?'Final results':'Leaderboard after round '+upto+' of '+n}</b></p>
       <button class="btn big ghost" onclick="tPrintResults(${upto})">🖨 Print</button>
       <button class="btn big" onclick="tPublish('results')">📲 ${T.d.pubResults?'Update':'Publish'} on Golfer App</button></div>`;
-  R.playoffs.forEach(p=>{ h+=`<div class="warn"><b>Playoff needed: 1st ${p.cat}, ${p.flight}</b> – ${p.names.map(esc).join(', ')} are tied. Who won the playoff?<br>
+  R.playoffs.forEach(p=>{ h+=`<div class="warn"><b>Playoff needed: 1st ${p.cat}, ${esc(p.flight)}</b> – ${p.names.map(esc).join(', ')} are tied. Who won the playoff?<br>
     ${p.ids.map((id,i)=>`<button class="btn small" style="margin:6px 6px 0 0" onclick="T.d.playoff['${p.key}']='${id}';tSave();tRender()">${esc(p.names[i])}</button>`).join('')}</div>`; });
   const sk=s.mode==='gross'?'totG':'totN';
+  h+=tOverallHTML(R);
   R.flights.forEach((f,fi)=>{
     const aw=Object.fromEntries(f.awards.map(a=>[a.id,a]));
     const rows=[...f.rows].sort((a,b)=>(b.done-a.done)||((a[sk]??1e9)-(b[sk]??1e9))||((a.totG??1e9)-(b.totG??1e9)));
@@ -797,10 +817,17 @@ function tResultsHTML(){
   // typed prizes
   const cats=s.mode==='both'?['Gross','Net']:[s.mode==='gross'?'Gross':'Net'];
   h+=`<h2>Prizes</h2><div class="card noprint"><p class="muted" style="margin-top:0">Type what each place wins (e.g. "Callaway driver – donated by Smith's Hardware"). It shows with the results and prints.</p>
+    ${(R.overall||[]).map(o=>`<h3>${esc(o.name)}</h3><div class="row">${cats.map(cat=>Array.from({length:s.overallPlaces||1},(_,i)=>`<div style="flex:1;min-width:230px"><label>${ordinal(i+1)} ${cat}</label>
+      <input style="width:100%" value="${esc(((T.d.prizes['O|'+o.key]||{})[cat]||{})[i+1]||'')}" onchange="tSetPrize('O|${o.key}','${cat}',${i+1},this.value)"></div>`).join('')).join('')}</div>`).join('')}
     ${R.flights.map((f,fi)=>`<h3>${f.name}</h3><div class="row">${cats.map(cat=>Array.from({length:s.places},(_,i)=>`<div style="flex:1;min-width:230px"><label>${ordinal(i+1)} ${cat}</label>
       <input style="width:100%" value="${esc(((T.d.prizes[fi]||{})[cat]||{})[i+1]||'')}" onchange="tSetPrize(${fi},'${cat}',${i+1},this.value)"></div>`).join('')).join('')}</div>`).join('')}</div>`;
   return h;
 }
+// Overall winners box (Results page and printout)
+function tOverallHTML(R,print){ if(!(R.overall||[]).length) return '';
+  return R.overall.map(o=>`<h2>🏆 ${esc(o.name)}</h2>${print?'':'<div class="card">'}<table><tr><th>Place</th><th>Golfer</th><th class="num">Score</th><th>Prize</th></tr>
+    ${o.awards.length?o.awards.map(a=>`<tr><td><b>${a.place} ${a.cat}</b></td><td><b>${esc(a.name)}</b></td><td class="num">${a.cat==='Net'?num1(a.score):a.score}</td><td>${a.prize?'🎁 '+esc(a.prize):''}</td></tr>`).join('')
+      :'<tr><td colspan="4" class="muted">No complete scores yet.</td></tr>'}</table>${print?'':'</div>'}`).join(''); }
 function tFlightSkinsHTML(f){ const s=T.d.settings; if(!f.skins.length) return '';
   return `<h3 style="margin-top:14px">Flight skins</h3>${f.skins.map(x=>`<p style="margin:4px 0">${s.rounds>1?`<b>Round ${x.round}:</b> `:''}${x.holes.length
     ?x.holes.map(o=>`#${o.hole} ${esc(o.name)} (${o.low})`).join(' · ')+(s.skinsMoney&&x.value?` – <b>${money(x.value)}</b> each`:'')
@@ -819,7 +846,7 @@ function tMoneyHTML(R){ const s=T.d.settings; const list=Object.values(R.payouts
     ${list.map(p=>`<tr><td><b>${esc(p.name)}</b></td>${s.purse?`<td class="num">${p.prize?money(p.prize):''}</td>`:''}${fsOn?`<td class="num">${p.skins?money(p.skins):''}</td>`:''}${s.par3Skins&&s.skinsMoney?`<td class="num">${p.par3?money(p.par3):''}</td>`:''}<td class="num money"><b>${money(p.total)}</b></td></tr>`).join('')}</table></div>`; }
 function tSetPrize(fi,cat,place,v){ const p=T.d.prizes; p[fi]=p[fi]||{}; p[fi][cat]=p[fi][cat]||{}; p[fi][cat][place]=v.trim(); tSave(); }
 function tPrintResults(upto){ const R=tResults(upto), s=T.d.settings;
-  const html=R.flights.map(f=>{ const aw=Object.fromEntries(f.awards.map(a=>[a.id,a])), sk=s.mode==='gross'?'totG':'totN';
+  const html=tOverallHTML(R,true)+R.flights.map(f=>{ const aw=Object.fromEntries(f.awards.map(a=>[a.id,a])), sk=s.mode==='gross'?'totG':'totN';
     const rows=[...f.rows].sort((a,b)=>(b.done-a.done)||((a[sk]??1e9)-(b[sk]??1e9)));
     return `<h2>${f.name}</h2><table><tr><th>Golfer</th>${Array.from({length:upto},(_,i)=>`<th>R${i+1}</th>`).join('')}${s.mode!=='net'?'<th>Gross</th>':''}${s.mode!=='gross'?'<th>Net</th>':''}<th>Prize</th></tr>
       ${rows.map(r=>{ const a=aw[r.id]; return `<tr><td>${esc(r.name)}</td>${r.rounds.map(x=>`<td>${x?x.gross:'—'}</td>`).join('')}${s.mode!=='net'?`<td><b>${r.complete?r.totG:'—'}</b></td>`:''}${s.mode!=='gross'?`<td><b>${r.complete?num1(r.totN):'—'}</b></td>`:''}
@@ -833,7 +860,9 @@ function tPublicCopy(){
       draw:r.draw.published&&r.draw.mode!=='none'&&r.draw.groups?{mode:r.draw.mode,groups:r.draw.groups.map((g,gi)=>({label:drawLabel(r.draw,gi,r.draw.groups.length),players:g.filter(id=>P[id]).map(id=>({name:P[id].name,gcn:P[id].gcn}))}))}:null})),
     settings:{mode:s.mode,places:s.places,rounds:s.rounds,purse:!!s.purse,skinsMoney:!!s.skinsMoney,flightSkins:s.flightSkins||'off',par3Skins:!!s.par3Skins},results:null};
   if(d.pubResults&&played){ const R=tResults(played);
-    pub.results={upto:played,final:played===s.rounds,flights:R.flights.map(f=>({name:f.name,rows:f.rows.map(r=>({name:r.name,gcn:r.gcn,rounds:r.rounds.map(x=>x?{gross:x.gross,net:x.net}:null),totG:r.complete?r.totG:null,totN:r.complete?r.totN:null})),
+    pub.results={upto:played,final:played===s.rounds,
+      overall:(R.overall||[]).map(o=>({name:o.name,awards:o.awards.map(a=>({gcn:P[a.id].gcn,name:a.name,place:a.place,cat:a.cat,score:a.score,prize:a.prize||''}))})),
+      flights:R.flights.map(f=>({name:f.name,rows:f.rows.map(r=>({name:r.name,gcn:r.gcn,rounds:r.rounds.map(x=>x?{gross:x.gross,net:x.net}:null),totG:r.complete?r.totG:null,totN:r.complete?r.totN:null})),
       awards:f.awards.map(a=>({gcn:P[a.id].gcn,name:a.name,place:a.place,cat:a.cat,prize:a.prize||'',amount:s.purse?a.amount:0})),
       skins:f.skins.map(x=>({round:x.round,value:s.skinsMoney?x.value:0,holes:x.holes.map(o=>({hole:o.hole,low:o.low,name:o.name,gcn:P[o.id].gcn}))}))})),
       // par 3 skins: winners only show what they won; a hole nobody won says "No skin" (carry-over money stays off the phones)
