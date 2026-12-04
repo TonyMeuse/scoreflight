@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204181243';</script>
+<script>window.APP_VERSION='20261204181944';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -213,7 +213,7 @@ async function lwSet(gid,k,v){ const x=lwSigned().get(gid); if(!x) return; if(S.
 async function lwRemove(gid){ const g=lwG(gid); if(!confirm(`Remove ${g?g.name:'this golfer'} from the league night of ${fmtDate(S.lw.date)}?`)) return; S.busy++;
   try{ const r=await rpc('shop_signup_del',{d:S.lw.date,g:gid}); if(r.error) alert('Could not remove. Please check the internet.'); else S.lw.signups=S.lw.signups.filter(x=>x.gid!==gid); }catch(e){} finally{ S.busy--; }
   renderLW(); }
-// TESTING: sign up golfers from the league roster at random (about 7 in 10 paid, 6 in 10 in skins), marked as test.
+// TESTING: sign up golfers from the league roster at random (all paid, about 6 in 10 in skins), marked as test.
 // "Remove test golfers" takes off only those.
 async function lwAddTest(n){ const sg=lwSigned(); if(S.dir===null) await loadDir();
   const pool=(S.lw.golfers||[]).filter(g=>!sg.has(g.id)&&!lwMissing(g).length).map(g=>[Math.random(),g]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).slice(0,n);
@@ -221,7 +221,7 @@ async function lwAddTest(n){ const sg=lwSigned(); if(S.dir===null) await loadDir
   if(!confirm(`Sign up ${pool.length} golfers from the league roster for ${fmtDate(S.lw.date)} as a test?\n\nUse "Remove test golfers" to take them off when you're done.`)) return;
   S.busy++; let bad=0;
   try{ for(let i=0;i<pool.length;i+=5){ $('title').textContent=`🧪 Signing up test golfers… ${i}/${pool.length}`;
-      const rs=await Promise.all(pool.slice(i,i+5).map(g=>rpc('shop_signup_set',{d:S.lw.date,g:g.id,pdata:{skins:Math.random()<0.6,paid:Math.random()<0.7,by:'shop',test:true}}).catch(()=>({error:1}))));
+      const rs=await Promise.all(pool.slice(i,i+5).map(g=>rpc('shop_signup_set',{d:S.lw.date,g:g.id,pdata:{skins:Math.random()<0.6,paid:true,by:'shop',test:true}}).catch(()=>({error:1}))));
       bad+=rs.filter(r=>r.error).length; } }
   finally{ S.busy--; }
   if(bad) alert(`${bad} golfers could not be signed up. Please check the internet.`);
