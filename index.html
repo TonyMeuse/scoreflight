@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204152012';</script>
+<script>window.APP_VERSION='20261204152332';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -95,6 +95,7 @@ const cfg=window.LEAGUE_CONFIG||{};
 let sb=null, data=null, tab='results', tabChosen=false, weekSel=null, tSel=null;
 // Each league has its own link: index.html?l=<league code>. Every golfer signs in with his own account.
 let slug=new URLSearchParams(location.search).get('l')||get('ml.slug'), me=null, myGcn=null;
+let openTourn=new URLSearchParams(location.search).get('t');   // opened from a tournament alert: show that tournament
 function useLeague(s){ slug=s; put('ml.slug',s);
   if(new URLSearchParams(location.search).get('l')!==s) history.replaceState(null,'','?l='+encodeURIComponent(s)+location.hash); }
 const appUrl=()=>location.origin+location.pathname+(slug?'?l='+encodeURIComponent(slug):'');
@@ -180,7 +181,7 @@ async function startLeague(){ if(!slug) return startHome(); if(wantInstallScreen
       if(session) showNewPassword(); else showSignIn('That link has expired or was already used. Tap "Forgot your password?" below to get a new one.'); },2500);
     return; }
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
-  navigator.serviceWorker && navigator.serviceWorker.addEventListener('message',()=>refresh());
+  navigator.serviceWorker && navigator.serviceWorker.addEventListener('message',e=>{ const u=e.data&&e.data.open; if(u){ const t=new URL(u,location.href).searchParams.get('t'); if(t) openTourn=t; } refresh(); });
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&data) refresh(); });
   if(!slug) return startHome();
   useLeague(slug);
@@ -226,6 +227,7 @@ async function refresh(){ if(!slug) return goHome();
   }
   data=d; me=d.me.id||'none'; myGcn=d.me.gcn; $('title').textContent='⛳ '+d.name; d.myRegs=d.myRegs||[];
   // open on Tournaments when the golfer is registered in one that hasn't finished
+  if(openTourn){ tab='tourn'; tOpen=openTourn; tabChosen=true; openTourn=null; }
   if(!tabChosen&&d.myRegs.some(r=>{ const ds=(r.rounds||[]).map(x=>x&&x.date).filter(Boolean); return !ds.length||ds[ds.length-1]>=new Date().toISOString().slice(0,10); })) tab='tourn';
   if(!get('ml.asked.'+slug) && (await alertState())==='off') return showAskAlerts();
   draw();

@@ -18,7 +18,7 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || './';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(wins => {
-    for (const w of wins) { if ('focus' in w) { w.postMessage('refresh'); return w.focus(); } }
+    for (const w of wins) { if ('focus' in w) { w.postMessage({ open: url }); return w.focus(); } }
     return self.clients.openWindow(url);
   }));
 });

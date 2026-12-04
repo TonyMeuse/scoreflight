@@ -929,7 +929,11 @@ async function tPublish(what){
   const {error}=await sb.rpc('tourn_publish',{tid:T.id,code:T.code,pub:tPublicCopy()});
   if(error){ console.error(error); return alert('Could not publish. Please check the internet.'); }
   const gcns=tPlayers(0).map(p=>p.gcn).filter(Boolean);
-  const title=what==='draw'?`${d.name}: tee times are posted`:`${d.name}: results are posted`;
-  try{ await sb.functions.invoke('send-push',{body:{tournamentId:T.id,code:T.code,golferIds:gcns,title,body:what==='draw'?`Round ${T.round+1} tee times are on the app.`:'Tap to see the leaderboard.',url:'./'}}); }catch(e){ console.error(e); }
+  // The alert says which tournament and what was posted; tapping it opens that tournament in the app
+  const title=`🏆 ${d.name}${d.year?' '+d.year:''}`, played=tRoundsPlayed(), rd=d.rounds[T.round]||{};
+  const body=what==='draw'
+    ?`${d.settings.rounds>1?'Round '+(T.round+1)+' tee times':'Tee times'} are posted${rd.date?' for '+fmtDate(rd.date):''}. Tap to see your tee time.`
+    :`${played>=d.settings.rounds?'Final results':played?'Results after round '+played:'Results'} are posted. Tap to see the leaderboard.`;
+  try{ await sb.functions.invoke('send-push',{body:{tournamentId:T.id,code:T.code,golferIds:gcns,title,body,url:'./?t='+T.id}}); }catch(e){ console.error(e); }
   tSave(); tRender(); alert(what==='draw'?'Tee times are on the golfer app. Players with alerts turned on got a message.':'Results are on the golfer app. Players with alerts turned on got a message.');
 }
