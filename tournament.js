@@ -221,6 +221,21 @@ function tNormalize(d){ const def=tDefault(d.name,d.year);
   while(d.rounds.length<d.settings.rounds) d.rounds.push(tNewRound(d.rounds.length));
   return d; }
 const tD=()=>T.d, tS=()=>T.d.settings;
+// TESTING: fill every empty hole of this round with a believable score for the golfer's handicap
+// (par, plus bogeys spread to match the handicap, a few birdies and doubles). Holes already typed are kept.
+function tFillTest(ri){ const r=T.d.rounds[ri], c=r.course; if(!c) return;
+  const ps=tPlayers(ri), todo=ps.filter(p=>(r.scores[p.id]||[]).filter(v=>v>0).length<18);
+  if(!todo.length) return;
+  if(!confirm(`Fill the empty holes of ${todo.length} scorecard${todo.length>1?'s':''} in Round ${ri+1} with made-up scores?\n\nThis is for testing. Scores you already typed stay as they are.`)) return;
+  const si=c.si&&c.si.length===18?c.si:Array.from({length:18},(_,h)=>h+1);   // stroke index (hardest holes get the extra strokes first)
+  todo.forEach(p=>{ const ch=Math.max(0,Math.round(tCH(p,ri))), sc=(r.scores[p.id]||[]).slice(0,18);
+    while(sc.length<18) sc.push(0);
+    for(let h=0;h<18;h++){ if(+sc[h]>0) continue; const par=+c.pars[h]||4;
+      let s=par+Math.floor(ch/18)+(si[h]<=ch%18?1:0);   // strokes the handicap gives on this hole
+      const x=Math.random(); if(x<0.12) s-=1; else if(x>0.95) s+=2; else if(x>0.82) s+=1;   // a few birdies and doubles
+      sc[h]=Math.max(par-2,Math.max(1,s)); }
+    r.scores[p.id]=sc; });
+  tSave(); tRender(); }
 function tCH(p,ri){ if(p.index==null) return 0; const c=(T.d.rounds[ri]||T.d.rounds[0]).course;
   if(tS().hcpMethod==='course'&&c) return Math.round(p.index*c.slope/113+(c.rating-tPars(c)));
   return r1(p.index); }
@@ -769,7 +784,8 @@ function tScoresHTML(){
     h+=`<div class="lbl">Score</div>`; for(let i=start;i<start+9;i++) h+=`<input id="h${i}" class="${c.pars[i]===3?'p3':''}" inputmode="numeric" autocomplete="off" value="${s[i]||''}" oninput="tScoreInput(this,${i})" onfocus="this.select()">`;
     h+=`<div class="tot" id="t${start}">${sumRange(s,start)||''}</div>`; return h; };
   const idx=order.indexOf(p.id);
-  return tRoundSeg()+`<div class="scoreLayout"><div class="plist card">${list}</div>
+  const empty=ps.filter(p=>filled(p.id)<18).length;
+  return tRoundSeg()+(empty?`<div class="row noprint" style="justify-content:flex-end;margin-bottom:10px"><button class="btn ghost" onclick="tFillTest(${ri})">🧪 Fill all scorecards (test)</button></div>`:'')+`<div class="scoreLayout"><div class="plist card">${list}</div>
   <div><div class="card"><h2 style="margin-top:0">${esc(p.name)} <span class="muted" style="font-size:1rem">Round ${ri+1} · Handicap ${showStrokes(p.ch)}</span></h2>
     <div class="card-grid">${half(0,'Out')}</div><div class="card-grid">${half(9,'In')}</div>
     <p class="muted" style="margin:0">Type a score and it jumps to the next hole (for a 1 on a hole, press Tab). Leave holes blank if the golfer did not finish.</p>
