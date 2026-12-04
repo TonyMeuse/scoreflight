@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204120449';</script>
+<script>window.APP_VERSION='20261204120710';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -402,7 +402,7 @@ async function codeHash(area,c){ const b=await crypto.subtle.digest('SHA-256',ne
 const areaCodes=()=>db.settings.codes||(db.settings.codes={});
 function openArea(area){ if(area==='tourn') tToList(); else goArea('league'); }
 function codeBox(inner){ document.getElementById('nav').style.display='none';
-  app().innerHTML=`<div class="card" style="max-width:460px;margin:30px auto">${inner}</div>`;
+  app().innerHTML=`<div class="card" style="max-width:560px;margin:30px auto">${inner}</div>`;
   const i=app().querySelector('input'); if(i) i.focus(); }
 const pwInput=(id,ph,enter)=>`<input id="${id}" type="password" autocomplete="off" style="width:100%;font-size:1.3rem;margin-bottom:12px" placeholder="${ph}" onkeydown="if(event.key==='Enter')${enter}">`;
 function askArea(area,msg){
@@ -410,10 +410,10 @@ function askArea(area,msg){
   codeBox(`<h2 style="margin-top:0">🔒 ${esc(areaName(area))}</h2>${msg?`<p style="color:var(--red);font-weight:700">${msg}</p>`:''}
     <label>Passcode</label>${pwInput('ac','Type the passcode',`checkCode('${area}')`)}
     <button class="btn big" style="width:100%" onclick="checkCode('${area}')">Open</button><br><br>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between">
-      <button class="btn ghost" onclick="goArea('home')">◀ Back</button>
-      <button class="btn ghost" onclick="changeCode('${area}')">Change passcode</button>
-      <button class="btn ghost" onclick="forgotCode('${area}')">Forgot passcode?</button></div>`); }
+    <div style="display:flex;gap:10px;margin-bottom:10px">
+      <button class="btn ghost" style="flex:1" onclick="changeCode('${area}')">Change passcode</button>
+      <button class="btn ghost" style="flex:1" onclick="forgotCode('${area}')">Forgot passcode?</button></div>
+    <button class="btn ghost" style="width:100%" onclick="goArea('home')">◀ Back to menu</button>`); }
 async function checkCode(area){ const v=document.getElementById('ac').value; if(!v.trim()) return;
   if(await codeHash(area,v)!==areaCodes()[area]) return askArea(area,'That passcode is not right. Please try again.');
   openArea(area); }
@@ -1263,6 +1263,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204120449"></script>
+<script src="tournament.js?v=20261204120710"></script>
 </body>
 </html>
