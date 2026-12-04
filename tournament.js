@@ -53,15 +53,15 @@ const DRAW={ ctx:null };   // the draw being edited on screen (a tournament roun
   #tprint .rp-sub{font-size:13px;color:#555;margin:4px 0 10px}
   #tprint .rp-o{font-size:13px;margin:0 0 8px;line-height:1.5}
   #tprint .rp-ovs{display:flex;gap:16px;margin-bottom:12px} #tprint .rp-ov{flex:1;break-inside:avoid}
-  #tprint .rp-ol{display:flex;gap:10px;align-items:baseline;font-size:17px;padding:4px 6px;border-bottom:1px solid #e2e2e2}
-  #tprint .rp-ol .pl{width:100px;color:#555;font-size:15px} #tprint .rp-ol b{flex:1} #tprint .rp-ol .sc{font-weight:700}
-  #tprint .rp-cols{column-count:2;column-gap:18px}
-  #tprint .rp-block{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid;margin-bottom:14px}
+  #tprint .rp-ol{display:flex;gap:10px;align-items:baseline;font-size:16px;padding:2px 6px;border-bottom:1px solid #e2e2e2}
+  #tprint .rp-ol .pl{width:100px;color:#555;font-size:15px} #tprint .rp-ol b{width:46%} #tprint .rp-ol .sc{font-weight:700}
+  #tprint .rp-cols{}   /* flights one on top of another */
+  #tprint .rp-block{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid;margin-bottom:10px}
   #tprint.results h2{font-size:18px;margin:0 0 4px;padding:5px 8px;background:#e3efe6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #tprint.results h3{font-size:13px;margin:6px 0 2px}
   #tprint.results p{font-size:12px;margin:3px 0}
   #tprint.results table{width:100%;table-layout:fixed;border-collapse:collapse;margin:0}
-  #tprint.results th,#tprint.results td{font-size:14.5px;padding:4px 4px;border-bottom:1px solid #e2e2e2;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #tprint.results th,#tprint.results td{font-size:14px;padding:2px 6px;line-height:1.25;border-bottom:1px solid #e2e2e2;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #tprint.results th{font-size:12px;text-transform:uppercase;color:#555;border-bottom:1px solid #333}
   #tprint.results .n{text-align:right}
   #tprint.results td:nth-child(2){white-space:normal;overflow:visible}   /* a long name wraps instead of being cut */
@@ -883,11 +883,11 @@ function tMoneyHTML(R){ const s=T.d.settings; const list=Object.values(R.payouts
   return `<h2>Money</h2><div class="card"><table><tr><th>Golfer</th>${s.purse?'<th class="num">Prizes</th>':''}${fsOn?'<th class="num">Flight skins</th>':''}${s.par3Skins&&s.skinsMoney?'<th class="num">Par 3 skins</th>':''}<th class="num">Total</th></tr>
     ${list.map(p=>`<tr><td><b>${esc(p.name)}</b></td>${s.purse?`<td class="num">${p.prize?money(p.prize):''}</td>`:''}${fsOn?`<td class="num">${p.skins?money(p.skins):''}</td>`:''}${s.par3Skins&&s.skinsMoney?`<td class="num">${p.par3?money(p.par3):''}</td>`:''}<td class="num money"><b>${money(p.total)}</b></td></tr>`).join('')}</table></div>`; }
 function tSetPrize(fi,cat,place,v){ const p=T.d.prizes; p[fi]=p[fi]||{}; p[fi][cat]=p[fi][cat]||{}; p[fi][cat][place]=v.trim(); tSave(); }
-// Printed standings, compact: flights two side by side; one table per flight in finishing order,
+// Printed standings: flights one on top of another; one table per flight in finishing order,
 // prize winners highlighted in their row. Same columns in every flight; a flight never splits across pages.
 function tPrintResults(upto){ const R=tResults(upto), s=T.d.settings, many=upto>1, net=s.mode!=='gross', gross=s.mode!=='net';
   const basis=s.mode==='gross'?'totG':'totN', short=a=>a.place+' '+(a.cat==='Gross'?'G':'N')+(s.purse&&a.amount?' '+money(a.amount):'');
-  const cols=`<colgroup><col style="width:9%"><col>${many?Array.from({length:upto},()=>'<col style="width:9%">').join(''):''}${gross?'<col style="width:13%">':''}${net?'<col style="width:14%">':''}<col style="width:${s.purse?25:17}%"></colgroup>`;
+  const cols=`<colgroup><col style="width:6%"><col style="width:40%">${many?Array.from({length:upto},()=>'<col style="width:7%">').join(''):''}${gross?'<col style="width:9%">':''}${net?'<col style="width:10%">':''}<col></colgroup>`;
   const table=(f)=>{ const aw=Object.fromEntries(f.awards.map(a=>[a.id,a]));
     const rows=[...f.rows].sort((a,b)=>(b.done-a.done)||((a[basis]??1e9)-(b[basis]??1e9))||((a.totG??1e9)-(b.totG??1e9))||a.name.localeCompare(b.name));
     let pos=0, last=null; const P=rows.map((r,i)=>{ const v=r.complete?r[basis]:null; if(v==null) return '—'; if(v!==last){ pos=i+1; last=v; } return pos; });
