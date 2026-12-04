@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204182801';</script>
+<script>window.APP_VERSION='20261204183340';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -744,8 +744,8 @@ function resultsHTML(res){
   h+=`<h2>Payouts</h2><div class="card">${payouts.length?`<table><tr><th>Golfer</th><th class="num">Round</th><th class="num">Skins</th><th class="num">Par 3</th><th class="num">Total</th></tr>
     ${payouts.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="num">${p.round?money(p.round):''}</td><td class="num">${p.skins?money(p.skins):''}</td><td class="num">${p.par3?money(p.par3):''}</td><td class="num money">${money(p.total)}</td></tr>`).join('')}</table>`:'<p class="muted">No payouts yet — enter scores.</p>'}</div>`;
   h+=`<h2>Par 3 Skins (whole field)</h2><div class="card"><table><tr><th>Hole</th><th class="num">This week</th><th class="num">Carried in</th><th class="num">Pot</th><th>Result</th></tr>
-    ${res.par3.map(p=>`<tr><td><b>#${p.hole}</b></td><td class="num">${money(p.base)}</td><td class="num">${money(p.carryIn)}</td><td class="num money">${money(p.pot)}</td>
-    <td>${p.winner?`<b>${esc(p.winnerName)}</b> with a ${p.low}`:p.low==null?'<span class="muted">No scores</span>':`Tied (${p.tied} with ${p.low}) — <b>${money(p.pot)} rolls over</b>`}</td></tr>`).join('')}</table></div>`;
+    ${res.par3.map(p=>`<tr${p.winner?'':' class="noprint"'}><td><b>#${p.hole}</b></td><td class="num">${money(p.base)}</td><td class="num">${money(p.carryIn)}</td><td class="num money">${money(p.pot)}</td>
+    <td>${p.winner?`<b>${esc(p.winnerName)}</b> with a ${p.low}`:p.low==null?'<span class="muted">No scores</span>':`Tied (${p.tied} with ${p.low}) — <b>${money(p.pot)} rolls over</b>`}</td></tr>`).join('')}</table>${res.par3.some(p=>p.winner)?'':'<p class="print-only" style="margin:6px 0 0">No par 3 skin won tonight.</p>'}</div>`;
   res.flights.forEach(f=>{
     const sortKey=res.mode==='gross'?'gross':'net';
     const rows=[...f.rows].sort((a,b)=>(b.complete-a.complete)||a[sortKey]-b[sortKey]||a.gross-b.gross);
@@ -757,7 +757,7 @@ function resultsHTML(res){
       ${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="num">${showStrokes(r.ch)}</td><td class="num">${r.complete?r.gross:'—'}</td><td class="num">${r.complete?num1(r.net):'—'}</td>
         <td>${aw[r.id]?`<span class="pill yes">${aw[r.id].place} ${aw[r.id].cat}</span>`:''}</td><td class="num money">${aw[r.id]?money(aw[r.id].amount):''}</td></tr>`).join('')}</table>
       <h3 style="margin-top:20px">Skins — ${f.skinsPlayers} in, pot ${money(f.skinsPot)}, ${f.skinsWon} won${f.skinsWon?` at ${money(f.skinValue)} each`:''}</h3>
-      <table class="mt"><colgroup><col style="width:12%"><col><col style="width:13%"></colgroup><tr><th>Hole</th><th>Result</th><th class="num">Amount</th></tr>${f.holes.map(x=>`<tr><td>#${x.hole}</td><td>${x.winner?`<b>${esc(x.winnerName)}</b> with a ${x.low}`:x.low==null?'<span class="muted">—</span>':`<span class="muted">Tied (${x.tied} with ${x.low}) — no skin</span>`}</td><td class="num money">${x.winner?money(f.skinValue):''}</td></tr>`).join('')}</table>
+      <table class="mt"><colgroup><col style="width:12%"><col><col style="width:13%"></colgroup><tr><th>Hole</th><th>Result</th><th class="num">Amount</th></tr>${f.holes.map(x=>`<tr${x.winner?'':' class="noprint"'}><td>#${x.hole}</td><td>${x.winner?`<b>${esc(x.winnerName)}</b> with a ${x.low}`:x.low==null?'<span class="muted">—</span>':`<span class="muted">Tied (${x.tied} with ${x.low}) — no skin</span>`}</td><td class="num money">${x.winner?money(f.skinValue):''}</td></tr>`).join('')}</table>${f.holes.some(x=>x.winner)?'':'<p class="print-only" style="margin:6px 0 0">No skins won.</p>'}
     </div>`;
   });
   return h;
@@ -1406,6 +1406,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204182801"></script>
+<script src="tournament.js?v=20261204183340"></script>
 </body>
 </html>
