@@ -934,6 +934,6 @@ async function tPublish(what){
   const body=what==='draw'
     ?`${d.settings.rounds>1?'Round '+(T.round+1)+' tee times':'Tee times'} are posted${rd.date?' for '+fmtDate(rd.date):''}. Tap to see your tee time.`
     :`${played>=d.settings.rounds?'Final results':played?'Results after round '+played:'Results'} are posted. Tap to see the leaderboard.`;
-  try{ await sb.functions.invoke('send-push',{body:{tournamentId:T.id,code:T.code,golferIds:gcns,title,body,url:'./?t='+T.id}}); }catch(e){ console.error(e); }
+  try{ await sb.functions.invoke('send-push',{body:{tournamentId:T.id,code:T.code,golferIds:gcns,title,body,url:'./?t='+T.id+'&v='+(what==='draw'?'tee':'res')}}); }catch(e){ console.error(e); }
   tSave(); tRender(); alert(what==='draw'?'Tee times are on the golfer app. Players with alerts turned on got a message.':'Results are on the golfer app. Players with alerts turned on got a message.');
 }
