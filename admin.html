@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204191653';</script>
+<script>window.APP_VERSION='20261204191953';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -26,7 +26,7 @@
   body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;line-height:1.35}
   header{background:var(--green);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
   header h1{margin:0;font-size:1.5rem;letter-spacing:.5px}
-  nav{display:flex;gap:8px;flex-wrap:wrap;background:var(--green-dark);padding:10px 16px;position:sticky;top:0;z-index:10}
+  nav{display:flex;gap:8px;flex-wrap:wrap;background:var(--green-dark);padding:10px 16px;position:sticky;top:0;z-index:30}   /* above any stuck table heading */
   nav button{background:transparent;color:#fff;border:2px solid transparent;font-size:1.05rem;font-weight:600;padding:12px 20px;border-radius:12px;cursor:pointer;min-height:56px}
   nav button.on{background:#fff;color:var(--green-dark)}
   nav button:hover:not(.on){border-color:rgba(255,255,255,.5)}
@@ -1406,8 +1406,12 @@ async function openLeague(l){
 }
 async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
 // The top bar's height, so things that stay in view (the scorecard) sit just under it
-(function(){ const nav=document.getElementById('nav'); if(!nav||!window.ResizeObserver) return;
-  new ResizeObserver(()=>document.documentElement.style.setProperty('--navh',(nav.offsetHeight||0)+'px')).observe(nav); })();
+function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.documentElement.style.setProperty('--navh',(nav.offsetHeight||0)+'px'); }
+(function(){ const nav=document.getElementById('nav'); if(!nav) return;
+  if(window.ResizeObserver) new ResizeObserver(setNavH).observe(nav);
+  window.addEventListener('resize',setNavH);
+  // also after every page is drawn (the top bar changes between the Men's League and tournament pages)
+  new MutationObserver(()=>requestAnimationFrame(setNavH)).observe(nav,{childList:true,subtree:true,attributes:true}); })();
 (async function boot(){
   const cfg=window.LEAGUE_CONFIG||{};
   if(!window.supabase || !cfg.supabaseUrl || !cfg.supabaseAnonKey){
@@ -1418,6 +1422,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204191653"></script>
+<script src="tournament.js?v=20261204191953"></script>
 </body>
 </html>
