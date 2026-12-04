@@ -22,6 +22,10 @@ const DRAW={ ctx:null };   // the draw being edited on screen (a tournament roun
   .grp .gm{display:flex;justify-content:space-between;align-items:center;width:100%;font-size:1.05rem;padding:10px 12px;margin-bottom:6px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font-family:inherit;color:var(--ink);text-align:left}
   .grp .gm.sel{border-color:var(--gold);background:#fff6e0;font-weight:700}
   .grp .gm small{color:var(--muted)}
+  .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;align-items:start}
+  .mgrid label{display:block;min-height:2.6em;display:flex;align-items:flex-end}
+  .mgrid input{width:100%;max-width:200px}
+  .mgrid .mnote{color:var(--muted);font-size:.9rem;min-height:1.3em;margin-top:4px}
   .chip{display:inline-flex;align-items:center;gap:6px;background:var(--green-light);color:var(--green-dark);border-radius:999px;padding:6px 12px;margin:0 6px 6px 0;font-weight:600}
   .req{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}
   .lb td.pos{font-weight:800;width:48px}
@@ -598,10 +602,10 @@ function tSetupHTML(){
       const used=(s.purse?(+s.prizeFee||0):0)+(skM&&fsOn?tSkTotal():0)+(skM&&s.par3Skins?tP3Total():0), left=(+s.entryFee||0)-used;
       const parts=[]; if(s.purse) parts.push(`${money(+s.prizeFee||0)} gross &amp; net prizes`); if(skM&&fsOn) parts.push(`${money(tSkTotal())} flight skins`); if(skM&&s.par3Skins) parts.push(`${money(tP3Total())} par 3 skins`);
       const who=s.purse?'Each golfer pays':'Each golfer in skins pays';
-      return h+`<br><div class="row"><div><label>${s.purse?'Entry fee per golfer ($)':'Skins fee per golfer ($)'}</label><input type="number" min="0" step="1" value="${s.entryFee||0}" style="width:150px" onchange="tSetNum('entryFee',this.value)"></div>
-          ${s.purse?`<div><label>Gross &amp; net prizes ($)</label><input type="number" min="0" step="0.5" value="${s.prizeFee||0}" style="width:150px" onchange="tSetNum('prizeFee',this.value)"></div>`:''}
-          ${skM&&fsOn?`<div><label>Flight skins${n>1?', whole tournament':''} ($)</label><input type="number" min="0" step="1" value="${tSkTotal()}" style="width:150px" onchange="tSetNum('skinsTotal',this.value)">${n>1?`<div class="muted" style="font-size:.9rem">= ${money(tSkTotal()/n)} each round</div>`:''}</div>`:''}
-          ${skM&&s.par3Skins?`<div><label>Par 3 skins${n>1?', whole tournament':''} ($)</label><input type="number" min="0" step="1" value="${tP3Total()}" style="width:150px" onchange="tSetNum('par3Total',this.value)"><div class="muted" style="font-size:.9rem">${p3n} par 3s${n>1?' over '+n+' rounds':''}, all the money is won</div></div>`:''}</div>
+      return h+`<br><div class="mgrid"><div><label>${s.purse?'Entry fee per golfer ($)':'Skins fee per golfer ($)'}</label><input type="number" min="0" step="1" value="${s.entryFee||0}" onchange="tSetNum('entryFee',this.value)"><div class="mnote"></div></div>
+          ${s.purse?`<div><label>Gross &amp; net prizes ($)</label><input type="number" min="0" step="0.5" value="${s.prizeFee||0}" onchange="tSetNum('prizeFee',this.value)"><div class="mnote"></div></div>`:''}
+          ${skM&&fsOn?`<div><label>Flight skins${n>1?', whole tournament':''} ($)</label><input type="number" min="0" step="1" value="${tSkTotal()}" onchange="tSetNum('skinsTotal',this.value)"><div class="mnote">${n>1?`= ${money(tSkTotal()/n)} each round`:''}</div></div>`:''}
+          ${skM&&s.par3Skins?`<div><label>Par 3 skins${n>1?', whole tournament':''} ($)</label><input type="number" min="0" step="1" value="${tP3Total()}" onchange="tSetNum('par3Total',this.value)"><div class="mnote">${p3n} par 3s${n>1?' over '+n+' rounds':''}, all the money is won</div></div>`:''}</div>
           <p style="margin-bottom:0">${who} <b>${money(+s.entryFee||0)}</b>: ${parts.join(' + ')} = <b>${money(used)}</b> paid out.
             ${left>0.004?`<b>${money(left)}</b> is not paid out (kept by the club).`:left<-0.004?`<b style="color:var(--red)">That's ${money(-left)} more than the ${s.purse?'entry':'skins'} fee.</b>`:''}</p>
           ${s.purse&&skM?'<p class="muted" style="margin-bottom:0">Golfers who are not in skins pay only the prize part.</p>':''}
