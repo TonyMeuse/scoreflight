@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204190026';</script>
+<script>window.APP_VERSION='20261204190658';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -64,7 +64,11 @@
   th{font-size:.85rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
   table.mt{table-layout:fixed} table.mt td,table.mt th{overflow:hidden;text-overflow:ellipsis}
   /* table headings stay visible (just under the top bar) while scrolling down a long table */
-  @media screen{ #app th{position:sticky;top:var(--navh,80px);z-index:3;background:var(--card);box-shadow:0 1px 0 var(--line)} }
+  @media screen{ #app th{position:sticky;top:var(--navh,80px);z-index:10;background:var(--card);box-shadow:0 -8px 0 var(--card),0 1px 0 var(--line)} }
+  /* a table in a box that scrolls sideways: on a wide screen the box doesn't need to scroll, so the heading can stick properly;
+     on a narrow screen the heading simply scrolls with the table (sticking inside such a box puts it in the wrong place) */
+  @media screen and (min-width:900px){ #app [style*="overflow-x:auto"]{overflow-x:visible!important} }
+  @media screen and (max-width:899px){ #app [style*="overflow-x:auto"] th{position:static} }
   td.num,th.num{text-align:right}
   .pill{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:.9rem}
   .pill.yes{background:var(--green-light);color:var(--green-dark)}
@@ -1414,6 +1418,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204190026"></script>
+<script src="tournament.js?v=20261204190658"></script>
 </body>
 </html>
