@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204152552';</script>
+<script>window.APP_VERSION='20261204153247';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -38,6 +38,10 @@
   .tt .nm{flex:1;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:5px;font-size:1.08rem}
   .tt.mine{border:2px solid var(--gold);background:var(--gold-light)} .tt.mine .tm{background:var(--gold);color:#fff}
   .tt .you{font-weight:800}
+  /* overall winners: place, name and score each in their own column, so the names line up */
+  .ovr{display:grid;grid-template-columns:104px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+  .ovr .pl{background:var(--green-light);color:var(--green-dark);border-radius:999px;padding:4px 0;text-align:center;font-weight:700;font-size:.9rem}
+  .ovr .nm{min-width:0;overflow-wrap:anywhere} .ovr .sc{text-align:right}
   .treg{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;font:inherit;color:var(--ink);cursor:pointer}
   .treg .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px} .treg .dl{display:flex;flex-direction:column;gap:2px} .treg .ln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .treg .tx b{font-size:1.15rem} .treg .go{font-size:2rem;color:var(--green);line-height:1}
   .mytee{border:2px solid var(--gold);background:var(--gold-light);text-align:center} .mytee .big{font-size:2.2rem;font-weight:800;color:var(--green-dark);margin:2px 0}
@@ -487,8 +491,8 @@ function rTourn(){
   const R=t.results;
   if(R){ h+=`<p id="res-sec" class="muted" style="margin-top:0;scroll-margin-top:80px">${R.final?'Final results':'Leaderboard after round '+R.upto+' of '+st.rounds}</p>`;
     (R.overall||[]).forEach(o=>{ if(!o.awards.length) return;
-      h+=`<div class="card"><h3 style="margin-top:0">🏆 ${esc(o.name)}</h3>${o.awards.map(a=>`<div class="${mine(a.gcn)?'me':''}" style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)">
-        <span><span class="pill">${a.place} ${a.cat}</span> <b>${esc(a.name)}</b>${mine(a.gcn)?' (you)':''}${a.prize?`<br><span class="muted" style="font-size:.9rem">🎁 ${esc(a.prize)}</span>`:''}</span><b>${a.cat==='Net'?num1(a.score):a.score}</b></div>`).join('')}</div>`; });
+      h+=`<div class="card"><h3 style="margin-top:0">🏆 ${esc(o.name)}</h3>${o.awards.map(a=>`<div class="ovr${mine(a.gcn)?' me':''}">
+        <span class="pl">${a.place} ${a.cat}</span><span class="nm"><b>${esc(a.name)}</b>${mine(a.gcn)?' (you)':''}${a.prize?`<br><span class="muted" style="font-size:.9rem">🎁 ${esc(a.prize)}</span>`:''}</span><b class="sc">${a.cat==='Net'?num1(a.score):a.score}</b></div>`).join('')}</div>`; });
     R.flights.forEach(f=>{ const aw={}; f.awards.forEach(a=>aw[a.gcn]=a); const sk=st.mode==='gross'?'totG':'totN';
       const rows=[...f.rows].sort((a,b)=>((a[sk]??1e9)-(b[sk]??1e9))||((a.totG??1e9)-(b.totG??1e9)));
       const m=f.rows.some(r=>mine(r.gcn));
