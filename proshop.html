@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204074152';</script>
+<script>window.APP_VERSION='20261204112930';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -148,6 +148,8 @@ function render(){
       <b>${{men:'Men only',women:'Women only'}[s.gender]||'Men & women'}</b>${max?` · limit ${max} players`:''}${skinsOn()?' · skins game':''}</p>
     <div class="stats"><div class="stat">Registered<b>${field.length}${max?' / '+max:''}</b></div><div class="stat">Paid<b>${field.filter(p=>p.paid).length}</b></div>
       <div class="stat">Not paid<b>${field.filter(p=>!p.paid).length}</b></div>${wait.length?`<div class="stat">Waiting list<b>${wait.length}</b></div>`:''}</div>`;
+  const nTest=R.filter(p=>p.test).length;
+  if(!closed) h+=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn ghost small" onclick="addTest(45)">🧪 Add 45 test players</button>${nTest?`<button class="btn ghost small" onclick="removeTest()">🗑 Remove test players (${nTest})</button>`:''}</div>`;
   if(closed) h+=`<div class="bad" style="margin-top:14px"><b>Registration is closed.</b> You can still mark golfers as paid. The league admin can reopen it.</div>`;
   else if(max&&field.length>=max) h+=`<div class="warn" style="margin-top:14px"><b>The tournament is full.</b> New golfers go on the waiting list; when someone is removed, the first one waiting moves in.</div>`;
   if(!closed){
@@ -272,6 +274,35 @@ async function unregister(id){ const p=S.t.players[id]; if(!p) return;
   if(!confirm(`Remove ${p.name} from ${S.t.name}?`)) return; S.busy++;
   try{ const r=await rpc('shop_reg_del',{tid:S.t.id,p:id}); if(r.error) alert('Could not remove. Please check the internet.'); }catch(e){} finally{ S.busy--; }
   for(const o of Object.values(S.t.players)) if(o.partner===id){ delete o.partner; await save(o); }
+  await refresh(true); }
+// Pretend golfers for showing people how it works. They are marked test:true and the "Remove test players" button deletes only them.
+const TEST_FIRST=['Bob','Gary','Mike','Dave','Steve','Paul','Rick','Tom','Jim','Ken','Doug','Brian','Rob','Terry','Larry','Ron','Dan','Pete','Wayne','Al','Ray','Bill','Joe','Frank','Gord'];
+const TEST_FIRST_F=['Linda','Susan','Karen','Donna','Carol','Diane','Brenda','Janet','Lori','Cathy'];
+const TEST_LAST=['Smith','Brown','Tremblay','Martin','Roy','Wilson','MacDonald','Gagnon','Johnson','Taylor','Campbell','Anderson','Leblanc','Clark','White','Young','Scott','Murray','Fraser','Reid','Stewart','Cormier','Boudreau','Walsh','Kelly'];
+async function addTest(n){
+  const g=S.t.settings.gender||'mixed', taken=new Set(Object.keys(S.t.players));
+  if(!confirm(`Add ${n} pretend golfers to ${S.t.name}?\n\nThey're marked as test players. Use "Remove test players" to delete them when you're done.`)) return;
+  const pick=a=>a[Math.floor(Math.random()*a.length)], list=[]; let k=1;
+  while(list.length<n){ const id='test'+k++; if(taken.has(id)) continue;
+    const sex=g==='men'?'M':g==='women'?'F':(Math.random()<0.2?'F':'M');
+    const p={id,name:pick(sex==='F'?TEST_FIRST_F:TEST_FIRST)+' '+pick(TEST_LAST),gcn:String(9990000+k),index:Math.round(Math.random()*300)/10,club:'',gender:sex,
+      by:'shop',test:true,paid:Math.random()<0.7,skins:skinsOn()?Math.random()<0.6:false};
+    if(divsOn()){ const r=Math.random(); p.div=r<0.6?['champ']:r<0.8?['senior']:r<0.9?['champ','senior']:['super']; }
+    list.push(p); }
+  S.busy++; let bad=0;
+  try{ for(let i=0;i<list.length;i+=5){ $('title').textContent=`🧪 Adding test players… ${i}/${list.length}`;
+      const rs=await Promise.all(list.slice(i,i+5).map(p=>{ const {id,waiting,regAt,...data}=p; return sb.rpc('shop_reg_set',{s:S.slug,code:S.code,tid:S.t.id,p:id,pdata:data}); }));
+      bad+=rs.filter(r=>r.error).length; } }
+  finally{ S.busy--; }
+  if(bad) alert(`${bad} test players could not be added. Please check the internet.`);
+  await refresh(true); }
+async function removeTest(){ const ids=Object.values(S.t.players).filter(p=>p.test).map(p=>p.id); if(!ids.length) return;
+  if(!confirm(`Remove all ${ids.length} test players from ${S.t.name}?\n\nReal golfers stay.`)) return;
+  S.busy++;
+  try{ for(let i=0;i<ids.length;i+=5){ $('title').textContent=`🗑 Removing test players… ${i}/${ids.length}`;
+      await Promise.all(ids.slice(i,i+5).map(id=>sb.rpc('shop_reg_del',{s:S.slug,code:S.code,tid:S.t.id,p:id}))); } }
+  finally{ S.busy--; }
+  for(const o of Object.values(S.t.players)) if(o.partner&&ids.includes(o.partner)&&!o.test){ delete o.partner; await save(o); }
   await refresh(true); }
 async function refresh(force){ if(!S.t) return; const id=S.t.id;
   const a=document.activeElement; if(!force&&a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.id!=='q'&&a.id!=='rq') return;   // don't disturb typing
