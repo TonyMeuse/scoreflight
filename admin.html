@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204163114';</script>
+<script>window.APP_VERSION='20261204163443';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -62,6 +62,7 @@
   table{border-collapse:collapse;width:100%}
   th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:1.05rem}
   th{font-size:.85rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  table.mt{table-layout:fixed} table.mt td,table.mt th{overflow:hidden;text-overflow:ellipsis}
   /* table headings stay visible (just under the top bar) while scrolling down a long table */
   @media screen{ #app th{position:sticky;top:var(--navh,80px);z-index:3;background:var(--card);box-shadow:0 1px 0 var(--line)} }
   td.num,th.num{text-align:right}
@@ -682,11 +683,12 @@ function resultsHTML(res){
     const aw=Object.fromEntries(f.awards.map(a=>[a.id,a]));
     h+=`<h2>${f.name}</h2><div class="card">
       <p class="muted" style="margin-top:0">${f.rows.length} players · Round purse ${money(f.purse)}${res.mode==='both'?` (${money(f.purse/2)} gross / ${money(f.purse/2)} net)`:''}</p>
-      <table><tr><th>Golfer</th><th class="num">Hcp</th><th class="num">Gross</th><th class="num">Net</th><th>Prize</th></tr>
+      <table class="mt"><colgroup><col><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:16%"><col style="width:13%"></colgroup>
+      <tr><th>Golfer</th><th class="num">Hcp</th><th class="num">Gross</th><th class="num">Net</th><th>Prize</th><th class="num">Amount</th></tr>
       ${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="num">${showStrokes(r.ch)}</td><td class="num">${r.complete?r.gross:'—'}</td><td class="num">${r.complete?num1(r.net):'—'}</td>
-        <td>${aw[r.id]?`<span class="pill yes">${aw[r.id].place} ${aw[r.id].cat}</span> <span class="money">${money(aw[r.id].amount)}</span>`:''}</td></tr>`).join('')}</table>
+        <td>${aw[r.id]?`<span class="pill yes">${aw[r.id].place} ${aw[r.id].cat}</span>`:''}</td><td class="num money">${aw[r.id]?money(aw[r.id].amount):''}</td></tr>`).join('')}</table>
       <h3 style="margin-top:20px">Skins — ${f.skinsPlayers} in, pot ${money(f.skinsPot)}, ${f.skinsWon} won${f.skinsWon?` at ${money(f.skinValue)} each`:''}</h3>
-      <table><tr><th>Hole</th><th>Result</th></tr>${f.holes.map(x=>`<tr><td>#${x.hole}</td><td>${x.winner?`<b>${esc(x.winnerName)}</b> with a ${x.low} <span class="money">${money(f.skinValue)}</span>`:x.low==null?'<span class="muted">—</span>':`<span class="muted">Tied (${x.tied} with ${x.low}) — no skin</span>`}</td></tr>`).join('')}</table>
+      <table class="mt"><colgroup><col style="width:12%"><col><col style="width:13%"></colgroup><tr><th>Hole</th><th>Result</th><th class="num">Amount</th></tr>${f.holes.map(x=>`<tr><td>#${x.hole}</td><td>${x.winner?`<b>${esc(x.winnerName)}</b> with a ${x.low}`:x.low==null?'<span class="muted">—</span>':`<span class="muted">Tied (${x.tied} with ${x.low}) — no skin</span>`}</td><td class="num money">${x.winner?money(f.skinValue):''}</td></tr>`).join('')}</table>
     </div>`;
   });
   return h;
@@ -1341,6 +1343,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204163114"></script>
+<script src="tournament.js?v=20261204163443"></script>
 </body>
 </html>
