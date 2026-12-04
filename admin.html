@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204171131';</script>
+<script>window.APP_VERSION='20261204171715';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -873,7 +873,12 @@ function rSettings(){
   const ec=state.editCourse;
   const p3n=(getCourse(db.week.courseId)||{pars:[3,3,3,3]}).pars.filter(x=>x===3).length;
   const used=(+s.roundFee||0)+(+s.skinsFee||0)+(+s.par3Fee||0)*p3n, left=(+s.entryFee||0)-used;
-  return `<h2 style="margin-top:0">Money</h2><div class="card"><div class="row">
+  return `<h2 style="margin-top:0">Courses</h2>
+  ${ec?courseForm(ec):`<div class="card">${db.courses.length?`<table><tr><th>Course</th><th class="num">Par</th><th class="num">Slope</th><th class="num">Rating</th><th></th></tr>
+    ${db.courses.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td class="num">${coursePar(c)}</td><td class="num">${c.slope}</td><td class="num">${c.rating}</td>
+      <td style="white-space:nowrap"><button class="btn small" onclick="editCourse('${c.id}')">Edit</button> <button class="btn small danger" onclick="delCourse('${c.id}')">Delete</button></td></tr>`).join('')}</table><br>`:'<p class="muted">No course yet.</p>'}
+    <button class="btn big" onclick="editCourse(null)">+ Add Course</button></div>`}
+  <h2>Money</h2><div class="card"><div class="row">
     <div><label>Entry fee per golfer ($)</label><input type="number" min="0" step="1" value="${s.entryFee??''}" style="width:150px" onchange="setNum('entryFee',this.value)"></div>
     <div><label>Gross + net prizes ($)</label><input type="number" min="0" step="0.5" value="${s.roundFee}" style="width:150px" onchange="setNum('roundFee',this.value)"></div>
     <div><label>Flight skins ($)</label><input type="number" min="0" step="0.5" value="${s.skinsFee}" style="width:150px" onchange="setNum('skinsFee',this.value)"></div>
@@ -895,11 +900,6 @@ function rSettings(){
     <br><label>Percentage for each place (must add up to 100)</label><div class="row">
     ${s.pct[s.places].map((p,i)=>`<div><label>${ordinal(i+1)} place %</label><input type="number" min="0" max="100" value="${p}" style="width:130px" onchange="setPct(${i},this.value)"></div>`).join('')}
     <div style="padding-bottom:14px">${(()=>{const t=s.pct[s.places].reduce((a,b)=>a+(+b||0),0);return t===100?'<span class="pill yes">Total 100% ✓</span>':`<span class="pill no" style="background:var(--red-light);color:var(--red)">Total ${t}% — should be 100%</span>`})()}</div></div></div>
-  <h2>Courses</h2>
-  ${ec?courseForm(ec):`<div class="card">${db.courses.length?`<table><tr><th>Course</th><th class="num">Par</th><th class="num">Slope</th><th class="num">Rating</th><th></th></tr>
-    ${db.courses.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td class="num">${coursePar(c)}</td><td class="num">${c.slope}</td><td class="num">${c.rating}</td>
-      <td style="white-space:nowrap"><button class="btn small" onclick="editCourse('${c.id}')">Edit</button> <button class="btn small danger" onclick="delCourse('${c.id}')">Delete</button></td></tr>`).join('')}</table><br>`:'<p class="muted">No course yet.</p>'}
-    <button class="btn big" onclick="editCourse(null)">+ Add Course</button></div>`}
   <h2>Course Directory</h2><div class="card"><p class="muted" style="margin-top:0">The course's full golfer list, loaded from the pro shop's spreadsheet: search it, see each golfer's contact info, add golfers to the league roster or update their handicap. Only you can see it, never the golfers.</p>
     <button class="btn big" onclick="openDirectory()">📇 Open Course Directory</button></div>
   <h2>Pro shop registration</h2><div class="card">
@@ -1356,6 +1356,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204171131"></script>
+<script src="tournament.js?v=20261204171715"></script>
 </body>
 </html>
