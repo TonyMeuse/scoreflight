@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204154648';</script>
+<script>window.APP_VERSION='20261204154951';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -99,7 +99,7 @@ const cfg=window.LEAGUE_CONFIG||{};
 let sb=null, data=null, tab='results', tabChosen=false, weekSel=null, tSel=null;
 // Each league has its own link: index.html?l=<league code>. Every golfer signs in with his own account.
 let slug=new URLSearchParams(location.search).get('l')||get('ml.slug'), me=null, myGcn=null;
-let openTourn=new URLSearchParams(location.search).get('t'), openWhat=new URLSearchParams(location.search).get('v');   // opened from a tournament alert: show that tournament (tee times or results)
+let pendingJump=null, openTourn=new URLSearchParams(location.search).get('t'), openWhat=new URLSearchParams(location.search).get('v');   // opened from a tournament alert: show that tournament (tee times or results)
 function useLeague(s){ slug=s; put('ml.slug',s);
   if(new URLSearchParams(location.search).get('l')!==s) history.replaceState(null,'','?l='+encodeURIComponent(s)+location.hash); }
 const appUrl=()=>location.origin+location.pathname+(slug?'?l='+encodeURIComponent(slug):'');
@@ -233,7 +233,7 @@ async function refresh(){ if(!slug) return goHome();
   // open on Tournaments when the golfer is registered in one that hasn't finished
   if(openTourn){ tab='tourn'; tOpen=openTourn; tabChosen=true; openTourn=null;
     // jump to what the alert was about: the latest tee times, or the leaderboard
-    const w=openWhat; openWhat=null; setTimeout(()=>{ const el=w==='tee'?[...document.querySelectorAll('.tee-sec')].pop():document.getElementById('res-sec'); if(el) el.scrollIntoView({block:'start'}); },60); }
+    pendingJump=openWhat||'res'; openWhat=null; }
   if(!tabChosen&&d.myRegs.some(r=>{ const ds=(r.rounds||[]).map(x=>x&&x.date).filter(Boolean); return !ds.length||ds[ds.length-1]>=new Date().toISOString().slice(0,10); })) tab='tourn';
   if(!get('ml.asked.'+slug) && (await alertState())==='off') return showAskAlerts();
   draw();
@@ -381,12 +381,15 @@ function setHdrHeight(){ const h=document.querySelector('header'); document.docu
 window.addEventListener('resize',setHdrHeight);
 function draw(){
   if(data) syncPush();
+  if(pendingJump) requestAnimationFrame(()=>setTimeout(()=>{ if(!pendingJump||tab!=='tourn') return;
+    const el=pendingJump==='tee'?[...document.querySelectorAll('.tee-sec')].pop():document.getElementById('res-sec');
+    if(el){ el.scrollIntoView({block:'start'}); pendingJump=null; } },50));
   setTimeout(setHdrHeight,0);
   $('hdrBtn').innerHTML=(canInstall()?`<button onclick="showInstall()" style="background:#fff;color:var(--green);margin-right:6px">📲 Get App</button>`:'')
     +`<button id="bell" onclick="showAlertsScreen()" style="margin-right:6px">🔔</button>`
     +`<button onclick="showAccount()">${esc(myName().split(' ')[0])} ▾</button>`;
   updateBell();
-  const hasT=(data.myRegs||[]).length;   // the Tournaments tab only shows for golfers registered in one
+  const hasT=(data.myRegs||[]).length||tOpen;   // the Tournaments tab only shows for golfers registered in one (or opened from an alert)
   const T=[['results','⛳','League'],...(hasT?[['tourn','🏆','Tournaments']]:[]),['me','📊','My Stats']];
   if(tab==='tourn'&&!hasT) tab='results';
   $('tabs').style.display='flex';
@@ -482,8 +485,9 @@ function rMyRegs(){ const regs=data.myRegs||[];
 }
 function rTourn(){
   const regs=data.myRegs||[];
-  if(!tOpen||!regs.some(r=>r.id===tOpen)) { tOpen=null; return rMyRegs(); }
-  const reg=regs.find(r=>r.id===tOpen), t=(data.tournaments||[]).find(x=>x.id===tOpen);
+  const t=(data.tournaments||[]).find(x=>x.id===tOpen);
+  if(!tOpen||!(regs.some(r=>r.id===tOpen)||t)) { tOpen=null; return rMyRegs(); }
+  const reg=regs.find(r=>r.id===tOpen)||t;
   let h=`<button class="btn ghost" style="width:auto;padding:10px 16px;font-size:1rem;margin-bottom:12px" onclick="tOpen=null;draw();scrollTo(0,0)">◀ My tournaments</button>
     <h2 style="margin-top:0">🏆 ${esc(reg.name)} ${reg.year||''}</h2>`;
   if(!t) return h+'<div class="card center muted">Tee times will show here when they are posted.</div>';
