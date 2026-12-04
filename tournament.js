@@ -886,20 +886,20 @@ function tSetPrize(fi,cat,place,v){ const p=T.d.prizes; p[fi]=p[fi]||{}; p[fi][c
 // Printed standings: flights one on top of another; one table per flight in finishing order,
 // prize winners highlighted in their row. Same columns in every flight; a flight never splits across pages.
 function tPrintResults(upto){ const R=tResults(upto), s=T.d.settings, many=upto>1, net=s.mode!=='gross', gross=s.mode!=='net';
-  const basis=s.mode==='gross'?'totG':'totN', short=a=>a.place+' '+(a.cat==='Gross'?'G':'N')+(s.purse&&a.amount?' '+money(a.amount):'');
+  const basis=s.mode==='gross'?'totG':'totN', short=a=>a.place+' '+a.cat+(s.purse&&a.amount?' '+money(a.amount):'');
   const cols=`<colgroup><col style="width:6%"><col style="width:40%">${many?Array.from({length:upto},()=>'<col style="width:7%">').join(''):''}${gross?'<col style="width:9%">':''}${net?'<col style="width:10%">':''}<col></colgroup>`;
   const table=(f)=>{ const aw=Object.fromEntries(f.awards.map(a=>[a.id,a]));
     const rows=[...f.rows].sort((a,b)=>(b.done-a.done)||((a[basis]??1e9)-(b[basis]??1e9))||((a.totG??1e9)-(b.totG??1e9))||a.name.localeCompare(b.name));
     let pos=0, last=null; const P=rows.map((r,i)=>{ const v=r.complete?r[basis]:null; if(v==null) return '—'; if(v!==last){ pos=i+1; last=v; } return pos; });
     const lab=P.map((p,i)=>p!=='—'&&(P[i-1]===p||P[i+1]===p)?'T'+p:p);
-    return `<table>${cols}<tr><th>#</th><th>Golfer</th>${many?Array.from({length:upto},(_,i)=>`<th class="n">R${i+1}</th>`).join(''):''}${gross?'<th class="n">Grs</th>':''}${net?'<th class="n">Net</th>':''}<th>Prize</th></tr>
+    return `<table>${cols}<tr><th>#</th><th>Golfer</th>${many?Array.from({length:upto},(_,i)=>`<th class="n">R${i+1}</th>`).join(''):''}${gross?'<th class="n">Gross</th>':''}${net?'<th class="n">Net</th>':''}<th>Prize</th></tr>
       ${rows.map((r,i)=>{ const a=aw[r.id]; return `<tr${a?' class="w"':''}><td>${lab[i]}</td><td>${esc(r.name)}</td>${many?r.rounds.map(x=>`<td class="n">${x?x.gross:'—'}</td>`).join(''):''}
         ${gross?`<td class="n">${r.complete?r.totG:'—'}</td>`:''}${net?`<td class="n">${r.complete?num1(r.totN):'—'}</td>`:''}<td>${a?short(a):''}</td></tr>`; }).join('')}</table>`; };
   const overall=(R.overall||[]).filter(o=>o.awards.length).map(o=>`<div class="rp-ov"><h2>🏆 ${esc(o.name)}</h2>${[...o.awards].sort((x,y)=>x.placeNum-y.placeNum||(x.cat==='Gross'?-1:1))
       .map(a=>`<div class="rp-ol"><span class="pl">${a.place} ${a.cat}</span><b>${esc(a.name)}</b><span class="sc">${a.cat==='Net'?num1(a.score):a.score}</span></div>`).join('')}</div>`).join('');
   // donated prizes typed on the Results page, listed once at the end (instead of in every row)
   const given=[...(R.overall||[]).flatMap(o=>o.awards.map(a=>({f:o.name,a}))),...R.flights.flatMap(f=>f.awards.map(a=>({f:f.name,a})))].filter(x=>x.a.prize);
-  const html=`<div class="rp-sub">${{gross:'Gross',net:'Net',both:'Gross & Net'}[s.mode]} · ${R.flights.reduce((n,f)=>n+f.rows.length,0)} golfers · # = position by ${basis==='totG'?'gross':'net'} · Grs = gross · G = gross prize, N = net prize</div><div class="rp-ovs">${overall}</div>
+  const html=`<div class="rp-sub">${{gross:'Gross',net:'Net',both:'Gross & Net'}[s.mode]} · ${R.flights.reduce((n,f)=>n+f.rows.length,0)} golfers · # = position by ${basis==='totG'?'gross':'net'}</div><div class="rp-ovs">${overall}</div>
     <div class="rp-cols">${R.flights.map(f=>`<div class="rp-block"><h2>${esc(f.name)}</h2>${table(f)}${tFlightSkinsHTML(f)}</div>`).join('')}</div>
     ${given.length?`<div class="rp-o"><b>🎁 Prizes:</b> ${given.map(x=>`${esc(x.f)} ${x.a.place} ${x.a.cat}: ${esc(x.a.name)} – ${esc(x.a.prize)}`).join(' · ')}</div>`:''}
     ${tPar3HTML(R)}${tMoneyHTML(R)}`;
