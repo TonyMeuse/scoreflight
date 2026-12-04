@@ -572,9 +572,9 @@ function tSetupHTML(){
       <label>Prizes for</label>${seg([['gross','Gross only'],['net','Net only'],['both','Gross & Net']],s.mode,"tSetS.bind(null,'mode')")}
       ${s.mode==='both'?'<p class="muted">A golfer can only win one prize: he gets the better one.</p>':'<br>'}
       <label>Places in each flight</label>${seg([[1,'1 place'],[2,'2 places'],[3,'3 places']],s.places,"tSetS.bind(null,'places')")}<br>
-      <label>Overall winner</label>${seg([['off','No'],['on','Yes']],s.overall?'on':'off',"tSetB.bind(null,'overall')")}
-      ${s.overall?`<br><label>Overall winner by</label>${seg([['gross','Gross'],['net','Net'],['both','Gross & Net']],s.overallMode||s.mode,"tSetS.bind(null,'overallMode')")}
-      <br><label>Overall places</label>${seg([[1,'1 place'],[2,'2 places'],[3,'3 places']],s.overallPlaces||1,"tSetS.bind(null,'overallPlaces')")}
+      <label>Overall winner</label><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">${seg([['off','No'],['on','Yes']],s.overall?'on':'off',"tSetB.bind(null,'overall')")}
+        ${s.overall?seg([['gross','Gross'],['net','Net'],['both','Gross & Net']],s.overallMode||s.mode,"tSetS.bind(null,'overallMode')"):''}</div>
+      ${s.overall?`<br><label>Overall places</label>${seg([[1,'1 place'],[2,'2 places'],[3,'3 places']],s.overallPlaces||1,"tSetS.bind(null,'overallPlaces')")}
       <br><label>Overall winners can also win in their flight</label>${seg([['off','No'],['on','Yes']],s.overallAlsoFlight?'on':'off',"tSetB.bind(null,'overallAlsoFlight')")}
       <p class="muted">The best ${(s.overallMode||s.mode)==='both'?'gross and net ':(s.overallMode||s.mode)==='net'?'net ':'gross '}scores of the whole field${tDivsOn()||(s.gender||'mixed')==='mixed'?' (women and each division have their own overall)':''}. ${s.overallAlsoFlight?'An overall winner can also win a prize in his flight.':'An overall winner does not win a flight prize: the next golfers in his flight move up.'} Type the overall prizes on the Results page.</p>`:'<br>'}
       <label>Handicaps</label>${seg([['index','Golf Canada index (with decimals)'],['course','Course handicap (slope & rating)']],s.hcpMethod,"tSetS.bind(null,'hcpMethod')")}
