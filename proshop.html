@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204144006';</script>
+<script>window.APP_VERSION='20261204145257';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -292,22 +292,22 @@ const TEST_LAST=['Smith','Brown','Tremblay','Martin','Roy','Wilson','MacDonald',
 const TEST_WEEK='2026-05-20';   // men's league night whose golfers are used as test players
 async function addTest(n){
   const g=S.t.settings.gender||'mixed', taken=new Set(Object.keys(S.t.players));
-  if(!confirm(`Add ${n} pretend golfers to ${S.t.name}?\n\nThey use the names of the golfers from the May 20 men's league night, but they're marked as test players. Use "Remove test players" to delete them when you're done.`)) return;
+  if(!confirm(`Add ${n} test golfers to ${S.t.name}?\n\nThey are the golfers from the May 20 men's league night, with their real Golf Canada #, so the ones with the app see the tournament and get its alerts. Use "Remove test players" to delete them when you're done.`)) return;
   const pick=a=>a[Math.floor(Math.random()*a.length)], list=[]; let k=1;
   // Real names: the golfers who played the May 20 men's league night (handicap index, club and M/F from the master list
   // when the name is on it). If that week can't be read, real names from the master list. Shuffled.
-  // Their Golf Canada # is NOT used, so nothing shows up in a real golfer's app.
+  // They get their real Golf Canada # from the master list, so the golfer app and alerts work for them too.
   if(S.dir===null) await loadDir();
-  const sexOf=d=>/^(f|w|l)/i.test(String(d.gender||''))?'F':'M', have=new Set(Object.values(S.t.players).map(p=>p.name));
+  const sexOf=d=>/^(f|w|l)/i.test(String(d.gender||''))?'F':'M', have=new Set(Object.values(S.t.players).map(p=>p.name)), haveG=new Set(Object.values(S.t.players).map(p=>String(p.gcn||'')));
   const byName=new Map((S.dir||[]).map(d=>[String(d.name||'').toLowerCase(),d]));
   let pool=[]; try{ const r=await rpc('shop_week_names',{d:TEST_WEEK}); pool=(r.data||[]).map(w=>{ const d=byName.get(String(w.name).toLowerCase());
-      return {name:w.name,index:d&&parseIndex(d.index)!=null?d.index:String(w.ch??18),club:d&&d.club||'',gender:d?d.gender:'M'}; }); }catch(e){}
+      return {name:w.name,gcn:d&&d.gcn||'',index:d&&parseIndex(d.index)!=null?d.index:String(w.ch??18),club:d&&d.club||'',gender:d?d.gender:'M'}; }); }catch(e){}
   if(!pool.length) pool=S.dir||[];
-  const real=pool.filter(d=>d.name&&parseIndex(d.index)!=null&&!have.has(d.name)&&(g==='mixed'||sexOf(d)===(g==='women'?'F':'M')))
+  const real=pool.filter(d=>d.name&&parseIndex(d.index)!=null&&!have.has(d.name)&&!(d.gcn&&haveG.has(String(d.gcn).replace(/\D/g,'')))&&(g==='mixed'||sexOf(d)===(g==='women'?'F':'M')))
     .map(d=>[Math.random(),d]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
   while(list.length<n){ const id='test'+k++; if(taken.has(id)) continue;
     const d=real.shift(), sex=d?sexOf(d):g==='men'?'M':g==='women'?'F':(Math.random()<0.2?'F':'M');
-    const p={id,name:d?d.name:pick(sex==='F'?TEST_FIRST_F:TEST_FIRST)+' '+pick(TEST_LAST),gcn:String(9990000+k),index:d?parseIndex(d.index):Math.round(Math.random()*300)/10,club:d&&d.club||'',gender:sex,
+    const p={id,name:d?d.name:pick(sex==='F'?TEST_FIRST_F:TEST_FIRST)+' '+pick(TEST_LAST),gcn:d&&d.gcn?String(d.gcn).replace(/\D/g,''):String(9990000+k),index:d?parseIndex(d.index):Math.round(Math.random()*300)/10,club:d&&d.club||'',gender:sex,
       by:'shop',test:true,paid:Math.random()<0.7,skins:skinsOn()?Math.random()<0.6:false};
     if(divsOn()){ const r=Math.random(); p.div=r<0.6?['champ']:r<0.8?['senior']:r<0.9?['champ','senior']:['super']; }
     list.push(p); }
