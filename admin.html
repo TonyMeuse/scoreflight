@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204163857';</script>
+<script>window.APP_VERSION='20261204170633';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -870,7 +870,7 @@ function rSettings(){
   <h2>Prizes</h2><div class="card">
     <label>Pay prizes for</label><div class="seg">${[['gross','Gross only'],['net','Net only'],['both','Gross & Net']].map(([k,l])=>`<button class="${s.mode===k?'on':''}" onclick="db.settings.mode='${k}';save();render()">${l}</button>`).join('')}</div>
     ${s.mode==='both'?'<p class="muted">Each flight\'s round money is split 50/50 between gross and net. A golfer can only win one prize — he gets the one that pays more.</p>':''}
-    <br><label>When golfers tie for a prize</label><div class="seg">${[['cardoff','Card-off (like Golf Genius)'],['split','Split the money']].map(([k,l])=>`<button class="${(s.tieRule||'cardoff')===k?'on':''}" onclick="db.settings.tieRule='${k}';save();render()">${l}</button>`).join('')}</div>
+    <br><label>When golfers tie for a prize</label><div class="seg">${[['cardoff','Card-off (last 9, 6, 3, 1)'],['split','Split the money']].map(([k,l])=>`<button class="${(s.tieRule||'cardoff')===k?'on':''}" onclick="db.settings.tieRule='${k}';save();render()">${l}</button>`).join('')}</div>
     <p class="muted">${(s.tieRule||'cardoff')==='cardoff'?'Ties are broken on the last 9 holes, then the last 6, last 3 and the 18th (for net, with the same share of the handicap). Only if still tied is the money split.':'Tied golfers share the prize money for the places they cover equally.'}</p>
     <label>Number of places paid in each flight</label><div class="seg">${[1,2,3].map(n=>`<button class="${s.places===n?'on':''}" onclick="db.settings.places=${n};save();render()">${n} place${n>1?'s':''}</button>`).join('')}</div>
     <br><label>Percentage for each place (must add up to 100)</label><div class="row">
@@ -1343,6 +1343,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204163857"></script>
+<script src="tournament.js?v=20261204170633"></script>
 </body>
 </html>

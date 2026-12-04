@@ -581,7 +581,7 @@ function tSetupHTML(){
       <p class="muted">Each golfer's handicap stays the same for every round.</p>
       <label>Ties for 1st place</label>${seg([['cardoff','Card-off (last 9, 6, 3, 1)'],['playoff','Playoff']],s.tieFirst,"tSetS.bind(null,'tieFirst')")}
       <p class="muted">${s.tieFirst==='playoff'?'When golfers tie for 1st, the Results page says "Playoff needed" and you tap the winner.':'Ties for 1st are broken on the last round: last 9, 6, 3, then the 18th (net uses the same share of the handicap).'}</p>
-      ${s.purse?`<label>Ties for other prizes</label>${seg([['cardoff','Card-off (like Golf Genius)'],['split','Split the money']],s.tieRule||'cardoff',"tSetS.bind(null,'tieRule')")}
+      ${s.purse?`<label>Ties for other prizes</label>${seg([['cardoff','Card-off (last 9, 6, 3, 1)'],['split','Split the money']],s.tieRule||'cardoff',"tSetS.bind(null,'tieRule')")}
       <p class="muted" style="margin-bottom:0">${(s.tieRule||'cardoff')==='cardoff'?'Ties are broken on the last 9, 6, 3, then the 18th. Only if still tied is the money split.':'Tied golfers share the prize money for the places they cover equally.'}</p>`
       :'<p class="muted" style="margin-bottom:0">Other ties use the card-off (donated prizes can\'t be split).</p>'}</div>
     <h2>Skins</h2><div class="card">
