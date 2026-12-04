@@ -11,7 +11,7 @@
 <meta name="application-name" content="League Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204170633';</script>
+<script>window.APP_VERSION='20261204171131';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -415,8 +415,27 @@ function rHome(){
   app().innerHTML=`<div style="max-width:520px;margin:30px auto;display:flex;flex-direction:column;gap:18px">
     <h2 style="text-align:center;margin:0 0 6px">What would you like to open?</h2>
     <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="askArea('tourn')">🏆 Tournaments</button>
-    <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="askArea('league')">⛳ Men's League</button></div>`;
+    <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="askArea('league')">⛳ Men's League</button>
+    <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:18px" onclick="showGolferApp()">📲 Golfer App</button></div>`;
 }
+// Golfer app: the QR code sheet to post at the course, open the app, copy its link (no long web address on screen)
+function showGolferApp(){ document.getElementById('nav').style.display='none';
+  app().innerHTML=`<div class="card" style="max-width:600px;margin:30px auto">
+    <h2 style="margin-top:0">📲 Golfer App</h2>
+    <p>Golfers use the app on their phone to see league results, their tournaments and tee times, and their own stats.</p>
+    <p class="muted">Print the QR code sheet and post it at the course: golfers point their phone's camera at it to get the app.</p>
+    <button class="btn big" style="width:100%;margin-bottom:10px" onclick="printQR()">🖨 Print QR Code Sheet</button>
+    <div style="display:flex;gap:10px;margin-bottom:10px">
+      <button class="btn ghost" style="flex:1" onclick="window.open(golferUrl(),'_blank')">Open Golfer App</button>
+      <button class="btn ghost" style="flex:1" onclick="copyGolferLink(this)">📋 Copy link</button></div>
+    <h3 style="margin-top:20px">Golfer accounts</h3>
+    <p class="muted" style="margin:0">Each golfer signs up once on the app with <b>his email and Golf Canada #</b> (both must match the Course Directory) and makes his own password.
+      Everyone signed in sees the results; only he sees his own scorecards and stats. <b id="acctCount"></b></p>
+    <br><button class="btn ghost" style="width:100%" onclick="goArea('home')">◀ Back to menu</button></div>`;
+  sb.rpc('golfer_account_count',{lid:league.id}).then(({data})=>{ const e=document.getElementById('acctCount'); if(e&&data!=null) e.textContent=`${data} golfer${data===1?' has':'s have'} an account so far.`; });
+  scrollTo(0,0); }
+async function copyGolferLink(b){ try{ await navigator.clipboard.writeText(golferUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',golferUrl()); }
+  setTimeout(()=>{ if(b.isConnected) b.textContent='📋 Copy link'; },2500); }
 /* ---------- Passcodes: Men's League and Tournaments each have their own, made by whoever runs it.
    Asked every time it's opened from the menu. Only a scrambled copy (hash) is saved, never the passcode itself. */
 const areaName=a=>a==='tourn'?'Tournaments':"Men's League";
@@ -883,12 +902,6 @@ function rSettings(){
     <button class="btn big" onclick="editCourse(null)">+ Add Course</button></div>`}
   <h2>Course Directory</h2><div class="card"><p class="muted" style="margin-top:0">The course's full golfer list, loaded from the pro shop's spreadsheet: search it, see each golfer's contact info, add golfers to the league roster or update their handicap. Only you can see it, never the golfers.</p>
     <button class="btn big" onclick="openDirectory()">📇 Open Course Directory</button></div>
-  <h2>Golfer app</h2><div class="card">
-    <label>Web address for golfers</label><div style="font-size:1.4rem;font-weight:800;word-break:break-all;margin-bottom:14px">${esc(golferUrl())}</div>
-    <div class="row"><button class="btn big" onclick="printQR()">🖨 Print QR Code Sheet</button><button class="btn big ghost" onclick="window.open(golferUrl(),'_blank')">Open Golfer App</button></div>
-    <h3 style="margin-top:24px">Golfer accounts</h3>
-    <p class="muted" style="margin:0">Each golfer signs up once on the app with <b>his email and Golf Canada #</b> (both must match the Course Directory) and makes his own password.
-      Everyone signed in sees the results; only he sees his own scorecards and stats. <b id="acctCount"></b></p></div>
   <h2>Pro shop registration</h2><div class="card">
     <p class="muted" style="margin-top:0">The pro shop registers players for your tournaments on their own computer. They type the pro shop code once; every tournament is there. Players they register show up in the tournament right away.</p>
     <label>Web address for the pro shop</label><div style="font-size:1.2rem;font-weight:800;word-break:break-all;margin-bottom:14px">${esc(shopUrl())}</div>
@@ -1343,6 +1356,6 @@ async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204170633"></script>
+<script src="tournament.js?v=20261204171131"></script>
 </body>
 </html>
