@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204193732';</script>
+<script>window.APP_VERSION='20261204203335';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -536,8 +536,8 @@ function rTourn(){
             ${x.holes.length?`<table class="sk"><tr><th>Hole</th><th>Winner</th><th class="num">Score</th>${x.value?'<th class="num">Won</th>':''}</tr>
               ${x.holes.map(o=>`<tr class="${mine(o.gcn)?'me':''}"><td><b>#${o.hole}</b></td><td>${esc(o.name)}${mine(o.gcn)?' (you)':''}</td><td class="num">${o.low}</td>${x.value?`<td class="num money">${money(x.value)}</td>`:''}</tr>`).join('')}</table>`
             :'<p class="muted" style="margin:4px 0">No skins won</p>'}`).join('')}`:''}</div></details>`; });
-    if(st.par3Skins&&(R.par3||[]).length) h+=`<h2>Par 3 skins</h2><div class="card"><table><tr>${st.rounds>1?'<th>Round</th>':''}<th>Hole</th><th>Winner</th></tr>
-      ${R.par3.map(p=>`<tr class="${mine(p.gcn)?'me':''}">${st.rounds>1?`<td>${p.round}</td>`:''}<td><b>#${p.hole}</b></td><td>${p.name?`${esc(p.name)} (${p.low})${p.pot?` <span class="money">${money(p.pot)}</span>`:''}`:'<span class="muted">No skin</span>'}</td></tr>`).join('')}</table></div>`; }
+    if(st.par3Skins&&(R.par3||[]).length) h+=`<h2>Par 3 skins</h2><div class="card">${R.final||!st.skinsMoney?'':'<p class="muted" style="margin-top:0">Amounts are so far: the par 3 money of the next round is added and shared by all the par 3 skins won. Final after the last round.</p>'}<table><tr>${st.rounds>1?'<th>Round</th>':''}<th>Hole</th><th>Winner</th></tr>
+      ${R.par3.map(p=>`<tr class="${mine(p.gcn)?'me':''}">${st.rounds>1?`<td>${p.round}</td>`:''}<td><b>#${p.hole}</b></td><td>${p.name?`${esc(p.name)} (${p.low})${p.pot?` <span class="money">${money(p.pot)}</span>${R.final?'':' <span class="muted" style="font-size:.85rem">so far</span>'}`:''}`:'<span class="muted">No skin</span>'}</td></tr>`).join('')}</table></div>`; }
   if(!R&&!t.rounds.some(r=>r.draw)) h+='<div class="card center muted">Nothing posted yet.</div>';
   return h;
 }
