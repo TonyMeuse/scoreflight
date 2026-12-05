@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204204909';</script>
+<script>window.APP_VERSION='20261204205257';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -42,6 +42,9 @@
   .ovr{display:grid;grid-template-columns:104px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
   .ovr .pl{background:var(--green-light);color:var(--green-dark);border-radius:999px;padding:4px 0;text-align:center;font-weight:700;font-size:.9rem}
   .ovr .nm{min-width:0;overflow-wrap:anywhere} .ovr .sc{text-align:right}
+  .swrap{position:relative;margin-bottom:12px} .swrap .treg{margin-bottom:0;position:relative;z-index:1;transition:transform .2s ease}
+  .swrap.open .treg{transform:translateX(-120px)}
+  .swact{position:absolute;right:0;top:0;bottom:0;width:112px;padding:0 6px;border:0;border-radius:16px;background:#5b665e;color:#fff;font:inherit;font-weight:700;font-size:.9rem;line-height:1.3;text-align:center;cursor:pointer}
   .treg{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;font:inherit;color:var(--ink);cursor:pointer}
   .treg .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px} .treg .dl{display:flex;flex-direction:column;gap:2px} .treg .ln.when{font-weight:700;color:var(--ink);white-space:normal;overflow:visible} .treg .ln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .treg .tx b{font-size:1.15rem} .treg .go{font-size:2rem;color:var(--green);line-height:1}
   .mytee{border:2px solid var(--gold);background:var(--gold-light);text-align:center} .mytee .big{font-size:2.2rem;font-weight:800;color:var(--green-dark);margin:2px 0}
@@ -395,6 +398,7 @@ function setHdrHeight(){ const h=document.querySelector('header'); document.docu
 window.addEventListener('resize',setHdrHeight);
 function draw(){
   if(data) syncPush();
+  requestAnimationFrame(bindSwipes);
   if(pendingJump) requestAnimationFrame(()=>setTimeout(()=>{ if(!pendingJump||tab!=='tourn') return;
     window.scrollTo(0,0); pendingJump=null; },50));   // opened from an alert / a new post: show the tournament from the very top
   setTimeout(setHdrHeight,0);
@@ -494,6 +498,17 @@ function tStatus(id){ const t=(data.tournaments||[]).find(x=>x.id===id), R=t&&t.
   return {k:'up',txt:'Upcoming',css:'background:#eef1ef;color:#3d4a41'}; }
 // My choice on this phone: id -> true (moved to Past) / false (kept in My tournaments)
 const pastChoice=()=>{ try{ return JSON.parse(get('ml.pastT')||'{}'); }catch(e){ return {}; } };
+// Swipe a card left to show its "Move to Past" / "Move back" button (like Mail on iPhone); tap the card to close it again
+function bindSwipes(){ document.querySelectorAll('.swrap').forEach(w=>{ const c=w.querySelector('.treg'); if(!c||c.__sw) return; c.__sw=1;
+  let x0=0,y0=0,dx=0,drag=null;
+  c.addEventListener('touchstart',e=>{ x0=e.touches[0].clientX; y0=e.touches[0].clientY; dx=0; drag=null; c.style.transition='none'; },{passive:true});
+  c.addEventListener('touchmove',e=>{ const x=e.touches[0].clientX, y=e.touches[0].clientY; dx=x-x0;
+    if(drag===null&&(Math.abs(dx)>8||Math.abs(y-y0)>8)) drag=Math.abs(dx)>Math.abs(y-y0);
+    if(drag){ const base=w.classList.contains('open')?-120:0; c.style.transform=`translateX(${Math.min(0,Math.max(-150,base+dx))}px)`; } },{passive:true});
+  c.addEventListener('touchend',()=>{ c.style.transition=''; c.style.transform=''; if(!drag) return;
+    const base=w.classList.contains('open')?-120:0, open=base+dx<-60;
+    document.querySelectorAll('.swrap.open').forEach(o=>{ if(o!==w) o.classList.remove('open'); });
+    w.classList.toggle('open',open); c.__swiped=true; setTimeout(()=>{ c.__swiped=false; },350); }); }); }
 function setPast(id,on){ const c=pastChoice(); c[id]=!!on; put('ml.pastT',JSON.stringify(c)); tOpen=null; draw(); scrollTo(0,0); }
 // Past = moved there by me, or finished and the last day was more than a week ago (unless I moved it back)
 function isPast(r){ const c=pastChoice(); if(c[r.id]!=null) return c[r.id];
@@ -509,9 +524,10 @@ function rMyRegs(){ const regs=data.myRegs||[];
     const when=!ds.length?'Date to come':ds.length===1?sd(ds[0]):`${sd(ds[0])} – ${sd(ds[ds.length-1])}`;
     const days=`<span class="ln when">${when}</span>`
       +(courses.length?`<span class="ln muted">${courses.map(esc).join(' / ')}</span>`:'');
-    return `<button class="treg" onclick="tOpen='${r.id}';draw();scrollTo(0,0)"><span class="tx"><b>🏆 ${esc(r.name)} ${r.year||''}</b><span class="dl">${days}</span>
+    const p=isPast(r);
+    return `<div class="swrap"><button class="swact" onclick="setPast('${r.id}',${!p})">${p?'↩<br>Move<br>back':'🗄<br>Move to<br>Past'}</button><button class="treg" onclick="if(this.__swiped||this.parentElement.classList.contains('open')){ this.parentElement.classList.remove('open'); return; } tOpen='${r.id}';draw();scrollTo(0,0)"><span class="tx"><b>🏆 ${esc(r.name)} ${r.year||''}</b><span class="dl">${days}</span>
         <span>${m.paid?'<span class="pill">✓ Paid</span>':'<span class="pill" style="background:#fde8e6;color:#b42318">Not paid</span>'}${rs.length>1?` <span class="pill" style="background:#eef1ef;color:#3d4a41">${rs.length} rounds</span>`:''} <span class="pill" style="${sx.css}">${sx.txt}</span>${wait?` <span class="pill" style="background:#fff6e0;color:#8a5a00">⏳ Waiting list #${r.pos-max}</span>`:''}</span></span>
-      <span class="go">›</span></button>`; };
+      <span class="go">›</span></button></div>`; };
   const cur=regs.filter(r=>!isPast(r)), past=regs.filter(isPast);
   return `<h2 style="margin-top:0">My tournaments</h2>`+(cur.length?cur.map(card).join(''):'<div class="card center muted">No current tournaments.</div>')
     +(past.length?`<details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:700">🗄 Past tournaments (${past.length})</summary><div style="margin-top:12px">${past.map(card).join('')}</div></details>`:''); }
