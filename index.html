@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204204236';</script>
+<script>window.APP_VERSION='20261204204909';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -485,9 +485,24 @@ function rMe(){
 // The tournaments the golfer is registered in (shown as soon as the pro shop registers him)
 // Tournaments tab: a menu of the tournaments I'm registered for (Paid / Not paid); tap one for its tee times & results
 let tOpen=null;
+// What stage a tournament is at, from what has been posted: Upcoming / Tee times posted / Round 1 of 3 done / Finished
+function tStatus(id){ const t=(data.tournaments||[]).find(x=>x.id===id), R=t&&t.results, n=(t&&t.settings&&+t.settings.rounds)||1;
+  if(R&&R.final) return {k:'done',txt:'Finished ✓',css:'background:#e4f2e8;color:#154d29'};
+  const teeNext=t&&(t.rounds||[]).some((r,i)=>r.draw&&(!R||i>=R.upto));
+  if(teeNext) return {k:'tee',txt:'Tee times posted',css:'background:#e8f0fe;color:#1a4fb5'};
+  if(R) return {k:'mid',txt:`Round ${R.upto} of ${n} done`,css:'background:#fff6e0;color:#8a5a00'};
+  return {k:'up',txt:'Upcoming',css:'background:#eef1ef;color:#3d4a41'}; }
+// My choice on this phone: id -> true (moved to Past) / false (kept in My tournaments)
+const pastChoice=()=>{ try{ return JSON.parse(get('ml.pastT')||'{}'); }catch(e){ return {}; } };
+function setPast(id,on){ const c=pastChoice(); c[id]=!!on; put('ml.pastT',JSON.stringify(c)); tOpen=null; draw(); scrollTo(0,0); }
+// Past = moved there by me, or finished and the last day was more than a week ago (unless I moved it back)
+function isPast(r){ const c=pastChoice(); if(c[r.id]!=null) return c[r.id];
+  if(tStatus(r.id).k!=='done') return false;
+  const ds=(r.rounds||[]).map(x=>x.date).filter(Boolean).sort(), last=ds[ds.length-1]; if(!last) return false;
+  const [y,m,d]=last.split('-').map(Number); return Date.now()-new Date(y,m-1,d).getTime()>8*86400000; }
 function rMyRegs(){ const regs=data.myRegs||[];
   if(!regs.length) return '<h2 style="margin-top:0">My tournaments</h2><div class="card center muted">You are not registered for a tournament yet. The pro shop registers you.</div>';
-  return `<h2 style="margin-top:0">My tournaments</h2>`+regs.map(r=>{ const st=r.settings||{}, m=r.me||{}, max=+st.maxPlayers||0, wait=max>0&&r.pos>max;
+  const card=r=>{ const st=r.settings||{}, m=r.me||{}, max=+st.maxPlayers||0, wait=max>0&&r.pos>max, sx=tStatus(r.id);
     // when (one line: a date, or first – last day and how many rounds) and where (the course, on its own line)
     const rs=r.rounds||[], ds=rs.map(x=>x.date).filter(Boolean), courses=[...new Set(rs.map(x=>x.course).filter(Boolean))];
     const sd=d=>{ const [y,m,dd]=d.split('-').map(Number); return new Date(y,m-1,dd).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}); };
@@ -495,9 +510,11 @@ function rMyRegs(){ const regs=data.myRegs||[];
     const days=`<span class="ln when">${when}</span>`
       +(courses.length?`<span class="ln muted">${courses.map(esc).join(' / ')}</span>`:'');
     return `<button class="treg" onclick="tOpen='${r.id}';draw();scrollTo(0,0)"><span class="tx"><b>🏆 ${esc(r.name)} ${r.year||''}</b><span class="dl">${days}</span>
-        <span>${m.paid?'<span class="pill">✓ Paid</span>':'<span class="pill" style="background:#fde8e6;color:#b42318">Not paid</span>'}${rs.length>1?` <span class="pill" style="background:#eef1ef;color:#3d4a41">${rs.length} rounds</span>`:''}${wait?` <span class="pill" style="background:#fff6e0;color:#8a5a00">⏳ Waiting list #${r.pos-max}</span>`:''}</span></span>
-      <span class="go">›</span></button>`; }).join('');
-}
+        <span>${m.paid?'<span class="pill">✓ Paid</span>':'<span class="pill" style="background:#fde8e6;color:#b42318">Not paid</span>'}${rs.length>1?` <span class="pill" style="background:#eef1ef;color:#3d4a41">${rs.length} rounds</span>`:''} <span class="pill" style="${sx.css}">${sx.txt}</span>${wait?` <span class="pill" style="background:#fff6e0;color:#8a5a00">⏳ Waiting list #${r.pos-max}</span>`:''}</span></span>
+      <span class="go">›</span></button>`; };
+  const cur=regs.filter(r=>!isPast(r)), past=regs.filter(isPast);
+  return `<h2 style="margin-top:0">My tournaments</h2>`+(cur.length?cur.map(card).join(''):'<div class="card center muted">No current tournaments.</div>')
+    +(past.length?`<details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:700">🗄 Past tournaments (${past.length})</summary><div style="margin-top:12px">${past.map(card).join('')}</div></details>`:''); }
 function rTourn(){
   const regs=data.myRegs||[];
   const t=(data.tournaments||[]).find(x=>x.id===tOpen);
@@ -539,6 +556,8 @@ function rTourn(){
     if(st.par3Skins&&(R.par3||[]).length) h+=`<h2>Par 3 skins</h2><div class="card">${R.final||!st.skinsMoney?'':'<p class="muted" style="margin-top:0">Amounts are so far: the par 3 money of the next round is added and shared by all the par 3 skins won. Final after the last round.</p>'}<table><tr>${st.rounds>1?'<th>Round</th>':''}<th>Hole</th><th>Winner</th></tr>
       ${R.par3.map(p=>`<tr class="${mine(p.gcn)?'me':''}">${st.rounds>1?`<td>${p.round}</td>`:''}<td><b>#${p.hole}</b></td><td>${p.name?`${esc(p.name)} (${p.low})${p.pot?` <span class="money">${money(p.pot)}</span>${R.final?'':' <span class="muted" style="font-size:.85rem">so far</span>'}`:''}`:'<span class="muted">No skin</span>'}</td></tr>`).join('')}</table></div>`; }
   if(!R&&!t.rounds.some(r=>r.draw)) h+='<div class="card center muted">Nothing posted yet.</div>';
+  if(regs.some(r=>r.id===t.id)){ const r=regs.find(x=>x.id===t.id), p=isPast(r);
+    h+=`<button class="btn ghost" style="margin-top:6px" onclick="setPast('${t.id}',${!p})">${p?'↩ Move back to My tournaments':'🗄 Move to Past tournaments'}</button>`; }
   return h;
 }
 function myTournaments(){
