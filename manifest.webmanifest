@@ -1,6 +1,6 @@
 {
-  "name": "Golf League",
-  "short_name": "League",
+  "name": "Score Flight",
+  "short_name": "Score Flight",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f6f3",

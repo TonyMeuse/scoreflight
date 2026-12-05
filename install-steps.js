@@ -34,7 +34,7 @@
         <span style="color:${BLUE}">Cancel</span><b style="font-size:.85rem;white-space:nowrap">Add to Home Screen</b><span style="color:${BLUE};font-weight:800;${ring};padding:4px 10px">Add</span></div>`),
     homeScreen: () => box(`<div style="display:grid;grid-template-columns:repeat(4,64px);gap:14px;justify-items:center">
         ${[0, 1, 2].map(() => `<div style="width:56px;height:56px;border-radius:13px;background:#c9cfcb"></div>`).join('')}
-        <div style="text-align:center;${ring};padding:4px">${appIcon(56)}<div style="font-size:.8rem;margin-top:3px">League</div></div></div>`),
+        <div style="text-align:center;${ring};padding:4px">${appIcon(56)}<div style="font-size:.8rem;margin-top:3px">Score Flight</div></div></div>`),
     androidMenu: () => box(`<div style="background:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:12px;align-items:center;width:100%;max-width:300px">
         <span style="flex:1;background:#eef1ef;border-radius:10px;padding:8px 10px;color:#666;font-size:.95rem">tonymeuse.github.io</span><span style="${ring};display:flex">${kebabIcon(34)}</span></div>`),
     androidInstall: () => box(`<div style="background:#fff;border-radius:14px;width:100%;max-width:300px;overflow:hidden;font-size:1.05rem">
@@ -51,12 +51,12 @@
       { title: 'Tap the menu button', text: 'At the top right of the screen, tap the <b>three dots</b>.', pic: pics.androidMenu() },
       { title: 'Tap “Install app”', text: 'In the list, tap <b>Install app</b> (on some phones it says <b>Add to Home screen</b>).', pic: pics.androidInstall() },
       { title: 'Tap “Install”', text: 'Tap <b>Install</b> (or <b>Add</b>) to confirm.', pic: pics.androidOk() },
-      { title: 'Open it from your Home Screen', text: 'Go to your Home Screen and tap the <b>League</b> icon.', pic: pics.homeScreen() }];
+      { title: 'Open it from your Home Screen', text: 'Go to your Home Screen and tap the <b>Score Flight</b> icon.', pic: pics.homeScreen() }];
     const chrome = kind === 'ios-chrome';
     const rest = [
       { title: 'Tap “Add to Home Screen”', text: 'A list slides up. <b>Scroll down</b> a little and tap <b>Add to Home Screen</b>.<br><span style="color:#5b665e;font-size:.9em">(Don\'t see it? Tap <b>View More</b> first.)</span>', pic: pics.addRow() },
       { title: 'Tap “Add”', text: 'At the <b>top right</b>, tap <b>Add</b>.', pic: pics.addButton() },
-      { title: 'Open it from your Home Screen', text: 'Close ' + (chrome ? 'Chrome' : 'Safari') + '. On your Home Screen, tap the new <b>League</b> icon.', pic: pics.homeScreen() }];
+      { title: 'Open it from your Home Screen', text: 'Close ' + (chrome ? 'Chrome' : 'Safari') + '. On your Home Screen, tap the new <b>Score Flight</b> icon.', pic: pics.homeScreen() }];
     if (kind === 'ios-new' || kind === 'print') return [
       { title: 'Tap the three dots', text: 'At the <b>bottom right</b> of the screen, tap the <b>three dots</b>.', pic: pics.newBar(),
         extra: kind === 'print' ? `<p style="margin:10px 0 0;color:#5b665e">Older iPhone? Tap the Share button ${shareIcon(20)} at the bottom instead and skip to step 3.</p>` : '' },
@@ -68,7 +68,7 @@
         : { title: 'Tap the Share button', text: 'At the <b>bottom</b> of the screen, tap this button.', pic: pics.safariBar(), extra: `<p style="text-align:center;margin:14px 0 0;color:#5b665e">Don't see it? Tap the <b>three dots</b> instead, then <b>Share</b>:</p>` + pics.newerSafari() },
       { title: 'Tap “Add to Home Screen”', text: 'A list slides up. <b>Scroll down</b> a little and tap <b>Add to Home Screen</b>.<br><span style="color:#5b665e;font-size:.9em">(Don\'t see it? Tap <b>View More</b> first.)</span>', pic: pics.addRow() },
       { title: 'Tap “Add”', text: 'At the <b>top right</b>, tap <b>Add</b>.', pic: pics.addButton() },
-      { title: 'Open it from your Home Screen', text: 'Close ' + (chrome ? 'Chrome' : 'Safari') + '. On your Home Screen, tap the new <b>League</b> icon.', pic: pics.homeScreen() }];
+      { title: 'Open it from your Home Screen', text: 'Close ' + (chrome ? 'Chrome' : 'Safari') + '. On your Home Screen, tap the new <b>Score Flight</b> icon.', pic: pics.homeScreen() }];
   }
   // Short one-line version of each step, for the list that stays visible at the top of the screen
   function shortFor(title, kind) {
@@ -79,7 +79,7 @@
       'Tap the Share button': `<span>${shareIcon(26)}</span><span>Tap <b>Share</b>, ${where}</span>`,
       'Tap “Add to Home Screen”': `<span>${addIcon(26)}</span><span>Tap <b>Add to Home Screen</b> (scroll down)</span>`,
       'Tap “Add”': `<b style="color:${BLUE};font-size:.9rem">Add</b><span>Tap <b>Add</b>, top right</span>`,
-      'Open it from your Home Screen': `<span>${appIcon(26)}</span><span>Open <b>League</b> on your Home Screen</span>`,
+      'Open it from your Home Screen': `<span>${appIcon(26)}</span><span>Open <b>Score Flight</b> on your Home Screen</span>`,
       'Tap the menu button': `<span>${kebabIcon(26)}</span><span>Tap the <b>three dots</b>, top right</span>`,
       'Tap “Install app”': `<span>📲</span><span>Tap <b>Install app</b></span>`,
       'Tap “Install”': `<b style="color:${GREEN}">✓</b><span>Tap <b>Install</b></span>`

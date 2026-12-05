@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Golf League</title>
+<title>Score Flight</title>
 <meta name="theme-color" content="#1f6b3a">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="League">
+<meta name="apple-mobile-web-app-title" content="Score Flight">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204205257';</script>
+<script>window.APP_VERSION='20261204212200';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -93,7 +93,7 @@
 </style>
 </head>
 <body>
-<header><h1 id="title">⛳ Golf League</h1><span id="hdrBtn"></span></header>
+<header><h1 id="title">⛳ Score Flight</h1><span id="hdrBtn"></span></header>
 <main id="app"><div class="card center muted">Loading…</div></main>
 <nav class="tabs" id="tabs" style="display:none"></nav>
 
@@ -165,7 +165,7 @@ function drawInstallBox(){
 function installDone(){
   document.querySelector('header').style.display='';
   $('app').innerHTML=`<div class="card center" style="margin-top:20px"><div style="display:flex;justify-content:center">${INSTALL.appIcon(96)}</div>
-    <h2>All set!</h2><p style="font-size:1.2rem">Go to your Home Screen and tap the <b>League</b> icon.</p>
+    <h2>All set!</h2><p style="font-size:1.2rem">Go to your Home Screen and tap the <b>Score Flight</b> icon.</p>
     <p class="muted">Don't see it? <a href="#" onclick="drawInstallBox();return false">Go through the steps again</a></p></div>
     <button class="btn ghost" onclick="skipInstall()">Keep using it in the browser</button>`;
 }
@@ -218,7 +218,7 @@ async function askGcn(m){
     <button class="btn ghost" onclick="signOut()">Sign out</button>`;
 }
 async function showLeagues(msg){
-  $('tabs').style.display='none'; $('hdrBtn').innerHTML=''; $('title').textContent="⛳ Golf League";
+  $('tabs').style.display='none'; $('hdrBtn').innerHTML=''; $('title').textContent="⛳ Score Flight";
   const {data:ls,error}=await sb.rpc('list_leagues');
   if(error){ $('app').innerHTML='<div class="card center">Can\'t connect. Please check your internet.<br><br><button class="btn" onclick="showLeagues()">Try Again</button></div>'; return; }
   $('app').innerHTML=`<h2>Which league?</h2>${msg?`<div class="err">${esc(msg)}</div>`:''}<div class="namelist">${ls.map(l=>`<button onclick="pickLeague('${esc(l.slug)}')">⛳ ${esc(l.name)}</button>`).join('')||'<p class="muted">No leagues yet.</p>'}</div>`;
@@ -273,7 +273,7 @@ async function claimAccount(){
 const pwBox=(id,ph,extra='')=>`<div style="position:relative"><input id="${id}" type="password" placeholder="${ph}" style="padding-right:60px" ${extra}><button type="button" onclick="const i=$('${id}');i.type=i.type==='password'?'text':'password'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:1.4rem">👁</button></div>`;
 async function showSignIn(msg,ok){
   $('tabs').style.display='none'; $('hdrBtn').innerHTML=getAppBtn();
-  $('title').textContent='⛳ Golf';   // no league name before signing in: the login decides
+  $('title').textContent='⛳ Score Flight';   // no league name before signing in: the login decides
   $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Welcome!</h2>
     ${msg?`<div class="${ok?'card':'err'}" style="${ok?'background:var(--green-light);border:0':''}">${msg}</div>`:''}
     <label class="muted">Email</label><input id="em" type="email" autocomplete="username" autocapitalize="off"><br><br>
@@ -322,7 +322,7 @@ async function doSignUp(){
   if(error) return /already/i.test(error.message)?showSignIn('You already have a login with this email. Sign in with it (or tap "Forgot your password?").'):showSignUp('Could not create the account: '+esc(error.message));
   if(r.session) return refresh();
   // This email already has a login (for example the league admin's): no email is sent in that case
-  if(r.user&&Array.isArray(r.user.identities)&&r.user.identities.length===0) return showSignIn(`<b>${esc(email)}</b> already has a login (the same one you use for League Admin, if you're the admin). Sign in below with that email and its password. Forgot it? Tap "Forgot your password?".`,true);
+  if(r.user&&Array.isArray(r.user.identities)&&r.user.identities.length===0) return showSignIn(`<b>${esc(email)}</b> already has a login (the same one you use for Score Flight Admin, if you're the admin). Sign in below with that email and its password. Forgot it? Tap "Forgot your password?".`,true);
   showSignIn(`✅ Almost done! We sent a message to <b>${esc(email)}</b>. Open it and tap the link to confirm, then sign in here.`,true);
 }
 function showForgot(){
@@ -363,7 +363,7 @@ function showNewPassword(msg){ pwShown=true; const hd=document.querySelector('he
 async function doNewPassword(){ const p1=$('pw1').value, p2=$('pw2').value;
   if(p1.length<8) return showNewPassword('At least 8 characters, please.'); if(p1!==p2) return showNewPassword('The two passwords are not the same.');
   const {error}=await sb.auth.updateUser({password:p1}); if(error) return showNewPassword('Could not save it. Please try again.');
-  pwShown=false; history.replaceState(null,'',appUrl()); alert('Your new password is saved. Use it in the app and in League Admin.'); refresh(); }
+  pwShown=false; history.replaceState(null,'',appUrl()); alert('Your new password is saved. Use it in the app and in Score Flight Admin.'); refresh(); }
 async function signOut(){ try{ await sb.auth.signOut(); }catch(e){} data=null; me=null; showSignIn('You are signed out.',true); }
 function showAccount(){
   $('app').innerHTML=`<h2>${esc(myName())}</h2><div class="card"><p style="margin-top:0">Signed in to <b>${esc(data.name)}</b>. Only you can see your scorecards and stats.</p>

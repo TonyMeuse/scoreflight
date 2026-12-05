@@ -1,6 +1,6 @@
 {
-  "name": "League Admin",
-  "short_name": "League Admin",
+  "name": "Score Flight Admin",
+  "short_name": "SF Admin",
   "start_url": "admin.html",
   "scope": "./",
   "display": "standalone",

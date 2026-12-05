@@ -519,9 +519,9 @@ async function tMineOpen(id){ const code=document.getElementById('tcode').value.
 // Forgot: the League Admin login password opens it; then the code can be changed in 1. Setup
 function tForgotMine(id,msg){ const t=(T.list||[]).find(x=>x.id===id)||{name:'Tournament'};
   app().innerHTML=`<div class="card" style="max-width:560px;margin:30px auto"><h2 style="margin-top:0">Forgot the access code?</h2>
-    <p class="muted">Type the League Admin login password (the one used to sign in to this program). ${esc(t.name)} will open, and you can set a new access code at the bottom of <b>1. Setup</b>.</p>
+    <p class="muted">Type the Score Flight Admin login password (the one used to sign in to this program). ${esc(t.name)} will open, and you can set a new access code at the bottom of <b>1. Setup</b>.</p>
     ${msg?`<p style="color:var(--red);font-weight:700">${esc(msg)}</p>`:''}
-    <label>League Admin login password</label><input id="tlp" type="password" autocomplete="off" style="width:100%;font-size:1.3rem;margin-bottom:12px" onkeydown="if(event.key==='Enter')tForgotCheck('${id}')">
+    <label>Score Flight Admin login password</label><input id="tlp" type="password" autocomplete="off" style="width:100%;font-size:1.3rem;margin-bottom:12px" onkeydown="if(event.key==='Enter')tForgotCheck('${id}')">
     <button class="btn big" style="width:100%;margin-bottom:10px" onclick="tForgotCheck('${id}')">Next</button>
     <button class="btn ghost" style="width:100%" onclick="tAskMine('${id}')">◀ Back</button></div>`;
   document.getElementById('tlp').focus(); }

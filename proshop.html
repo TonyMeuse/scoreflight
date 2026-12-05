@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pro Shop Registration</title>
+<title>Score Flight Pro Shop</title>
 <link rel="icon" href="admin-icon-192.png">
 <link rel="apple-touch-icon" href="admin-icon-512.png">
 <link rel="manifest" href="proshop.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204205257';</script>
+<script>window.APP_VERSION='20261204212200';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -67,7 +67,7 @@
 </style>
 </head>
 <body>
-<header><h1 id="title">🏌️ Pro Shop – Tournament Registration</h1><span class="who" id="who"></span><span id="hdrBtns"></span></header>
+<header><h1 id="title">🏌️ Score Flight · Pro Shop</h1><span class="who" id="who"></span><span id="hdrBtns"></span></header>
 <main id="app"><div class="card muted">Loading…</div></main>
 <div id="print"></div>
 <script>
@@ -102,7 +102,7 @@ function header(){
   $('hdrBtns').innerHTML=S.code?`${S.t||S.lg?'<button class="btn ghost small" onclick="showList()">◀ Back</button> ':''}<button class="btn ghost small" onclick="signOut()">Lock</button>`:'';
 }
 function showCode(msg){ S.onList=false; S.lg=false;
-  S.t=null; header(); $('title').textContent='🏌️ Pro Shop – Tournament Registration';
+  S.t=null; header(); $('title').textContent='🏌️ Score Flight · Pro Shop';
   app().innerHTML=`<div class="card" style="max-width:520px;margin:30px auto">${msg?`<div class="bad">${esc(msg)}</div>`:''}
     <h2 style="margin-top:0">Pro shop code</h2><p class="muted">Type the pro shop code from the league admin. This computer remembers it.</p>
     <span class="pwwrap" style="width:100%"><input id="code" type="password" style="width:100%;padding-right:56px" autocomplete="off" onkeydown="if(event.key==='Enter')enterCode()"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br><br>
@@ -126,14 +126,14 @@ async function showList(quiet){
   if(quiet){ if(r.error||S.t||S.lg||!S.onList) return false; const sig=JSON.stringify([r.data,S.lw&&[S.lw.date,S.lw.course,S.lw.signups.length]]); if(sig===S.listSig) return true; S.listSig=sig; }
   else S.listSig=r.error?null:JSON.stringify([r.data,S.lw&&[S.lw.date,S.lw.course,S.lw.signups.length]]);
   if(r.error){ app().innerHTML=`<div class="card">Could not reach the database. Please check the internet.<br><br><button class="btn" onclick="showList()">Try Again</button></div>`; return false; }
-  S.league=r.data.league; S.list=(r.data.tournaments||[]).filter(t=>!(t.settings&&t.settings.archived)); header();   // archived tournaments are not shown $('title').textContent='🏌️ Pro Shop – Tournament Registration';
+  S.league=r.data.league; S.list=(r.data.tournaments||[]).filter(t=>!(t.settings&&t.settings.archived)); header();   // archived tournaments are not shown $('title').textContent='🏌️ Score Flight · Pro Shop';
   const lw=S.lw;
   app().innerHTML=`${lw&&lw.date?`<h2 style="margin-top:0">Men's League</h2><div class="tlist"><button class="btn big ghost" onclick="openLW()"><span>⛳ League night: ${fmtDate(lw.date)}<br><small class="muted" style="font-weight:400">${lw.course?esc(lw.course)+' · ':''}sign golfers up for this night</small></span>
       <span style="text-align:right">${lw.signups.length} signed up<br><span class="pill">${lw.signups.filter(x=>x.data&&x.data.paid).length} paid</span></span></button></div>`:''}
     <h2 style="${lw&&lw.date?'':'margin-top:0'}">Tournaments</h2>${S.list.length?`<div class="tlist">${S.list.map(t=>{ const st=t.settings||{}, max=+st.maxPlayers||0, dates=(t.dates||[]).slice(0,st.rounds||1).filter(Boolean);
       return `<button class="btn big ghost" onclick="openT('${t.id}')"><span>🏆 ${esc(t.name)} ${t.year||''}<br><small class="muted" style="font-weight:400">${dates.map(fmtDate).join(' · ')||'No date yet'} · ${{men:'Men only',women:'Women only'}[st.gender]||'Men & women'}</small></span>
         <span style="text-align:right">${t.count}${max?' / '+max:''} registered<br>${st.regOpen===false?'<span class="pill no">Closed</span>':'<span class="pill">Open</span>'}</span></button>`; }).join('')}</div>`
-    :'<div class="card muted">No tournaments yet. The league admin creates them in the league program.</div>'}`;
+    :'<div class="card muted">No tournaments yet. The league admin creates them in Score Flight Admin.</div>'}`;
   return true;
 }
 

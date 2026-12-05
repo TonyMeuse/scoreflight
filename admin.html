@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>League Admin</title>
+<title>Score Flight Admin</title>
 <link rel="icon" href="admin-icon-192.png">
 <link rel="apple-touch-icon" href="admin-icon-512.png">
 <link rel="manifest" href="admin.webmanifest">
-<meta name="apple-mobile-web-app-title" content="League Admin">
-<meta name="application-name" content="League Admin">
+<meta name="apple-mobile-web-app-title" content="SF Admin">
+<meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204205257';</script>
+<script>window.APP_VERSION='20261204212200';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -157,10 +157,10 @@
 </style>
 </head>
 <body>
-<header><h1>⛳ League Manager</h1><span id="hdrInfo"></span><span id="saveStatus" class="status"></span><button id="qBtn" class="noprint" onclick="showQuestions()" style="display:none;background:#fff6e0;color:#5a4300;border:2px solid #e0b030;border-radius:999px;padding:8px 16px;font-weight:700;font-size:1rem;cursor:pointer">❓ Questions (2)</button></header>
+<header><h1>⛳ Score Flight</h1><span id="hdrInfo"></span><span id="saveStatus" class="status"></span><button id="qBtn" class="noprint" onclick="showQuestions()" style="display:none;background:#fff6e0;color:#5a4300;border:2px solid #e0b030;border-radius:999px;padding:8px 16px;font-weight:700;font-size:1rem;cursor:pointer">❓ Questions (2)</button></header>
 <nav id="nav" style="display:none"></nav>
 <main id="app"><div class="card empty">Loading…</div></main>
-<div id="qrsheet"><h1>⛳ League</h1><p>Point your phone's camera at the code and tap the link that appears.</p>
+<div id="qrsheet"><h1>⛳ Score Flight</h1><p>Point your phone's camera at the code and tap the link that appears.</p>
   <div id="qrbox"></div><div class="addr" id="qraddr"></div>
   <h2 style="margin:18px 0 8px">Put the app on your iPhone</h2><div id="qrsteps"></div>
   <p style="font-size:1.05rem;margin-top:14px"><b>Android:</b> tap the three dots <b>⋮</b> at the top right → <b>Install app</b> → <b>Install</b>.</p></div>
@@ -414,7 +414,7 @@ function go(t){ state.tab=t; state.viewWeek=null; render(); window.scrollTo(0,0)
 async function goArea(a){ if(a==='league'||a==='home'){ if(window.T&&T.dirty) await tFlush(); state.area=a; T.view='list'; T.id=null; render(); window.scrollTo(0,0); } }
 // Start menu: two big choices
 function rHome(){
-  document.querySelector('header h1').textContent='⛳ League Manager';
+  document.querySelector('header h1').textContent='⛳ Score Flight';
   document.getElementById('hdrInfo').textContent='';
   document.getElementById('nav').style.display='none';
   app().innerHTML=`<div style="max-width:520px;margin:30px auto;display:flex;flex-direction:column;gap:18px">
@@ -487,12 +487,12 @@ function changeCode(area,msg){
 async function checkOld(area){ const v=document.getElementById('oc').value; if(!v.trim()) return;
   if(await codeHash(area,v)!==areaCodes()[area]) return changeCode(area,'That passcode is not right.');
   makeCode(area); }
-// Forgot: the League Admin login password proves it's the league admin, then a new passcode can be made
+// Forgot: the Score Flight Admin login password proves it's the league admin, then a new passcode can be made
 function forgotCode(area,msg){
   codeBox(`<h2 style="margin-top:0">Forgot the ${esc(areaName(area))} passcode?</h2>
-    <p class="muted">Type the League Admin login password (the one used to sign in to this program). Then you can make a new passcode.</p>
+    <p class="muted">Type the Score Flight Admin login password (the one used to sign in to this program). Then you can make a new passcode.</p>
     ${msg?`<p style="color:var(--red);font-weight:700">${msg}</p>`:''}
-    <label>League Admin login password</label>${pwInput('lp','Login password',`forgotCheck('${area}')`)}
+    <label>Score Flight Admin login password</label>${pwInput('lp','Login password',`forgotCheck('${area}')`)}
     <button class="btn big" style="width:100%" onclick="forgotCheck('${area}')">Next</button><br><br>
     <button class="btn ghost" onclick="askArea('${area}')">◀ Back</button>`); }
 async function forgotCheck(area){ const pw=document.getElementById('lp').value; if(!pw) return;
@@ -833,7 +833,7 @@ function printQR(){
   new QRCode(box,{text:golferUrl(),width:260,height:260,correctLevel:QRCode.CorrectLevel.M});
   document.getElementById('qrsteps').innerHTML=INSTALL.steps('print').map((st,i)=>`<div class="st"><h3>${i+1}. ${st.title}</h3><p style="margin:0 0 8px">${st.text}</p>${st.pic}${st.extra||''}</div>`).join('');
   document.getElementById('qraddr').textContent=golferUrl().replace(/^https?:\/\//,'');
-  document.querySelector('#qrsheet h1').textContent='⛳ '+league.name;
+  document.querySelector('#qrsheet h1').textContent='⛳ Score Flight · '+league.name;
   document.body.classList.add('qr-printing');
   setTimeout(()=>{ window.print(); document.body.classList.remove('qr-printing'); },300);
 }
@@ -1274,12 +1274,12 @@ const lsSet=(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setIte
 const box=inner=>`<div class="card" style="max-width:580px;margin:40px auto">${inner}</div>`;
 function signedOutLook(){
   document.getElementById('nav').style.display='none'; document.getElementById('qBtn').style.display='none';
-  document.querySelector('header h1').textContent='⛳ League Manager';
+  document.querySelector('header h1').textContent='⛳ Score Flight';
   document.getElementById('hdrInfo').textContent=''; setStatus('');
 }
 function showStart(){
   signedOutLook();
-  app().innerHTML=box(`<h2 style="margin-top:0">⛳ League Manager</h2>
+  app().innerHTML=box(`<h2 style="margin-top:0">⛳ Score Flight</h2>
     <p class="muted">Flights, scores, payouts, and results on your golfers' phones.</p>
     <button class="btn big" style="width:100%" onclick="showLogin()">Sign In</button><br><br>
     <button class="btn big ghost" style="width:100%" onclick="showCreate()">+ Create a New League</button><br><br>
@@ -1422,6 +1422,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204205257"></script>
+<script src="tournament.js?v=20261204212200"></script>
 </body>
 </html>
