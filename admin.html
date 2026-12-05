@@ -11,7 +11,7 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261204212200';</script>
+<script>window.APP_VERSION='20261204213406';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -1041,7 +1041,7 @@ function delCourse(id){
 }
 function backup(){
   const blob=new Blob([JSON.stringify(db,null,1)],{type:'application/json'});
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`MensLeague-backup-${todayStr()}.json`; a.click();
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`ScoreFlight-backup-${todayStr()}.json`; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 function restore(inp){
@@ -1422,6 +1422,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261204212200"></script>
+<script src="tournament.js?v=20261204213406"></script>
 </body>
 </html>
