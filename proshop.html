@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204203335';</script>
+<script>window.APP_VERSION='20261204204236';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -126,7 +126,7 @@ async function showList(quiet){
   if(quiet){ if(r.error||S.t||S.lg||!S.onList) return false; const sig=JSON.stringify([r.data,S.lw&&[S.lw.date,S.lw.course,S.lw.signups.length]]); if(sig===S.listSig) return true; S.listSig=sig; }
   else S.listSig=r.error?null:JSON.stringify([r.data,S.lw&&[S.lw.date,S.lw.course,S.lw.signups.length]]);
   if(r.error){ app().innerHTML=`<div class="card">Could not reach the database. Please check the internet.<br><br><button class="btn" onclick="showList()">Try Again</button></div>`; return false; }
-  S.league=r.data.league; S.list=r.data.tournaments; header(); $('title').textContent='🏌️ Pro Shop – Tournament Registration';
+  S.league=r.data.league; S.list=(r.data.tournaments||[]).filter(t=>!(t.settings&&t.settings.archived)); header();   // archived tournaments are not shown $('title').textContent='🏌️ Pro Shop – Tournament Registration';
   const lw=S.lw;
   app().innerHTML=`${lw&&lw.date?`<h2 style="margin-top:0">Men's League</h2><div class="tlist"><button class="btn big ghost" onclick="openLW()"><span>⛳ League night: ${fmtDate(lw.date)}<br><small class="muted" style="font-weight:400">${lw.course?esc(lw.course)+' · ':''}sign golfers up for this night</small></span>
       <span style="text-align:right">${lw.signups.length} signed up<br><span class="pill">${lw.signups.filter(x=>x.data&&x.data.paid).length} paid</span></span></button></div>`:''}

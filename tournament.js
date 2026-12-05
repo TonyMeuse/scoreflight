@@ -461,13 +461,17 @@ async function tToList(){ if(T.dirty) await tFlush(); state.area='tourn'; T.view
   try{ await tLoadList(); }catch(e){ console.error(e); } if(state.area==='tourn'&&T.view==='list') tRender(); }
 function tListHTML(){
   if(!T.list) return '<div class="card empty">Loading…</div>';
-  const mine=T.list.filter(t=>t.mine);
+  const arch=new Set(tArchived()), all=T.list.filter(t=>t.mine), mine=all.filter(t=>!arch.has(t.id)), old=all.filter(t=>arch.has(t.id));
+  const btn=t=>`<div class="row" style="align-items:center;margin-bottom:10px">
+        <button class="btn big ghost" style="flex:1;text-align:left" onclick="tAskMine('${t.id}')">🏆 ${esc(t.name)} <span class="muted">${t.year||''}</span></button></div>`;
   return `<div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">🏆 Tournaments</h2>
       <button class="btn big" onclick="tNewForm()">+ New Tournament</button></div><br>
     <div id="tnew"></div>
-    ${mine.length?`<div class="card tlist">${mine.map(t=>`<div class="row" style="align-items:center;margin-bottom:10px">
-        <button class="btn big ghost" style="flex:1;text-align:left" onclick="tAskMine('${t.id}')">🏆 ${esc(t.name)} <span class="muted">${t.year||''}</span></button></div>`).join('')}</div>`
-      :'<div class="card empty">No tournaments yet. Press <b>+ New Tournament</b> to start one.</div>'}
+    ${mine.length?`<div class="card tlist">${mine.map(btn).join('')}</div>`
+      :`<div class="card empty">${old.length?'No current tournaments.':'No tournaments yet.'} Press <b>+ New Tournament</b> to start one.</div>`}
+    ${old.length?`<details class="card" style="padding:14px 20px"><summary style="cursor:pointer;font-weight:700">🗄 Archived tournaments (${old.length})</summary>
+      <div class="tlist" style="margin-top:12px">${old.map(btn).join('')}</div>
+      <p class="muted" style="margin:0">Open one and press <b>Bring back</b> (at the bottom of 1. Setup) to make it a current tournament again.</p></details>`:''}
     <p class="muted">Each tournament has its own access code. A tournament manager opens it from the start screen with <b>Open a Tournament</b>, without your login.</p>`;
 }
 function tNewForm(name,year,fromId){
@@ -618,7 +622,10 @@ function tSetupHTML(){
       <button class="btn big" onclick="tChangeCode()">Save New Code</button><button class="btn ghost" onclick="T.codeOpen=false;tRender()">Cancel</button></div>`
       :`<div class="row" style="align-items:center;justify-content:space-between"><div><b>✓ Access code is set.</b> <span class="muted">Forgotten or shared by mistake? You can change it.</span></div>
       <button class="btn ghost" onclick="T.codeOpen=true;tRender();document.getElementById('tNewCode').focus()">Change code</button></div>`}</div>
-    ${T.meta.owner&&!T.manager?`<h2>Delete</h2><div class="card"><button class="btn danger" onclick="tDelete()">Delete this tournament</button></div>`:''}`;
+    ${T.meta.owner&&!T.manager?(tArchived().includes(T.id)
+      ?`<h2>🗄 Archived</h2><div class="card"><p style="margin-top:0">This tournament is archived: it is out of the way in the tournament list and not in the pro shop.</p><button class="btn" onclick="tArchive(false)">Bring back</button></div>`
+      :`<h2>🗄 Archive</h2><div class="card"><p class="muted" style="margin-top:0">When the tournament is over: put it away in "Archived tournaments" at the bottom of the list. Nothing is deleted and you can bring it back any time.</p><button class="btn ghost" onclick="tArchive(true)">🗄 Archive this tournament</button></div>`)
+      +`<h2>Delete</h2><div class="card"><button class="btn danger" onclick="tDelete()">Delete this tournament</button></div>`:''}`;
 }
 function tSetTop(k,v){ if(k==='name'){ v=v.trim(); if(!v) return tRender(); T.d.name=v; } else T.d.year=+v||null; tSave(); tRender(); }
 function tSetRounds(n){ n=+n; const s=T.d.settings;
@@ -646,6 +653,12 @@ function tSetPct(i,v){ T.d.settings.pct[T.d.settings.places][i]=parseFloat(v)||0
 async function tChangeCode(){ const v=document.getElementById('tNewCode').value.trim(); if(v.length<4) return alert('Please type a code of at least 4 characters.');
   const {error}=await sb.rpc('tourn_set_code',{tid:T.id,code:T.code,new_code:v}); if(error) return alert('Could not change the code. Please check the internet.');
   if(T.manager) T.code=v; T.codeOpen=false; alert('Access code changed.'); tRender(); }
+const tArchived=()=>((typeof db!=='undefined'&&db&&db.archivedT)||[]);
+async function tArchive(on){ const d=T.d;
+  if(on&&!confirm(`Archive "${d.name} ${d.year||''}"?\n\nIt moves to "Archived tournaments" at the bottom of the tournament list and disappears from the pro shop (registration closes). Nothing is deleted: you can bring it back any time.`)) return;
+  d.settings.archived=!!on; if(on) d.settings.regOpen=false; tSave(); await tFlush();
+  db.archivedT=on?[...new Set([...tArchived(),T.id])]:tArchived().filter(x=>x!==T.id); save();
+  if(on) tToList(); else tRender(); }
 async function tDelete(){ if(!confirm(`Delete "${T.d.name} ${T.d.year||''}" and all its scores? This cannot be undone.`)) return;
   const {error}=await sb.rpc('tourn_delete',{tid:T.id}); if(error) return alert('Could not delete it. Please check the internet.');
   T.dirty=false; clearTimeout(T.timer); tToList(); }
