@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261204213406';</script>
+<script>window.APP_VERSION='20261205212036';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -134,7 +134,7 @@ function wantInstallScreen(){ return canInstall() && !skippedInstall; }
 var instName='your league';
 async function showInstall(){
   $('tabs').style.display='none'; $('hdrBtn').innerHTML='';
-  if(slug){ const {data:info}=await sb.rpc('league_info',{s:slug}); if(info){ instName=info.name; $('title').textContent='⛳ '+info.name;
+  if(slug){ const {data:info}=await sb.rpc('league_info',{s:slug}); if(info){ instName=info.name; 
  } }
   drawInstallBox();
 }
@@ -239,7 +239,7 @@ async function refresh(){ if(!slug) return goHome();
     if(!data){ $('app').innerHTML='<div class="card center">Can\'t load results. Please check your internet.<br><br><button class="btn" onclick="refresh()">Try Again</button></div>'; }
     return;
   }
-  data=d; me=d.me.id||'none'; myGcn=d.me.gcn; $('title').textContent='⛳ '+d.name; d.myRegs=d.myRegs||[];
+  data=d; me=d.me.id||'none'; myGcn=d.me.gcn; d.myRegs=d.myRegs||[];
   // open on Tournaments when the golfer is registered in one that hasn't finished
   // Something was just posted for one of my tournaments (in the last 30 minutes) and I haven't seen it yet: open it.
   // This works even when the tapped alert doesn't tell the app where to go (iPhone).
