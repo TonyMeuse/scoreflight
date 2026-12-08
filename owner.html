@@ -11,7 +11,7 @@
 <meta name="application-name" content="Score Flight Owner">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script>window.APP_VERSION='20261208164512';</script>
+<script>window.APP_VERSION='20261208170307';</script>
 <script src="update-check.js"></script>
 <style>
   :root{ --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8; --gold:#c99a2e; --red:#b3261e;
@@ -105,12 +105,12 @@ let CLUBS=[];
 function draw(list){ CLUBS=list; showList(); }
 // Main menu: the list of courses that signed up
 function showList(){
-  const real=CLUBS.filter(c=>!c.demo), demo=CLUBS.filter(c=>c.demo);
+  const real=CLUBS.filter(c=>!c.demo);
   const btn=(c,i)=>`<button class="clubBtn" onclick="showClub(${i})"><span class="cn">${esc(c.name)}</span><span class="muted">Last used ${ago(c.lastActive)}</span></button>`;
   $('app').innerHTML=`<div style="max-width:620px;margin:10px auto">
     <h2 style="margin:0 0 14px">Courses using Score Flight (${real.length})</h2>
     ${real.length?real.map(c=>btn(c,CLUBS.indexOf(c))).join(''):'<div class="card muted">No courses yet.</div>'}
-    ${demo.length?`<h3 class="muted" style="margin:26px 0 10px">Your demo</h3>${demo.map(c=>btn(c,CLUBS.indexOf(c))).join('')}`:''}</div>`;
+</div>`;   // the Demo League is not a course: never listed
   scrollTo(0,0);
 }
 // One course
