@@ -11,7 +11,7 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261208145951';</script>
+<script>window.APP_VERSION='20261208150500';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -421,7 +421,8 @@ function rHome(){
     <h2 style="text-align:center;margin:0 0 6px">What would you like to open?</h2>
     <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="askArea('tourn')">🏆 Tournaments</button>
     <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="askArea('league')">⛳ Men's League</button>
-    <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:18px" onclick="showGolferApp()">📲 Golfer App</button></div>`;
+    <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:18px" onclick="showGolferApp()">📲 Golfer App</button>
+    <button class="btn ghost" style="align-self:center;margin-top:10px" onclick="signOutAsk()">Sign Out</button></div>`;
 }
 // Golfer app: the QR code sheet to post at the course, open the app, copy its link (no long web address on screen)
 function showGolferApp(){ document.getElementById('nav').style.display='none';
@@ -845,6 +846,7 @@ async function setLeaguePw(){
   if(error){ console.error(error); return alert('Could not set the password. Please check the internet and try again.'); }
   db.settings.leaguePassword=v; save(); render(); alert('League password set to: '+v);
 }
+function signOutAsk(){ if(confirm('Sign out of Score Flight Admin?\n\nYou will need the email and password to sign in again.')) signOut(); }
 async function signOut(){ if(dirty) await flush(); await sb.auth.signOut(); location.reload(); }
 
 /* ======================= ROSTER ======================= */
@@ -1421,6 +1423,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261208145951"></script>
+<script src="tournament.js?v=20261208150500"></script>
 </body>
 </html>
