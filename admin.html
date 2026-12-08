@@ -11,7 +11,7 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261208152155';</script>
+<script>window.APP_VERSION='20261208153333';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -1386,22 +1386,37 @@ async function doCreate(){
     lsSet('ml.pendingLeague',null);
     return showCreate('Could not create the login: '+error.message);
   }
-  if(!data.session){
-    app().innerHTML=box(`<h2 style="margin-top:0">📧 Check your email</h2>
-      <p>We sent a message to <b>${esc(email)}</b>. Open it and click the link to confirm your email.</p>
-      <p><b>${esc(name)}</b> will be ready as soon as you sign in.</p>
-      <button class="btn big" style="width:100%" onclick="showLogin()">Go to Sign In</button>`);
-    return;
-  }
+  if(!data.session) return showCode(email);
   afterLogin();
 }
 async function doLogin(){
   const email=document.getElementById('em').value.trim(), password=document.getElementById('pw').value;
   busy('Signing in…');
   const {error}=await sb.auth.signInWithPassword({email,password});
-  if(error) return showLogin(/confirm/i.test(error.message)?'Please confirm your email first: open the message we sent you and click the link.':'That email or password is not right. Please try again.');
+  if(error){ if(!/confirm/i.test(error.message)) return showLogin('That email or password is not right. Please try again.');
+    await sb.auth.resend({type:'signup',email}); return showCode(email,'',"Your email isn't confirmed yet, so we just sent you a new code."); }
   afterLogin();
 }
+// New account: the confirmation email has a 6-digit code to type here (no link to click)
+function showCode(email,err,note){
+  signedOutLook(); window._suEmail=email;
+  app().innerHTML=box(`<h2 style="margin-top:0">📧 Check your email</h2>
+    <p>${note?esc(note)+' ':''}We emailed a <b>6-digit code</b> to <b>${esc(email)}</b>. Open the email, then type the code here.</p>
+    ${err?`<div class="warn">${esc(err)}</div>`:''}
+    <label>Code from the email</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" style="width:100%;font-size:1.6rem;letter-spacing:6px;text-align:center" onkeydown="if(event.key==='Enter')doCode()"><br><br>
+    <button class="btn big" style="width:100%" onclick="doCode()">Confirm My Account</button><br><br>
+    <div style="display:flex;gap:10px"><button class="btn ghost" style="flex:1" onclick="resendCode()">Send me a new code</button>
+    <button class="btn ghost" style="flex:1" onclick="showStart()">◀ Back</button></div>`);
+  document.getElementById('otp').focus();
+}
+async function doCode(){ const email=window._suEmail, token=(document.getElementById('otp').value||'').replace(/\D/g,'');
+  if(token.length<6) return showCode(email,'Please type the whole code.');
+  busy('Checking the code…');
+  const {error}=await sb.auth.verifyOtp({email,token,type:'signup'});
+  if(error) return showCode(email,'That code is not right or has expired. Check the newest email, or press "Send me a new code".');
+  afterLogin(); }
+async function resendCode(){ const email=window._suEmail; const {error}=await sb.auth.resend({type:'signup',email});
+  showCode(email,error&&/seconds|rate/i.test(error.message)?'Please wait a minute before asking for another code.':'',error?'':'We sent a new code.'); }
 async function myLeagues(){
   const {data,error}=await sb.from('leagues').select('id,slug,name').order('created_at');
   if(error) throw error; return data;
@@ -1479,6 +1494,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261208152155"></script>
+<script src="tournament.js?v=20261208153333"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261208152155';</script>
+<script>window.APP_VERSION='20261208153333';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -287,9 +287,29 @@ async function showSignIn(msg,ok){
 async function doSignIn(){
   const email=$('em').value.trim(), password=$('pw1').value; if(!email||!password) return;
   const {error}=await sb.auth.signInWithPassword({email,password});
-  if(error) return showSignIn(/confirm/i.test(error.message)?'Please confirm your email first: open the message we sent you and tap the link.':'That email or password is not right. Please try again.');
+  if(error){ if(!/confirm/i.test(error.message)) return showSignIn('That email or password is not right. Please try again.');
+    await sb.auth.resend({type:'signup',email}); return showSignupCode(email,'',"Your email isn't confirmed yet, so we just sent you a new code."); }
   goHome();
 }
+// Sign-up: the confirmation email has a 6-digit code the golfer types here (no link to tap)
+function showSignupCode(email,err,note){
+  $('tabs').style.display='none'; window._suEmail=email;
+  $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">📧 Check your email</h2>
+    <p class="muted" style="margin-top:0">${note?esc(note)+' ':''}We emailed a <b>6-digit code</b> to <b>${esc(email)}</b>. Open the email, then come back here and type the code.</p>
+    ${err?`<div class="err">${err}</div>`:''}
+    <label class="muted">Code from the email</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" style="font-size:1.6rem;letter-spacing:6px;text-align:center" onkeydown="if(event.key==='Enter')doSignupCode()"><br><br>
+    <button class="btn" onclick="doSignupCode()">Confirm My Account</button></div>
+    <button class="btn ghost" onclick="resendSignupCode()">Send me a new code</button>
+    <button class="btn ghost" onclick="showSignIn()">◀ Back to sign in</button>`;
+  setTimeout(()=>{ const i=$('otp'); if(i) i.focus(); },50);
+}
+async function doSignupCode(){ const email=window._suEmail, token=($('otp').value||'').replace(/\D/g,'');
+  if(token.length<6) return showSignupCode(email,'Please type the whole code.');
+  const {error}=await sb.auth.verifyOtp({email,token,type:'signup'});
+  if(error) return showSignupCode(email,'That code is not right or has expired. Check the newest email, or tap "Send me a new code".');
+  refresh(); }
+async function resendSignupCode(){ const email=window._suEmail; const {error}=await sb.auth.resend({type:'signup',email});
+  showSignupCode(email,error&&/seconds|rate/i.test(error.message)?'Please wait a minute before asking for another code.':'',error?'':'We sent a new code.'); }
 function showSignUp(msg){
   $('tabs').style.display='none';
   $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Create your account</h2>
@@ -323,7 +343,7 @@ async function doSignUp(){
   if(r.session) return refresh();
   // This email already has a login (for example the league admin's): no email is sent in that case
   if(r.user&&Array.isArray(r.user.identities)&&r.user.identities.length===0) return showSignIn(`<b>${esc(email)}</b> already has a login (the same one you use for Score Flight Admin, if you're the admin). Sign in below with that email and its password. Forgot it? Tap "Forgot your password?".`,true);
-  showSignIn(`✅ Almost done! We sent a message to <b>${esc(email)}</b>. Open it and tap the link to confirm, then sign in here.`,true);
+  showSignupCode(email);
 }
 function showForgot(){
   $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Forgot your password?</h2>
