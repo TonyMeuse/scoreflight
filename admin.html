@@ -11,7 +11,7 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261205212036';</script>
+<script>window.APP_VERSION='20261208145951';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -1281,9 +1281,8 @@ function showStart(){
   signedOutLook();
   app().innerHTML=box(`<h2 style="margin-top:0">⛳ Score Flight</h2>
     <p class="muted">Flights, scores, payouts, and results on your golfers' phones.</p>
-    <button class="btn big" style="width:100%" onclick="showLogin()">Sign In</button><br><br>
-    <button class="btn big ghost" style="width:100%" onclick="showCreate()">+ Create a New League</button><br><br>
-    <button class="btn big ghost" style="width:100%" onclick="showTournamentPicker()">🏆 Open a Tournament (access code)</button>`);
+    <button class="btn big" style="width:100%" onclick="showLogin()">Sign In</button>
+    <p class="muted" style="text-align:center;margin:22px 0 0">New club? <a href="#" style="color:var(--green);font-weight:700" onclick="showCreate();return false">Create an account</a></p>`);
 }
 function showLogin(msg){
   signedOutLook();
@@ -1422,6 +1421,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261205212036"></script>
+<script src="tournament.js?v=20261208145951"></script>
 </body>
 </html>

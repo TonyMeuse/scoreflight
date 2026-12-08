@@ -4,7 +4,7 @@
    showIndex, r1, num1, showStrokes, awardPlaces, makeFlights, setStatus, app, box, sb, league, db).
    Two ways in:
      • the league admin (signed in): Tournaments area next to the league; no code needed
-     • a tournament manager: "Open a Tournament" on the start screen + that tournament's access code
+     • a tournament manager: signs in with the club login, then types that tournament's access code (the start-screen "Open a Tournament" door was removed 2026-12-08)
    ===================================================================================== */
 
 const T={ list:null, id:null, code:null, ver:0, d:null, meta:null, tab:'setup', round:0, dir:null, dirQ:'',
@@ -472,7 +472,7 @@ function tListHTML(){
     ${old.length?`<details class="card" style="padding:14px 20px"><summary style="cursor:pointer;font-weight:700">🗄 Archived tournaments (${old.length})</summary>
       <div class="tlist" style="margin-top:12px">${old.map(btn).join('')}</div>
       <p class="muted" style="margin:0">Open one and press <b>Bring back</b> (at the bottom of 1. Setup) to make it a current tournament again.</p></details>`:''}
-    <p class="muted">Each tournament has its own access code. A tournament manager opens it from the start screen with <b>Open a Tournament</b>, without your login.</p>`;
+    <p class="muted">Each tournament has its own access code. Anyone opening a tournament from this list types its code.</p>`;
 }
 function tNewForm(name,year,fromId){
   const y=year||new Date().getFullYear()+(new Date().getMonth()>9?1:0);
