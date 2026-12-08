@@ -11,7 +11,7 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261208153333';</script>
+<script>window.APP_VERSION='20261208154516';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -1427,7 +1427,10 @@ async function afterLogin(showList){
   catch(e){ console.error(e); app().innerHTML=box(`<p>Could not reach the league database. Please check the internet connection.</p><button class="btn big" onclick="location.reload()">Try Again</button>`); return; }
   const pending=lsGet('ml.pendingLeague');
   if(pending){ lsSet('ml.pendingLeague',null); return createLeague(pending); }
-  if(!ls.length) return showNewLeague();
+  if(!ls.length){   // no club: make sure the login still exists (a deleted account can stay "signed in" on this computer)
+    const {data:u,error:ue}=await sb.auth.getUser();
+    if(ue||!u||!u.user){ await sb.auth.signOut(); return showStart(); }
+    return showNewLeague(); }
   const last=ls.find(l=>l.id===lsGet('ml.lastLeague'));
   if(!showList && ls.length===1) return openLeague(ls[0]);
   if(!showList && last) return openLeague(last);
@@ -1446,7 +1449,8 @@ function showNewLeague(){
     <p class="muted">You'll be this league's admin, using the login you're signed in with.</p>
     <label>League name</label><input id="ln" style="width:100%" placeholder="e.g. Seniors" onkeydown="if(event.key==='Enter')createLeague(this.value)"><br><br>
     <button class="btn big" style="width:100%" onclick="createLeague(document.getElementById('ln').value)">Create League</button><br><br>
-    <button class="btn ghost" onclick="afterLogin(true)">◀ Back</button>`);
+    <div style="display:flex;gap:10px"><button class="btn ghost" style="flex:1" onclick="afterLogin(true)">◀ Back</button>
+    <button class="btn ghost" style="flex:1" onclick="signOut()">Sign Out</button></div>`);
   document.getElementById('ln').focus();
 }
 async function createLeague(name){
@@ -1494,6 +1498,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261208153333"></script>
+<script src="tournament.js?v=20261208154516"></script>
 </body>
 </html>
