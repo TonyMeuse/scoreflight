@@ -11,7 +11,7 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261208154933';</script>
+<script>window.APP_VERSION='20261208155820';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -249,11 +249,13 @@ function courseHcp(index,c){
 }
 function fmtDate(s){ if(!s) return ''; const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'}); }
 
+// League options: is there a skins game (flight + par 3 skins)? Are prizes paid in money?
+const skinsOn=()=>db.settings.skins!==false, moneyOn=()=>db.settings.money!==false;
 function weekPlayers(){
   const w=db.week, c=getCourse(w.courseId);
   return Object.keys(w.players).map(id=>{const g=golfer(id); if(!g) return null;
     const wp=w.players[id], calc=courseHcp(g.index,c), over=wp.ch!=null&&wp.ch!=='';
-    return {id,name:g.name,index:g.index,ch:over?+wp.ch:calc,chCalc:calc,chOverride:over,skins:!!wp.skins,paid:!!wp.paid};}).filter(Boolean);
+    return {id,name:g.name,index:g.index,ch:over?+wp.ch:calc,chCalc:calc,chOverride:over,skins:skinsOn()&&!!wp.skins,paid:!!wp.paid};}).filter(Boolean);
 }
 const MAX_FLIGHTS=4;   // the league never uses more than 4 flights
 function flightCount(n){ return n<10?1:Math.min(MAX_FLIGHTS,Math.floor(n/10)); }
@@ -316,7 +318,7 @@ function computeResults(){
   const P=Object.fromEntries(weekPlayers().map(p=>[p.id,p]));
   const pars=c.pars, par3Holes=pars.map((p,i)=>p===3?i:-1).filter(i=>i>=0), otherHoles=18-par3Holes.length;
   const res={date:w.date,courseId:c.id,courseName:c.name,mode:s.mode,places:s.places,roundFee:s.roundFee,skinsFee:s.skinsFee,
-             flights:[],par3:[],payouts:{},warnings:[],playerCount:Object.keys(P).length,skinsCount:0};
+             flights:[],par3:[],payouts:{},warnings:[],playerCount:Object.keys(P).length,skinsCount:0,noSkins:!skinsOn(),noMoney:!moneyOn()};
   const pay=(id,k,amt)=>{ if(!res.payouts[id]) res.payouts[id]={name:P[id].name,round:0,skins:0,par3:0}; res.payouts[id][k]+=amt; };
   const sc=id=>w.scores[id]||[];
   const hole=(id,h)=>{const v=+sc(id)[h]; return v>0?v:0;};
@@ -330,7 +332,7 @@ function computeResults(){
     const rows=ids.map(id=>({id,name:P[id].name,ch:P[id].ch,skins:P[id].skins,complete:isComplete(id),gross:gross(id),net:r1(gross(id)-P[id].ch)}));
     rows.filter(r=>!r.complete).forEach(r=>res.warnings.push(`${r.name} (${name}) does not have all 18 scores entered — not counted for prizes.`));
     const done=rows.filter(r=>r.complete);
-    const purse=s.roundFee*ids.length, share=s.mode==='both'?0.5:1, cats=[];
+    const purse=res.noMoney?ids.length:s.roundFee*ids.length, share=s.mode==='both'?0.5:1, cats=[];   // no money: places only (the purse just orders them)
     // Card-off: compare the last 9, 6, 3 and 1 holes (net uses the matching share of the handicap)
     const cardoff=s.tieRule!=='split';
     const tb=(r,net)=>{ if(!cardoff) return []; const last=n=>{let t=0;for(let h=18-n;h<18;h++)t+=hole(r.id,h);return t;};
@@ -339,12 +341,13 @@ function computeResults(){
     if(s.mode!=='net') cats.push({key:'Gross',purse:purse*share,list:done.map(r=>({id:r.id,score:r.gross,tb:tb(r,false)})).sort(order)});
     if(s.mode!=='gross') cats.push({key:'Net',purse:purse*share,list:done.map(r=>({id:r.id,score:r.net,tb:tb(r,true)})).sort(order)});
     const awards=awardPlaces(cats,s.places,pct);
+    if(res.noMoney) awards.forEach(a=>{a.amount=0;});
     awards.forEach(a=>{a.name=P[a.id].name; pay(a.id,'round',a.amount);});
-    const unpaid=cats.reduce((t,c)=>t+c.amounts.slice(c.next).reduce((a,b)=>a+b,0),0);
+    const unpaid=res.noMoney?0:cats.reduce((t,c)=>t+c.amounts.slice(c.next).reduce((a,b)=>a+b,0),0);
     if(done.length && unpaid>0.004) res.warnings.push(`${name}: ${money(unpaid)} of round money was not paid out (not enough golfers for every place).`);
 
     const sp=rows.filter(r=>r.skins);
-    const skinsPot=s.skinsFee*sp.length, holes=[];
+    const skinsPot=res.noMoney?0:s.skinsFee*sp.length, holes=[];
     for(let h=0;h<18;h++){ if(pars[h]===3) continue;
       const hs=sp.map(r=>({id:r.id,v:hole(r.id,h)})).filter(x=>x.v>0);
       if(!hs.length){holes.push({hole:h+1,low:null,winner:null,tied:0});continue;}
@@ -354,13 +357,13 @@ function computeResults(){
     const won=holes.filter(x=>x.winner), skinValue=won.length?skinsPot/won.length:0;
     won.forEach(x=>pay(x.winner,'skins',skinValue));
     if(!won.length && skinsPot>0) res.warnings.push(`${name}: no skins were won, so ${money(skinsPot)} of skins money was not paid out.`);
-    res.flights.push({name,rows,purse,awards,skinsPot,skinsPlayers:sp.length,holes,skinsWon:won.length,skinValue});
+    res.flights.push({name,rows,purse:res.noMoney?0:purse,awards,skinsPot,skinsPlayers:sp.length,holes,skinsWon:won.length,skinValue});
   });
 
   const allSkins=Object.values(P).filter(p=>p.skins); res.skinsCount=allSkins.length;
-  const base=(+s.par3Fee||0)*allSkins.length;
-  par3Holes.forEach(h=>{
-    const carryIn=carryFor(c,h,w.date), pot=base+carryIn;
+  const base=res.noMoney?0:(+s.par3Fee||0)*allSkins.length;
+  if(!res.noSkins) par3Holes.forEach(h=>{
+    const carryIn=res.noMoney?0:carryFor(c,h,w.date), pot=base+carryIn;
     const hs=allSkins.map(p=>({id:p.id,v:hole(p.id,h)})).filter(x=>x.v>0);
     let low=null,winner=null,tied=0;
     if(hs.length){ low=Math.min(...hs.map(x=>x.v)); const at=hs.filter(x=>x.v===low); tied=at.length; if(at.length===1) winner=at[0].id; }
@@ -369,9 +372,9 @@ function computeResults(){
   });
 
   let paid=0; for(const id in res.payouts){const p=res.payouts[id]; p.total=p.round+p.skins+p.par3; paid+=p.total;}
-  res.collectedRound=s.roundFee*res.playerCount;
-  res.collectedSkins=s.skinsFee*res.skinsCount;
-  res.collectedPar3=(+s.par3Fee||0)*res.skinsCount*par3Holes.length;
+  res.collectedRound=res.noMoney?0:s.roundFee*res.playerCount;
+  res.collectedSkins=res.noMoney?0:s.skinsFee*res.skinsCount;
+  res.collectedPar3=res.noMoney||res.noSkins?0:(+s.par3Fee||0)*res.skinsCount*par3Holes.length;
   res.entryTotal=(+s.entryFee||0)*res.playerCount;
   res.paid=paid;
   res.rollover=res.par3.filter(p=>!p.winner).reduce((a,p)=>a+p.pot,0);
@@ -571,16 +574,16 @@ function rCheckin(){
   </div></div>
   <div class="card">
     <div class="stat"><span class="muted">Playing</span><b>${n}</b></div>
-    <div class="stat"><span class="muted">In skins</span><b>${ps.filter(p=>p.skins).length}</b></div>
+    ${skinsOn()?`<div class="stat"><span class="muted">In skins</span><b>${ps.filter(p=>p.skins).length}</b></div>`:''}
     <div class="stat"><span class="muted">Flights</span><b>${F}${n?` <span class="muted" style="font-size:1rem">(${sizes})</span>`:''}</b></div>
   </div>
   <h2>Tap each golfer who is playing</h2>
   <input id="search" style="width:100%" placeholder="🔍  Type a name to find a golfer…" value="${esc(state.search)}" oninput="state.search=this.value;drawGrid()">
   <div id="grid" class="namegrid">${gridHTML()}</div>
   <h2>Playing this week (${n})</h2>
-  ${n?`<div class="card"><table><tr><th>Name</th><th class="num">Index</th><th class="num" title="Leave blank to use the handicap">Strokes this week</th><th>Skins</th><th>Paid</th><th></th></tr>
+  ${n?`<div class="card"><table><tr><th>Name</th><th class="num">Index</th><th class="num" title="Leave blank to use the handicap">Strokes this week</th>${skinsOn()?'<th>Skins</th>':''}<th>Paid</th><th></th></tr>
   ${[...ps].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="num">${showIndex(p.index)}</td><td class="num"><input inputmode="decimal" style="width:90px;text-align:center;min-height:44px;padding:6px;${p.chOverride?'border-color:var(--gold);font-weight:700':''}" value="${p.chOverride?showStrokes(p.ch):''}" placeholder="${showStrokes(p.chCalc)}" title="Strokes this week. Leave blank to use the handicap." onchange="setStrokes('${p.id}',this.value)"></td>
-    <td><button class="btn small ${p.skins?'':'ghost'}" onclick="toggleSkins('${p.id}')">${p.skins?'✓ In skins':'Not in skins'}</button></td>
+    ${skinsOn()?`<td><button class="btn small ${p.skins?'':'ghost'}" onclick="toggleSkins('${p.id}')">${p.skins?'✓ In skins':'Not in skins'}</button></td>`:''}
     <td><button class="btn small ${p.paid?'':'ghost'}" onclick="togglePaid('${p.id}')">${p.paid?'✓ Paid':'Not paid'}</button></td>
     <td><button class="btn small danger" onclick="togglePlay('${p.id}')">Remove</button></td></tr>`).join('')}</table></div>`:'<p class="muted">Nobody checked in yet.</p>'}
   `;
@@ -657,7 +660,7 @@ function nightHeadHTML(){ const w=db.week, ps=weekPlayers();
       <div style="flex:1"></div>
       <div class="stat"><span class="muted">Playing</span><b>${ps.length}</b></div>
       <div class="stat"><span class="muted">Paid</span><b>${ps.filter(p=>p.paid).length}</b></div>
-      <div class="stat" style="margin-right:0"><span class="muted">In skins</span><b>${ps.filter(p=>p.skins).length}</b></div></div>
+      ${skinsOn()?`<div class="stat" style="margin-right:0"><span class="muted">In skins</span><b>${ps.filter(p=>p.skins).length}</b></div>`:''}</div>
     <div style="margin-top:14px;max-width:460px"><label>+ Add a golfer <span class="muted" style="font-weight:400">(the pro shop usually does this)</span></label>
       <input id="search" type="search" style="width:100%" placeholder="🔍 Type a name from the roster…" value="${esc(state.search)}" oninput="state.search=this.value;drawAdd()" autocomplete="off" data-form-type="other" data-1p-ignore data-lpignore="true">
       <div id="addres">${addResHTML()}</div></div></div>`; }
@@ -679,7 +682,7 @@ function golferPop(id){ const p=weekPlayers().find(x=>x.id===id), wp=db.week.pla
   o.innerHTML=`<div class="card" style="max-width:460px;width:100%;margin:0">
     <h2 style="margin-top:0">${esc(p.name)}</h2><p class="muted" style="margin-top:-6px">Handicap index ${showIndex(p.index)} · ${showStrokes(p.ch)} strokes tonight</p>
     <label>Paid?</label>${seg2(p.paid,'✓ Paid','Not paid',`gpSet('${id}','paid',true)`,`gpSet('${id}','paid',false)`)}<br>
-    <label>Skins?</label>${seg2(p.skins,'In the skins','Out',`gpSet('${id}','skins',true)`,`gpSet('${id}','skins',false)`)}<br>
+    ${skinsOn()?`<label>Skins?</label>${seg2(p.skins,'In the skins','Out',`gpSet('${id}','skins',true)`,`gpSet('${id}','skins',false)`)}<br>`:''}
     <label>Strokes this week <span class="muted" style="font-weight:400">(leave blank to use his handicap: ${showStrokes(p.chCalc)})</span></label>
     <input inputmode="decimal" style="width:140px;text-align:center" value="${p.chOverride?esc(String(wp.ch)):''}" placeholder="${showStrokes(p.chCalc)}" onchange="setStrokes('${id}',this.value);golferPop('${id}')"><br><br>
     <div style="display:flex;gap:10px"><button class="btn danger" style="flex:1" onclick="gpRemove('${id}')">Remove from tonight</button>
@@ -745,7 +748,7 @@ function rScores(){
   const empty=ps.filter(p=>filled(p.id)<18).length;
   return (empty?`<div class="row noprint" style="justify-content:flex-end;margin-bottom:10px"><button class="btn ghost" onclick="fillTestScores()">🧪 Fill all scorecards (test)</button></div>`:'')+`<div class="scoreLayout"><div class="plist card">${list}</div>
   <div><div class="card">
-    <h2 style="margin-top:0">${esc(p.name)} <span class="muted" style="font-size:1rem">Strokes: ${showStrokes(p.ch)} · ${p.skins?'In skins':'Not in skins'}</span></h2>
+    <h2 style="margin-top:0">${esc(p.name)} <span class="muted" style="font-size:1rem">Strokes: ${showStrokes(p.ch)}${skinsOn()?` · ${p.skins?'In skins':'Not in skins'}`:''}</span></h2>
     <div class="card-grid">${half(0,'Out')}</div>
     <div class="card-grid">${half(9,'In')}</div>
     <p class="muted" style="margin:0">Gold boxes are par 3s. Type a score and it jumps to the next hole (for a 1 on a hole, press Tab).</p>
@@ -785,45 +788,45 @@ function resultsHTML(res){
   const payouts=Object.entries(res.payouts).map(([id,p])=>p).filter(p=>p.total>0.004).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
   let h=`<div class="print-only"><h1>${esc(league?(lgName()||league.name):'League')} Results</h1></div>
   <div class="card"><h2 style="margin-top:0">${fmtDate(res.date)} · ${esc(res.courseName)}</h2>
-    <p class="muted" style="margin:-4px 0 14px">${res.playerCount} players · ${modeTxt} · ${res.places} place${res.places>1?'s':''} paid per flight</p>
-    <div class="sumgrid">
+    <p class="muted" style="margin:-4px 0 14px">${res.playerCount} players · ${modeTxt} · ${res.places} place${res.places>1?'s':''}${res.noMoney?'':' paid'} per flight${res.noMoney?' · no money prizes':''}${res.noSkins?' · no skins':''}</p>
+    ${res.noMoney?'':`<div class="sumgrid">
       <div class="sumbox"><h4>Collected tonight</h4>
         <div class="sl"><span>Round prizes</span><b>${money(res.collectedRound)}</b></div>
-        <div class="sl"><span>Skins</span><b>${money(res.collectedSkins)}</b></div>
-        ${res.collectedPar3!=null?`<div class="sl"><span>Par 3s</span><b>${money(res.collectedPar3)}</b></div>`:''}
+        ${res.noSkins?'':`<div class="sl"><span>Skins</span><b>${money(res.collectedSkins)}</b></div>`}
+        ${res.collectedPar3!=null&&!res.noSkins?`<div class="sl"><span>Par 3s</span><b>${money(res.collectedPar3)}</b></div>`:''}
         <div class="sl tot"><span>Total</span><b>${money((+res.collectedRound||0)+(+res.collectedSkins||0)+(+res.collectedPar3||0))}</b></div></div>
-      <div class="sumbox"><h4>Par 3 pot</h4>
+      ${res.noSkins?'':`<div class="sumbox"><h4>Par 3 pot</h4>
         <div class="sl"><span>Carried in</span><b>${money(res.carryInTotal)}</b></div>
         ${res.collectedPar3!=null?`<div class="sl"><span>Added tonight</span><b>${money(res.collectedPar3)}</b></div>`:''}
-        <div class="sl tot"><span>Rolls to next week</span><b>${money(res.rollover)}</b></div></div>
+        <div class="sl tot"><span>Rolls to next week</span><b>${money(res.rollover)}</b></div></div>`}
       <div class="sumbox big"><h4>Paid out tonight</h4><b>${money(res.paid)}</b></div>
-    </div></div>`;
+    </div>`}</div>`;
   if(res.warnings.length) h+=`<div class="warn"><b>Please check:</b><ul style="margin:6px 0 0">${res.warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`;
-  h+=`<h2>Payouts</h2><div class="card">${payouts.length?`<table><tr><th>Golfer</th><th class="num">Round</th><th class="num">Skins</th><th class="num">Par 3</th><th class="num">Total</th></tr>
-    ${payouts.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="num">${p.round?money(p.round):''}</td><td class="num">${p.skins?money(p.skins):''}</td><td class="num">${p.par3?money(p.par3):''}</td><td class="num money">${money(p.total)}</td></tr>`).join('')}</table>`:'<p class="muted">No payouts yet — enter scores.</p>'}</div>`;
-  h+=`<div class="noprint"><h2>Par 3 Skins (whole field)</h2><div class="card"><table><tr><th>Hole</th><th class="num">This week</th><th class="num">Carried in</th><th class="num">Pot</th><th>Result</th></tr>
-    ${res.par3.map(p=>`<tr${p.winner?'':' class="noprint"'}><td><b>#${p.hole}</b></td><td class="num">${money(p.base)}</td><td class="num">${money(p.carryIn)}</td><td class="num money">${money(p.pot)}</td>
-    <td>${p.winner?`<b>${esc(p.winnerName)}</b> with a ${p.low}`:p.low==null?'<span class="muted">No scores</span>':`Tied (${p.tied} with ${p.low}) — <b>${money(p.pot)} rolls over</b>`}</td></tr>`).join('')}</table>${res.par3.some(p=>p.winner)?'':'<p class="print-only" style="margin:6px 0 0">No par 3 skin won tonight.</p>'}</div></div>`;
+  if(!res.noMoney) h+=`<h2>Payouts</h2><div class="card">${payouts.length?`<table><tr><th>Golfer</th><th class="num">Round</th>${res.noSkins?'':'<th class="num">Skins</th><th class="num">Par 3</th>'}<th class="num">Total</th></tr>
+    ${payouts.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="num">${p.round?money(p.round):''}</td>${res.noSkins?'':`<td class="num">${p.skins?money(p.skins):''}</td><td class="num">${p.par3?money(p.par3):''}</td>`}<td class="num money">${money(p.total)}</td></tr>`).join('')}</table>`:'<p class="muted">No payouts yet — enter scores.</p>'}</div>`;
+  if(!res.noSkins) h+=`<div class="noprint"><h2>Par 3 Skins (whole field)</h2><div class="card"><table><tr><th>Hole</th>${res.noMoney?'':'<th class="num">This week</th><th class="num">Carried in</th><th class="num">Pot</th>'}<th>Result</th></tr>
+    ${res.par3.map(p=>`<tr${p.winner?'':' class="noprint"'}><td><b>#${p.hole}</b></td>${res.noMoney?'':`<td class="num">${money(p.base)}</td><td class="num">${money(p.carryIn)}</td><td class="num money">${money(p.pot)}</td>`}
+    <td>${p.winner?`<b>${esc(p.winnerName)}</b> with a ${p.low}`:p.low==null?'<span class="muted">No scores</span>':`Tied (${p.tied} with ${p.low}) — ${res.noMoney?'no skin':`<b>${money(p.pot)} rolls over</b>`}`}</td></tr>`).join('')}</table>${res.par3.some(p=>p.winner)?'':'<p class="print-only" style="margin:6px 0 0">No par 3 skin won tonight.</p>'}</div></div>`;
   res.flights.forEach(f=>{
     const sortKey=res.mode==='gross'?'gross':'net';
     const rows=[...f.rows].sort((a,b)=>(b.complete-a.complete)||a[sortKey]-b[sortKey]||a.gross-b.gross);
     const aw=Object.fromEntries(f.awards.map(a=>[a.id,a]));
     h+=`<h2>${f.name}</h2><div class="card">
-      <p class="muted" style="margin-top:0">${f.rows.length} players · Round purse ${money(f.purse)}${res.mode==='both'?` (${money(f.purse/2)} gross / ${money(f.purse/2)} net)`:''}</p>
-      <table class="mt"><colgroup><col><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:16%"><col style="width:13%"></colgroup>
-      <tr><th>Golfer</th><th class="num">Hcp</th><th class="num">Gross</th><th class="num">Net</th><th>Prize</th><th class="num">Amount</th></tr>
+      <p class="muted" style="margin-top:0">${f.rows.length} players${res.noMoney?'':` · Round purse ${money(f.purse)}${res.mode==='both'?` (${money(f.purse/2)} gross / ${money(f.purse/2)} net)`:''}`}</p>
+      <table class="mt"><colgroup><col><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:16%">${res.noMoney?'':'<col style="width:13%">'}</colgroup>
+      <tr><th>Golfer</th><th class="num">Hcp</th><th class="num">Gross</th><th class="num">Net</th><th>Prize</th>${res.noMoney?'':'<th class="num">Amount</th>'}</tr>
       ${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="num">${showStrokes(r.ch)}</td><td class="num">${r.complete?r.gross:'—'}</td><td class="num">${r.complete?num1(r.net):'—'}</td>
-        <td>${aw[r.id]?`<span class="pill yes">${aw[r.id].place} ${aw[r.id].cat}</span>`:''}</td><td class="num money">${aw[r.id]?money(aw[r.id].amount):''}</td></tr>`).join('')}</table>
-      <div class="noprint"><h3 style="margin-top:20px">Skins — ${f.skinsPlayers} in, pot ${money(f.skinsPot)}, ${f.skinsWon} won${f.skinsWon?` at ${money(f.skinValue)} each`:''}</h3>
-      <table class="mt"><colgroup><col style="width:12%"><col><col style="width:13%"></colgroup><tr><th>Hole</th><th>Result</th><th class="num">Amount</th></tr>${f.holes.map(x=>`<tr${x.winner?'':' class="noprint"'}><td>#${x.hole}</td><td>${x.winner?`<b>${esc(x.winnerName)}</b> with a ${x.low}`:x.low==null?'<span class="muted">—</span>':`<span class="muted">Tied (${x.tied} with ${x.low}) — no skin</span>`}</td><td class="num money">${x.winner?money(f.skinValue):''}</td></tr>`).join('')}</table>${f.holes.some(x=>x.winner)?'':'<p class="print-only" style="margin:6px 0 0">No skins won.</p>'}</div>
+        <td>${aw[r.id]?`<span class="pill yes">${aw[r.id].place} ${aw[r.id].cat}</span>`:''}</td>${res.noMoney?'':`<td class="num money">${aw[r.id]?money(aw[r.id].amount):''}</td>`}</tr>`).join('')}</table>
+      ${res.noSkins?'':`<div class="noprint"><h3 style="margin-top:20px">Skins — ${f.skinsPlayers} in${res.noMoney?'':`, pot ${money(f.skinsPot)}`}, ${f.skinsWon} won${f.skinsWon&&!res.noMoney?` at ${money(f.skinValue)} each`:''}</h3>
+      <table class="mt"><colgroup><col style="width:12%"><col><col style="width:13%"></colgroup><tr><th>Hole</th><th>Result</th><th class="num">Amount</th></tr>${f.holes.map(x=>`<tr${x.winner?'':' class="noprint"'}><td>#${x.hole}</td><td>${x.winner?`<b>${esc(x.winnerName)}</b> with a ${x.low}`:x.low==null?'<span class="muted">—</span>':`<span class="muted">Tied (${x.tied} with ${x.low}) — no skin</span>`}</td><td class="num money">${x.winner&&!res.noMoney?money(f.skinValue):''}</td></tr>`).join('')}</table>${f.holes.some(x=>x.winner)?'':'<p class="print-only" style="margin:6px 0 0">No skins won.</p>'}</div>`}
     </div>`;
   });
   // printed only: every skin won tonight, together at the bottom, one row per skin
   const sk=[...res.par3.filter(p=>p.winner).map(p=>({what:'Par 3',hole:p.hole,name:p.winnerName,low:p.low,amt:p.pot})),
     ...res.flights.flatMap(f=>f.holes.filter(x=>x.winner).map(x=>({what:f.name,hole:x.hole,name:x.winnerName,low:x.low,amt:f.skinValue})))];
-  h+=`<div class="print-only"><h2>Skins won</h2><div class="card">${sk.length?`<table class="mt"><colgroup><col style="width:22%"><col style="width:10%"><col><col style="width:13%"><col style="width:15%"></colgroup>
+  if(!res.noSkins) h+=`<div class="print-only"><h2>Skins won</h2><div class="card">${sk.length?`<table class="mt"><colgroup><col style="width:22%"><col style="width:10%"><col><col style="width:13%"><col style="width:15%"></colgroup>
       <tr><th>Skin</th><th>Hole</th><th>Winner</th><th class="num">Score</th><th class="num">Amount</th></tr>
-      ${sk.map(x=>`<tr><td>${esc(x.what)}</td><td>#${x.hole}</td><td><b>${esc(x.name)}</b></td><td class="num">${x.low}</td><td class="num">${money(x.amt)}</td></tr>`).join('')}</table>`:'<p style="margin:0">No skins won tonight.</p>'}
+      ${sk.map(x=>`<tr><td>${esc(x.what)}</td><td>#${x.hole}</td><td><b>${esc(x.name)}</b></td><td class="num">${x.low}</td><td class="num">${res.noMoney?'':money(x.amt)}</td></tr>`).join('')}</table>`:'<p style="margin:0">No skins won tonight.</p>'}
     ${res.rollover>0.004?`<p style="margin:8px 0 0">Par 3 money not won tonight: <b>${money(res.rollover)}</b> rolls to next week.</p>`:''}
     ${res.flights.some(f=>!f.skinsWon)?`<p class="muted" style="margin:6px 0 0">No flight skin won in ${res.flights.filter(f=>!f.skinsWon).map(f=>esc(f.name)).join(', ')}.</p>`:''}</div></div>`;
   return h;
@@ -962,13 +965,13 @@ function rHistory(){
     const s=season[id]; s.round+=p.round; s.skins+=p.skins; s.par3+=p.par3; s.total+=p.total; } });
   hist.forEach(wk=>Object.keys(wk.week.players||{}).forEach(id=>{ if(season[id]) season[id].weeks++; }));
   const money_list=Object.values(season).filter(s=>s.total>0.004).sort((a,b)=>b.total-a.total);
-  return `<h2 style="margin-top:0">Saved weeks</h2><div class="card"><table><tr><th>Date</th><th>Course</th><th class="num">Players</th><th class="num">Paid out</th><th></th></tr>
-    ${hist.map(wk=>`<tr><td><b>${fmtDate(wk.date)}</b></td><td>${esc(wk.results.courseName)}</td><td class="num">${wk.results.playerCount}</td><td class="num">${money(wk.results.paid)}</td>
+  return `<h2 style="margin-top:0">Saved weeks</h2><div class="card"><table><tr><th>Date</th><th>Course</th><th class="num">Players</th>${moneyOn()?'<th class="num">Paid out</th>':''}<th></th></tr>
+    ${hist.map(wk=>`<tr><td><b>${fmtDate(wk.date)}</b></td><td>${esc(wk.results.courseName)}</td><td class="num">${wk.results.playerCount}</td>${moneyOn()?`<td class="num">${money(wk.results.paid)}</td>`:''}
     <td style="white-space:nowrap"><button class="btn small" onclick="state.tab='results';state.viewWeek='${wk.id}';render()">View</button>
     <button class="btn small ghost" onclick="reopenWeek('${wk.id}')">Fix scores</button>
     <button class="btn small danger" onclick="delWeek('${wk.id}')">Delete</button></td></tr>`).join('')}</table></div>
-  <h2>Season money list</h2><div class="card"><table><tr><th>#</th><th>Golfer</th><th class="num">Played</th><th class="num">Round</th><th class="num">Skins</th><th class="num">Par 3</th><th class="num">Total</th></tr>
-    ${money_list.map((s,i)=>`<tr><td>${i+1}</td><td><b>${esc(s.name)}</b></td><td class="num">${s.weeks}</td><td class="num">${money(s.round)}</td><td class="num">${money(s.skins)}</td><td class="num">${money(s.par3)}</td><td class="num money">${money(s.total)}</td></tr>`).join('')}</table></div>`;
+  ${moneyOn()?`<h2>Season money list</h2><div class="card"><table><tr><th>#</th><th>Golfer</th><th class="num">Played</th><th class="num">Round</th>${skinsOn()?'<th class="num">Skins</th><th class="num">Par 3</th>':''}<th class="num">Total</th></tr>
+    ${money_list.map((s,i)=>`<tr><td>${i+1}</td><td><b>${esc(s.name)}</b></td><td class="num">${s.weeks}</td><td class="num">${money(s.round)}</td>${skinsOn()?`<td class="num">${money(s.skins)}</td><td class="num">${money(s.par3)}</td>`:''}<td class="num money">${money(s.total)}</td></tr>`).join('')}</table></div>`:''}`;
 }
 function reopenWeek(id){
   const wk=db.history.find(h=>h.id===id);
@@ -989,7 +992,9 @@ function rSettings(){
   const s=db.settings;
   const ec=state.editCourse;
   const p3n=(getCourse(db.week.courseId)||{pars:[3,3,3,3]}).pars.filter(x=>x===3).length;
-  const used=(+s.roundFee||0)+(+s.skinsFee||0)+(+s.par3Fee||0)*p3n, left=(+s.entryFee||0)-used;
+  const sk=skinsOn(), mo=moneyOn();
+  const used=(+s.roundFee||0)+(sk?(+s.skinsFee||0)+(+s.par3Fee||0)*p3n:0), left=(+s.entryFee||0)-used;
+  const yn=(on,fa,fb,a='Yes',b='No')=>`<div class="seg"><button class="${on?'on':''}" onclick="${fa}">${a}</button><button class="${on?'':'on'}" onclick="${fb}">${b}</button></div>`;
   return `<h2 style="margin-top:0">⛳ League name</h2><div class="card">
     <input value="${esc(lgName())}" style="width:100%;max-width:420px" placeholder="e.g. Men's League" onchange="setLeagueName(this.value)">
     <p class="muted" style="margin-bottom:0">Shown on the main menu.</p></div>
@@ -1007,28 +1012,33 @@ function rSettings(){
     ${db.courses.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td class="num">${coursePar(c)}</td><td class="num">${c.slope}</td><td class="num">${c.rating}</td>
       <td style="white-space:nowrap"><button class="btn small" onclick="editCourse('${c.id}')">Edit</button> <button class="btn small danger" onclick="delCourse('${c.id}')">Delete</button></td></tr>`).join('')}</table><br>`:'<p class="muted">No course yet.</p>'}
     <button class="btn big" onclick="editCourse(null)">+ Add Course</button></div>`}
-  <h2>Money</h2><div class="card"><div class="row">
+  <h2>Skins &amp; prizes</h2><div class="card">
+    <label>Is there a skins game?</label>${yn(sk,'setOpt(\'skins\',true)','setOpt(\'skins\',false)')}
+    <p class="muted" style="margin:6px 0 16px">${sk?'Flight skins and par 3 skins are played. Each golfer can be in or out of the skins each night.':'No skins at all: no flight skins and no par 3 skins.'}</p>
+    <label>Are prizes paid in money?</label>${yn(mo,'setOpt(\'money\',true)','setOpt(\'money\',false)','Money prizes','No money')}
+    <p class="muted" style="margin:6px 0 0">${mo?'Entry fees and payouts are worked out below.':'Results show the winners and places only, with no dollar amounts.'}</p></div>
+  ${mo?`<h2>Money</h2><div class="card"><div class="row">
     <div><label>Entry fee per golfer ($)</label><input type="number" min="0" step="1" value="${s.entryFee??''}" style="width:150px" onchange="setNum('entryFee',this.value)"></div>
     <div><label>Gross + net prizes ($)</label><input type="number" min="0" step="0.5" value="${s.roundFee}" style="width:150px" onchange="setNum('roundFee',this.value)"></div>
-    <div><label>Flight skins ($)</label><input type="number" min="0" step="0.5" value="${s.skinsFee}" style="width:150px" onchange="setNum('skinsFee',this.value)"></div>
-    <div><label>Each par 3 skin ($)</label><input type="number" min="0" step="0.5" value="${s.par3Fee??0}" style="width:150px" onchange="setNum('par3Fee',this.value)"></div></div>
-    <p style="margin-bottom:0">Each golfer pays <b>${money(s.entryFee)}</b>: ${money(s.roundFee)} gross &amp; net prizes + ${money(s.skinsFee)} flight skins + ${money(s.par3Fee)} × ${p3n} par 3s = <b>${money(used)}</b> paid out.
+    ${sk?`<div><label>Flight skins ($)</label><input type="number" min="0" step="0.5" value="${s.skinsFee}" style="width:150px" onchange="setNum('skinsFee',this.value)"></div>
+    <div><label>Each par 3 skin ($)</label><input type="number" min="0" step="0.5" value="${s.par3Fee??0}" style="width:150px" onchange="setNum('par3Fee',this.value)"></div>`:''}</div>
+    <p style="margin-bottom:0">Each golfer pays <b>${money(s.entryFee)}</b>: ${money(s.roundFee)} gross &amp; net prizes${sk?` + ${money(s.skinsFee)} flight skins + ${money(s.par3Fee)} × ${p3n} par 3s`:''} = <b>${money(used)}</b> paid out.
       ${left>0.004?`<b>${money(left)}</b> is not paid out (kept by the league).`:left<-0.004?`<b style="color:var(--red)">That's ${money(-left)} more than the entry fee.</b>`:''}</p>
-    <p class="muted" style="margin-bottom:0">Gross &amp; net prizes and flight skins are paid inside each flight, from that flight's own golfers. Flight skins are gross and skip the par 3s. Each par 3 is a skin for the whole field that rolls over to next week until someone wins it outright.</p>${carrySettingsHTML()}</div>
+    ${sk?`<p class="muted" style="margin-bottom:0">Gross &amp; net prizes and flight skins are paid inside each flight, from that flight's own golfers. Flight skins are gross and skip the par 3s. Each par 3 is a skin for the whole field that rolls over to next week until someone wins it outright.</p>${carrySettingsHTML()}`:'<p class="muted" style="margin-bottom:0">Gross &amp; net prizes are paid inside each flight, from that flight\'s own golfers.</p>'}</div>`:''}
   <h2>Handicaps</h2><div class="card">
     <label>How is net score worked out?</label><div class="seg">${[['index','Golf Canada index (with decimals)'],['course','Course handicap (slope & rating)']].map(([k,l])=>`<button class="${(s.hcpMethod||'index')===k?'on':''}" onclick="setHcpMethod('${k}')">${l}</button>`).join('')}</div>
     <p class="muted" style="margin-bottom:0">${(s.hcpMethod||'index')==='index'
       ?'Net = score minus the Golf Canada handicap index exactly, decimal included (like Golf Genius from June 10, 2026). Example: index 18.7 shoots 92 → net 73.3.'
       :'The Golf Canada handicap is converted with your course\'s slope and rating (like the Golf Canada app does) before it is subtracted. Example: handicap 18.0 on slope 125, rating 71.5, par 72 gets 19 strokes.'}</p></div>
   <h2>Prizes</h2><div class="card">
-    <label>Pay prizes for</label><div class="seg">${[['gross','Gross only'],['net','Net only'],['both','Gross & Net']].map(([k,l])=>`<button class="${s.mode===k?'on':''}" onclick="db.settings.mode='${k}';save();render()">${l}</button>`).join('')}</div>
-    ${s.mode==='both'?'<p class="muted">Each flight\'s round money is split 50/50 between gross and net. A golfer can only win one prize — he gets the one that pays more.</p>':''}
-    <br><label>When golfers tie for a prize</label><div class="seg">${[['cardoff','Card-off (last 9, 6, 3, 1)'],['split','Split the money']].map(([k,l])=>`<button class="${(s.tieRule||'cardoff')===k?'on':''}" onclick="db.settings.tieRule='${k}';save();render()">${l}</button>`).join('')}</div>
-    <p class="muted">${(s.tieRule||'cardoff')==='cardoff'?'Ties are broken on the last 9 holes, then the last 6, last 3 and the 18th (for net, with the same share of the handicap). Only if still tied is the money split.':'Tied golfers share the prize money for the places they cover equally.'}</p>
-    <label>Number of places paid in each flight</label><div class="seg">${[1,2,3].map(n=>`<button class="${s.places===n?'on':''}" onclick="db.settings.places=${n};save();render()">${n} place${n>1?'s':''}</button>`).join('')}</div>
-    <br><label>Percentage for each place (must add up to 100)</label><div class="row">
+    <label>${mo?'Pay prizes for':'Prizes for'}</label><div class="seg">${[['gross','Gross only'],['net','Net only'],['both','Gross & Net']].map(([k,l])=>`<button class="${s.mode===k?'on':''}" onclick="db.settings.mode='${k}';save();render()">${l}</button>`).join('')}</div>
+    ${s.mode==='both'?(mo?'<p class="muted">Each flight\'s round money is split 50/50 between gross and net. A golfer can only win one prize — he gets the one that pays more.</p>':'<p class="muted">A golfer can only win one prize.</p>'):''}
+    <br><label>When golfers tie for a prize</label><div class="seg">${[['cardoff','Card-off (last 9, 6, 3, 1)'],['split',mo?'Split the money':'Share the place']].map(([k,l])=>`<button class="${(s.tieRule||'cardoff')===k?'on':''}" onclick="db.settings.tieRule='${k}';save();render()">${l}</button>`).join('')}</div>
+    <p class="muted">${(s.tieRule||'cardoff')==='cardoff'?'Ties are broken on the last 9 holes, then the last 6, last 3 and the 18th (for net, with the same share of the handicap). Only if still tied is the '+(mo?'money split.':'place shared.'):(mo?'Tied golfers share the prize money for the places they cover equally.':'Tied golfers share the place.')}</p>
+    <label>Number of places ${mo?'paid ':''}in each flight</label><div class="seg">${[1,2,3].map(n=>`<button class="${s.places===n?'on':''}" onclick="db.settings.places=${n};save();render()">${n} place${n>1?'s':''}</button>`).join('')}</div>
+    ${mo?`<br><label>Percentage for each place (must add up to 100)</label><div class="row">
     ${s.pct[s.places].map((p,i)=>`<div><label>${ordinal(i+1)} place %</label><input type="number" min="0" max="100" value="${p}" style="width:130px" onchange="setPct(${i},this.value)"></div>`).join('')}
-    <div style="padding-bottom:14px">${(()=>{const t=s.pct[s.places].reduce((a,b)=>a+(+b||0),0);return t===100?'<span class="pill yes">Total 100% ✓</span>':`<span class="pill no" style="background:var(--red-light);color:var(--red)">Total ${t}% — should be 100%</span>`})()}</div></div></div>
+    <div style="padding-bottom:14px">${(()=>{const t=s.pct[s.places].reduce((a,b)=>a+(+b||0),0);return t===100?'<span class="pill yes">Total 100% ✓</span>':`<span class="pill no" style="background:var(--red-light);color:var(--red)">Total ${t}% — should be 100%</span>`})()}</div></div>`:''}</div>
   <h2>Who can play</h2><div class="card"><label>Golfers need an email, a Golf Canada # and a handicap index in the Course Directory to play</label>
     <div class="seg">${[['on','Yes'],['off','No']].map(([k,l])=>`<button class="${(db.settings.requireInfo!==false?'on':'off')===k?'on':''}" onclick="db.settings.requireInfo=${k==='on'};save();render()">${l}</button>`).join('')}</div>
     <p class="muted" style="margin-bottom:0">Golfers who are missing something can't be signed up or added until the Course Directory is updated.</p></div>
@@ -1045,6 +1055,7 @@ function rSettings(){
     <div class="row"><button class="btn big ghost" onclick="switchLeague()">Switch League / Create Another</button><button class="btn big danger" onclick="signOut()">Sign Out</button></div></div>`;
 }
 function setHcpMethod(k){ db.settings.hcpMethod=k; if(db.week.flights) db.week.flightsKey=''; save(); render(); }
+function setOpt(k,v){ db.settings[k]=v; save(); render(); }
 function setNum(k,v){ const n=parseFloat(v); if(isNaN(n)||n<0) return alert('Please enter a number.'); db.settings[k]=n; save(); render(); }
 function setPct(i,v){ db.settings.pct[db.settings.places][i]=parseFloat(v)||0; save(); render(); }
 function editCourse(id){
@@ -1498,6 +1509,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261208154933"></script>
+<script src="tournament.js?v=20261208155820"></script>
 </body>
 </html>
