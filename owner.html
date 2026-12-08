@@ -44,6 +44,13 @@
   .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.9rem;margin:-6px 0 16px}
   .legend span{display:flex;align-items:center;gap:6px}
   .err{background:#fbe9e7;color:var(--red);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600}
+  .clubBtn{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:10px;cursor:pointer;font-family:inherit;font-size:1rem}
+  .clubBtn:hover{border-color:var(--green)}
+  .clubBtn .cn{font-size:1.25rem;font-weight:700;color:var(--ink)}
+  .ln{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .ln:last-child{border-bottom:0}
+  .ln span{color:var(--muted)}
+  .ln b{text-align:right}
 </style>
 </head>
 <body>
@@ -92,32 +99,35 @@ async function load(){
   draw(data||[]);
 }
 
-function status(c){ const d=c.lastActive?(Date.now()-new Date(c.lastActive))/864e5:999; return d<=7?'g':d<=30?'y':'q'; }
-function draw(list){
-  const real=list.filter(c=>!c.demo);
-  const sum=k=>real.reduce((a,c)=>a+(+c[k]||0),0);
-  const active=real.filter(c=>status(c)==='g').length;
-  let h=`<div class="totals">
-    <div class="tot"><span>Clubs</span><b>${n(real.length)}</b></div>
-    <div class="tot"><span>Active this week</span><b>${n(active)}</b></div>
-    <div class="tot"><span>Golfers on rosters</span><b>${n(sum('roster'))}</b></div>
-    <div class="tot"><span>Golfer app accounts</span><b>${n(sum('accounts'))}</b></div>
-    <div class="tot"><span>Phones with alerts</span><b>${n(sum('phones'))}</b></div>
-    <div class="tot"><span>Tournaments</span><b>${n(sum('tournaments'))}</b></div>
-    <div class="tot"><span>League nights published</span><b>${n(sum('nights'))}</b></div></div>
-    <div class="legend"><span><i class="dot g"></i> Active in the last 7 days</span><span><i class="dot y"></i> Last 30 days</span><span><i class="dot q"></i> Quiet for over a month</span></div>`;
-  h+=list.map(c=>{ const st=status(c);
-    return `<div class="card club"><h2><i class="dot ${st}"></i>${esc(c.name)}${c.demo?' <span class="tag demo">Demo · not counted</span>':''}
-        ${c.skins===false?'<span class="tag">No skins</span>':''}${c.money===false?'<span class="tag">No money prizes</span>':''}</h2>
-      <div class="muted">Joined ${day(c.joined)} · Last active <b style="color:var(--ink)">${ago(c.lastActive)}</b> · Admin: ${esc(c.adminEmail||'—')}</div>
-      <div class="facts">
-        <div><span>Golfer list from Golf Canada</span>${c.listLoaded?`Loaded ${day(c.listLoaded)} · ${n(c.listCount)} golfers`:'<span class="warnTxt" style="display:inline;font-size:1rem;text-transform:none;letter-spacing:0">Not loaded yet</span>'}</div>
-        <div><span>League</span>${esc(c.leagueName||(c.roster||c.nights?"Men's League":'Not created yet'))} · ${n(c.roster)} on roster</div>
-        <div><span>League nights published</span>${n(c.nights)}${c.lastNight?` · last ${day(c.lastNight)}`:''}</div>
-        <div><span>Tournaments</span>${n(c.tournaments)}${c.lastTournament?` · newest: ${esc(c.lastTournament)}`:''}</div>
-        <div><span>Golfer app</span>${n(c.accounts)} account${c.accounts==1?'':'s'} · ${n(c.phones)} phone${c.phones==1?'':'s'} with alerts</div>
-      </div></div>`; }).join('')||'<div class="card muted">No clubs yet.</div>';
-  $('app').innerHTML=h;
+let CLUBS=[];
+function draw(list){ CLUBS=list; showList(); }
+// Main menu: the list of courses that signed up
+function showList(){
+  const real=CLUBS.filter(c=>!c.demo), demo=CLUBS.filter(c=>c.demo);
+  const btn=(c,i)=>`<button class="clubBtn" onclick="showClub(${i})"><span class="cn">${esc(c.name)}</span><span class="muted">Last used ${ago(c.lastActive)}</span></button>`;
+  $('app').innerHTML=`<div style="max-width:620px;margin:10px auto">
+    <h2 style="margin:0 0 14px">Courses using Score Flight (${real.length})</h2>
+    ${real.length?real.map(c=>btn(c,CLUBS.indexOf(c))).join(''):'<div class="card muted">No courses yet.</div>'}
+    ${demo.length?`<h3 class="muted" style="margin:26px 0 10px">Your demo</h3>${demo.map(c=>btn(c,CLUBS.indexOf(c))).join('')}`:''}</div>`;
+  scrollTo(0,0);
+}
+// One course
+function showClub(i){ const c=CLUBS[i]; if(!c) return showList();
+  const line=(k,v)=>`<div class="ln"><span>${k}</span><b>${v}</b></div>`;
+  $('app').innerHTML=`<div style="max-width:620px;margin:10px auto">
+    <button class="btn ghost" onclick="showList()">◀ All courses</button>
+    <h2 style="margin:18px 0 12px">${esc(c.name)}</h2>
+    <div class="card">
+      ${line('Signed up',day(c.joined))}
+      ${line('Last used',ago(c.lastActive))}
+      ${line('Admin email',esc(c.adminEmail||'—'))}
+      ${line('Golfer list loaded',c.listLoaded?`${day(c.listLoaded)} (${n(c.listCount)} golfers)`:'<span style="color:var(--red)">Not yet</span>')}
+      ${line('League',c.leagueName||c.roster||c.nights?`${esc(c.leagueName||"Men's League")} · ${n(c.roster)} golfers`:'None yet')}
+      ${line('League nights published',n(c.nights))}
+      ${line('Tournaments',n(c.tournaments))}
+      ${line('Golfers using the app',n(c.accounts))}
+    </div></div>`;
+  scrollTo(0,0);
 }
 
 (async function boot(){
