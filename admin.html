@@ -11,7 +11,7 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261208154516';</script>
+<script>window.APP_VERSION='20261208154933';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -1472,13 +1472,13 @@ async function openLeague(l){
   try{ fresh=await loadRemote(); }catch(e){ console.error(e); app().innerHTML=box(`<p>Could not load the league. Please check the internet connection.</p><button class="btn big" onclick="location.reload()">Try Again</button>`); return; }
   if(fresh) db.testSeeded=true;
   if(!db.week.courseId && db.courses.length) db.week.courseId=db.courses[0].id;
-  if(fresh){ await flush(); state.tab='settings'; } else { setStatus('✓ Saved','ok'); syncRoster(); }
-  if(!fresh) state.area='home';
+  if(fresh) await flush(); else { setStatus('✓ Saved','ok'); syncRoster(); }
+  state.area='home';   // new and existing accounts both start on the main menu
   loadDir(); syncSignups();
   document.getElementById('nav').style.display='';
   document.getElementById('qBtn').style.display='';
   render();
-  if(fresh) alert(`Welcome to ${l.name}!\n\nStart here in Settings: add your course and set the pro shop code.`);
+
 }
 async function switchLeague(){ if(dirty) await flush(); afterLogin(true); }
 // The top bar's height, so things that stay in view (the scorecard) sit just under it
@@ -1498,6 +1498,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261208154516"></script>
+<script src="tournament.js?v=20261208154933"></script>
 </body>
 </html>
