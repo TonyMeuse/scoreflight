@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261208155820';</script>
+<script>window.APP_VERSION='20261208161519';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -164,10 +164,11 @@ function renderLW(){ const lw=S.lw, sg=lwSigned(), list=[...sg.values()].map(x=>
   const tab=(k,l,n)=>`<button class="btn small ${S.lview===k?'':'ghost'}" style="white-space:nowrap" onclick="S.lview='${k}';S.lkeep.clear();renderLW()">${l} (${n})</button>`;
   if(list.length) h+=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><input id="lrq" name="lookup-lrq" type="search" style="width:260px;max-width:100%" placeholder="🔍 Search for signed-up golfer" value="${esc(S.lrq)}" oninput="S.lrq=this.value;filterLW()" autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" data-1p-ignore data-lpignore="true">
     ${tab('paid','Paid',nPaid)}${tab('unpaid','Not Paid',list.length-nPaid)}${tab('all','All golfers',list.length)}</div><div id="lrqNone" class="card muted" style="display:none">No signed-up golfer matches.</div>`;
-  h+=list.length?`<div class="card" style="overflow-x:auto"><table><tr><th>#</th><th>Golfer</th><th>Index</th><th>Skins</th><th>Paid</th><th></th></tr>
+  const lsk=lw.skins!==false;   // the league's Settings → "Is there a skins game?"
+  h+=list.length?`<div class="card" style="overflow-x:auto"><table><tr><th>#</th><th>Golfer</th><th>Index</th>${lsk?'<th>Skins</th>':''}<th>Paid</th><th></th></tr>
     ${list.map((x,i)=>`<tr data-lid="${x.gid}"${x.data.paid?' data-paid="1"':''} data-n="${esc(String(x.g.name).toLowerCase())}" class="${S.llast===x.gid?'new':''}"><td class="muted">${i+1}</td>
-      <td><b style="cursor:pointer;text-decoration:underline dotted" onclick="lwPop('${x.gid}')">${esc(x.g.name)}</b>${x.data.skins===false?' <span class="pill" style="background:#39d353;color:#08310f;font-weight:800">No skins</span>':''}</td><td>${showIndex(x.g.index)}</td>
-      <td><label class="tick"><input type="checkbox" ${x.data.skins!==false?'checked':''} onchange="lwSet('${x.gid}','skins',this.checked)"> In</label></td>
+      <td><b style="cursor:pointer;text-decoration:underline dotted" onclick="lwPop('${x.gid}')">${esc(x.g.name)}</b>${lsk&&x.data.skins===false?' <span class="pill" style="background:#39d353;color:#08310f;font-weight:800">No skins</span>':''}</td><td>${showIndex(x.g.index)}</td>
+      ${lsk?`<td><label class="tick"><input type="checkbox" ${x.data.skins!==false?'checked':''} onchange="lwSet('${x.gid}','skins',this.checked)"> In</label></td>`:''}
       <td><label class="tick"><input type="checkbox" ${x.data.paid?'checked':''} onchange="lwSet('${x.gid}','paid',this.checked)"> Paid</label></td>
       <td><button class="btn small danger" onclick="lwRemove('${x.gid}')">Remove</button></td></tr>`).join('')}</table></div>`:'<div class="card muted">Nobody signed up yet.</div>';
   app().innerHTML=h; drawLWResults(); filterLW(); }
@@ -207,8 +208,9 @@ async function lwAddNew(gcn,btn){ if(S.registering) return; const d=(S.dir||[]).
     S.lw.signups.push({gid,data,regAt:new Date().toISOString()}); S.llast=gid; S.lq=''; renderLW(); lwPop(gid);
   } finally{ S.registering=false; } }
 function lwPop(gid){ const x=lwSigned().get(gid), g=lwG(gid); if(!x||!g) return; if(S.lview!=='all') S.lkeep.add(gid);
-  payPopup({name:g.name,paid:!!x.data.paid,skins:x.data.skins!==false,onDone:async r=>{ const cur=lwSigned().get(gid); if(!cur) return;
-    cur.data={...cur.data,paid:r.paid,skins:r.skins}; await lwSave(gid,cur.data); renderLW(); }}); }
+  const lsk=S.lw.skins!==false;
+  payPopup({name:g.name,paid:!!x.data.paid,skins:lsk?x.data.skins!==false:undefined,onDone:async r=>{ const cur=lwSigned().get(gid); if(!cur) return;
+    cur.data={...cur.data,paid:r.paid,...(lsk?{skins:r.skins}:{})}; await lwSave(gid,cur.data); renderLW(); }}); }
 async function lwSet(gid,k,v){ const x=lwSigned().get(gid); if(!x) return; if(S.lview!=='all'&&k==='paid') S.lkeep.add(gid); x.data={...x.data,[k]:!!v}; await lwSave(gid,x.data); renderLW(); }
 async function lwRemove(gid){ const g=lwG(gid); if(!confirm(`Remove ${g?g.name:'this golfer'} from the league night of ${fmtDate(S.lw.date)}?`)) return; S.busy++;
   try{ const r=await rpc('shop_signup_del',{d:S.lw.date,g:gid}); if(r.error) alert('Could not remove. Please check the internet.'); else S.lw.signups=S.lw.signups.filter(x=>x.gid!==gid); }catch(e){} finally{ S.busy--; }
