@@ -11,7 +11,7 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261208170307';</script>
+<script>window.APP_VERSION='20261208171514';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -422,7 +422,7 @@ function rHome(){
   document.getElementById('nav').style.display='none';
   app().innerHTML=`<div style="max-width:520px;margin:30px auto;display:flex;flex-direction:column;gap:18px">
     <h2 style="text-align:center;margin:0 0 6px">What would you like to open?</h2>
-    <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="askArea('tourn')">🏆 Tournaments</button>
+    <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="tToList()">🏆 Tournaments</button>
     ${lgName()?`<button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="askArea('league')">⛳ ${esc(lgName())}</button>`
       :`<button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="nameLeague()">⛳ Create League</button>`}
     <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:18px" onclick="showGolferApp()">📲 Golfer App</button>
@@ -1509,6 +1509,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261208170307"></script>
+<script src="tournament.js?v=20261208171514"></script>
 </body>
 </html>
