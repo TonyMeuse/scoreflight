@@ -11,7 +11,7 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261208150500';</script>
+<script>window.APP_VERSION='20261208151412';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -422,7 +422,45 @@ function rHome(){
     <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="askArea('tourn')">🏆 Tournaments</button>
     <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="askArea('league')">⛳ Men's League</button>
     <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:18px" onclick="showGolferApp()">📲 Golfer App</button>
+    <label class="btn big ghost" style="width:100%;font-size:1.2rem;padding:18px;margin:0;display:flex;justify-content:center;align-items:center;cursor:pointer">📋 Load Golfer List from Golf Canada<input type="file" accept=".xlsx,.csv" style="display:none" onchange="menuLoadList(this)"></label>
+    <p id="listInfo" class="muted" style="text-align:center;margin:-10px 0 0;font-size:.95rem"></p>
     <button class="btn ghost" style="align-self:center;margin-top:10px" onclick="signOutAsk()">Sign Out</button></div>`;
+  listInfo();
+}
+// Under the main menu's list button: when the club's golfer list was last loaded
+async function listInfo(){
+  if(dir===undefined){ const {data,error}=await sb.from('course_directory').select('data').eq('league_id',league.id).maybeSingle(); if(!error){ dir=data?data.data:null; dirMaps=null; } }
+  const e=document.getElementById('listInfo'); if(!e) return;
+  e.textContent=dir?`Last loaded ${new Date(dir.loadedAt).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})} · ${dir.people.length} golfers. Load a new one before each league night or tournament.`
+    :'Not loaded yet. Download the golfer list from Golf Canada, then press this button and choose the file.';
+}
+// Main menu: load the club's golfer list from Golf Canada. Saves it as the master list AND updates every roster handicap in one go.
+async function menuLoadList(inp){
+  const f=inp.files[0]; inp.value=''; if(!f) return;
+  const wrong="This doesn't look like the Golf Canada golfer list.\n\nPlease choose the spreadsheet you downloaded from Golf Canada (Excel .xlsx or .csv). Nothing was changed.";
+  let d=null;
+  try{ const rows=/\.csv$/i.test(f.name)?readCsv(await f.text()):await readXlsx(await f.arrayBuffer()); d=buildDirectory(rows,f.name); }
+  catch(e){ console.error(e); return alert(wrong); }
+  if(!d||!d.people.length||!d.people.some(p=>dGcn(p))||!d.people.some(p=>parseIndex(dIndex(p))!=null)) return alert(wrong);
+  setStatus('Saving…');
+  const {error}=await sb.from('course_directory').upsert({league_id:league.id,data:d,updated_at:new Date().toISOString()});
+  if(error){ console.error(error); setStatus('⚠ NOT SAVED – check internet','bad'); return alert('Could not save the golfer list. Please check the internet and try again. Nothing was changed.'); }
+  dir=d; dirMaps=null;
+  // Handicaps: everyone on the roster gets the new index (golfers who already have a score tonight keep theirs until tomorrow)
+  let upd=0, same=0, kept=0; const missing=[];
+  db.golfers.filter(g=>!g.test).forEach(g=>{
+    const p=dirFor(g); if(!p){ if(g.active!==false) missing.push(g.name); return; }
+    const gc=String(dGcn(p)||'').replace(/\D/g,''); if(gc&&!g.gcn) g.gcn=gc;
+    const idx=parseIndex(dIndex(p)); if(idx==null||idx===g.index){ same++; return; }
+    if((db.week.scores[g.id]||[]).some(v=>v>0)){ kept++; return; }
+    g.index=idx; upd++; });
+  if(upd&&db.week.flights) db.week.flightsKey='';
+  save(); setStatus('✓ Saved','ok'); listInfo();
+  alert(`Golfer list loaded: ${d.people.length} golfers.\n\n`
+    +`✅ ${upd} handicap${upd===1?'':'s'} updated on your roster\n`
+    +`${same} had no change`
+    +(kept?`\n${kept} already have a score tonight, so they keep tonight's handicap`:'')
+    +(missing.length?`\n\n⚠️ ${missing.length} roster golfer${missing.length===1?' was':'s were'} not in the list (kept their old handicap):\n${missing.slice(0,15).join(', ')}${missing.length>15?' …':''}`:''));
 }
 // Golfer app: the QR code sheet to post at the course, open the app, copy its link (no long web address on screen)
 function showGolferApp(){ document.getElementById('nav').style.display='none';
@@ -1423,6 +1461,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261208150500"></script>
+<script src="tournament.js?v=20261208151412"></script>
 </body>
 </html>
