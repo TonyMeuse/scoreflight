@@ -11,7 +11,7 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261208151412';</script>
+<script>window.APP_VERSION='20261208151823';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -1337,33 +1337,33 @@ function showLogin(msg){
 function togglePw(b){ const i=b.previousElementSibling, show=i.type==='password'; i.type=show?'text':'password'; b.classList.toggle('on',show); b.title=b.ariaLabel=show?'Hide password':'Show password'; i.focus(); }
 function showCreate(msg){
   signedOutLook();
-  app().innerHTML=box(`<h2 style="margin-top:0">Create a new league</h2>
-    <p class="muted">The email and password you choose here are this league's admin login.</p>
+  app().innerHTML=box(`<h2 style="margin-top:0">Create your club's account</h2>
+    <p class="muted">One account runs your club's tournaments, leagues, pro shop and golfer app. The email and password you choose here are how you sign in to Score Flight Admin.</p>
     ${msg?`<div class="warn">${esc(msg)}</div>`:''}
-    <label>League name</label><input id="ln" style="width:100%" placeholder="e.g. Men's League, Seniors"><br><br>
-    <label>Admin email</label><input id="em" type="email" autocomplete="username" style="width:100%"><br><br>
+    <label>Club name</label><input id="ln" style="width:100%" placeholder="e.g. Clare Golf & Country Club"><br><br>
+    <label>Your email</label><input id="em" type="email" autocomplete="username" style="width:100%"><br><br>
     <label>Choose a password (at least 8 characters)</label><span class="pwwrap"><input id="pw" type="password" autocomplete="new-password" style="width:100%;padding-right:64px"><button type="button" class="eye" title="Show password" aria-label="Show password" onclick="togglePw(this)">👁</button></span><br><br>
     <label>Type the password again</label><span class="pwwrap"><input id="pw2" type="password" autocomplete="new-password" style="width:100%;padding-right:64px" onkeydown="if(event.key==='Enter')doCreate()"><button type="button" class="eye" title="Show password" aria-label="Show password" onclick="togglePw(this)">👁</button></span><br><br>
-    <button class="btn big" style="width:100%" onclick="doCreate()">Create League</button><br><br>
+    <button class="btn big" style="width:100%" onclick="doCreate()">Create Account</button><br><br>
     <button class="btn ghost" onclick="showStart()">◀ Back</button>`);
   document.getElementById('ln').focus();
 }
 async function doCreate(){
   const name=document.getElementById('ln').value.trim(), email=document.getElementById('em').value.trim(),
         password=document.getElementById('pw').value, pw2=document.getElementById('pw2').value;
-  if(!name) return alert('Please type the league name.');
+  if(!name) return alert('Please type your club\'s name.');
   if(!/^\S+@\S+\.\S+$/.test(email)) return alert('Please type a valid email address.');
   if(password.length<8) return alert('The password needs at least 8 characters.');
   if(password!==pw2) return alert('The two passwords are not the same. Please type them again.');
   lsSet('ml.pendingLeague',name);   // the league is created right after the first sign-in
-  busy('Creating your league…');
+  busy('Creating your account…');
   const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split(/[?#]/)[0]}});
   if(error){
     if(/already/i.test(error.message)){   // existing login: if the password matches, just add the league to it
       const r=await sb.auth.signInWithPassword({email,password});
       if(!r.error) return afterLogin();
       lsSet('ml.pendingLeague',null);
-      return showCreate('That email already has a login. Sign in with it, then use Settings → Switch League / Create Another.');
+      return showCreate('That email already has a Score Flight account. Please go back and sign in with it.');
     }
     lsSet('ml.pendingLeague',null);
     return showCreate('Could not create the login: '+error.message);
@@ -1371,7 +1371,7 @@ async function doCreate(){
   if(!data.session){
     app().innerHTML=box(`<h2 style="margin-top:0">📧 Check your email</h2>
       <p>We sent a message to <b>${esc(email)}</b>. Open it and click the link to confirm your email.</p>
-      <p>Your league <b>${esc(name)}</b> will be ready as soon as you sign in.</p>
+      <p><b>${esc(name)}</b> will be ready as soon as you sign in.</p>
       <button class="btn big" style="width:100%" onclick="showLogin()">Go to Sign In</button>`);
     return;
   }
@@ -1461,6 +1461,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261208151412"></script>
+<script src="tournament.js?v=20261208151823"></script>
 </body>
 </html>
