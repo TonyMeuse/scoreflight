@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261208151823';</script>
+<script>window.APP_VERSION='20261208152155';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <style>
@@ -128,7 +128,7 @@ async function showList(quiet){
   if(r.error){ app().innerHTML=`<div class="card">Could not reach the database. Please check the internet.<br><br><button class="btn" onclick="showList()">Try Again</button></div>`; return false; }
   S.league=r.data.league; S.list=(r.data.tournaments||[]).filter(t=>!(t.settings&&t.settings.archived)); header();   // archived tournaments are not shown $('title').textContent='🏌️ Score Flight · Pro Shop';
   const lw=S.lw;
-  app().innerHTML=`${lw&&lw.date?`<h2 style="margin-top:0">Men's League</h2><div class="tlist"><button class="btn big ghost" onclick="openLW()"><span>⛳ League night: ${fmtDate(lw.date)}<br><small class="muted" style="font-weight:400">${lw.course?esc(lw.course)+' · ':''}sign golfers up for this night</small></span>
+  app().innerHTML=`${lw&&lw.date?`<h2 style="margin-top:0">League</h2><div class="tlist"><button class="btn big ghost" onclick="openLW()"><span>⛳ League night: ${fmtDate(lw.date)}<br><small class="muted" style="font-weight:400">${lw.course?esc(lw.course)+' · ':''}sign golfers up for this night</small></span>
       <span style="text-align:right">${lw.signups.length} signed up<br><span class="pill">${lw.signups.filter(x=>x.data&&x.data.paid).length} paid</span></span></button></div>`:''}
     <h2 style="${lw&&lw.date?'':'margin-top:0'}">Tournaments</h2>${S.list.length?`<div class="tlist">${S.list.map(t=>{ const st=t.settings||{}, max=+st.maxPlayers||0, dates=(t.dates||[]).slice(0,st.rounds||1).filter(Boolean);
       return `<button class="btn big ghost" onclick="openT('${t.id}')"><span>🏆 ${esc(t.name)} ${t.year||''}<br><small class="muted" style="font-weight:400">${dates.map(fmtDate).join(' · ')||'No date yet'} · ${{men:'Men only',women:'Women only'}[st.gender]||'Men & women'}</small></span>
@@ -153,7 +153,7 @@ function lwMissing(g){ if(S.lw.requireInfo===false||!S.dir) return [];
   if(!p) return ['not on the master list']; const m=[]; if(!p.hasEmail) m.push('email'); if(!p.gcn) m.push('Golf Canada #');
   if(g.index==null&&parseIndex(p.index)==null) m.push('handicap'); return m; }
 function renderLW(){ const lw=S.lw, sg=lwSigned(), list=[...sg.values()].map(x=>({...x,g:lwG(x.gid)})).filter(x=>x.g);
-  header(); $('title').textContent='⛳ Men\'s League – '+fmtDate(lw.date);
+  header(); $('title').textContent='⛳ League night – '+fmtDate(lw.date);
   const nPaid=list.filter(x=>x.data.paid).length;
   let h=`<p class="muted" style="margin-top:0">${lw.course?esc(lw.course)+' · ':''}League night ${fmtDate(lw.date)} (set by the league admin on Flights)</p>
     <div class="stats"><div class="stat">Signed up<b>${list.length}</b></div><div class="stat">Paid<b>${nPaid}</b></div><div class="stat">Not paid<b>${list.length-nPaid}</b></div></div>
