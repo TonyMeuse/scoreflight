@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261208171725';</script>
+<script>window.APP_VERSION='20261210165504';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -50,6 +50,7 @@
   .mytee{border:2px solid var(--gold);background:var(--gold-light);text-align:center} .mytee .big{font-size:2.2rem;font-weight:800;color:var(--green-dark);margin:2px 0}
   .card.wide{margin-left:-12px;margin-right:-12px;padding:14px 10px}   /* reaches nearly to the screen edges */
   .card.wide th{white-space:nowrap}
+  .card.wide.money4 th,.card.wide.money4 td{padding-left:3px;padding-right:3px;font-size:.92rem} .card.wide.money4 th{font-size:.68rem;letter-spacing:0} .card.wide.money4 td.num{white-space:nowrap}   /* the 'Who won money' table fits a narrow phone */
   h2{font-size:1.25rem;margin:18px 0 10px}
   h3{font-size:1.05rem;margin:0 0 8px}
   .btn{display:block;width:100%;font-size:1.15rem;font-weight:700;padding:16px;border-radius:14px;border:2px solid var(--green);background:var(--green);color:#fff;font-family:inherit}
@@ -450,8 +451,10 @@ function rResults(){
       ${aw?`<p style="margin:10px 0 0">🏆 ${aw.place} ${aw.cat}</p>`:''}</div>`;
   }
   const pays=Object.entries(r.payouts).map(([id,p])=>({id,...p})).filter(p=>p.total>0.004).sort((a,b)=>b.total-a.total);
-  if(!r.noMoney) h+=`<h2>Who won money</h2><div class="card wide"><table><tr><th>Golfer</th><th class="num">Round</th>${r.noSkins?'':'<th class="num">Skins</th><th class="num">Par 3</th>'}<th class="num">Total</th></tr>
-    ${pays.map(p=>`<tr class="${p.id===me?'me':''}"><td>${esc(p.name)}</td><td class="num">${p.round?moneyS(p.round):''}</td>${r.noSkins?'':`<td class="num">${p.skins?moneyS(p.skins):''}</td><td class="num">${p.par3?moneyS(p.par3):''}</td>`}<td class="num money">${moneyS(p.total)}</td></tr>`).join('')}</table></div>`;
+  // Only the money columns somebody won show, so the table fits on a phone
+  if(!r.noMoney){ const cR=pays.some(p=>p.round), cS=!r.noSkins&&pays.some(p=>p.skins), cP=!r.noSkins&&pays.some(p=>p.par3);
+    h+=`<h2>Who won money</h2><div class="card wide money4"><table><tr><th>Golfer</th>${cR?'<th class="num">Round</th>':''}${cS?'<th class="num">Skins</th>':''}${cP?'<th class="num">Par 3</th>':''}<th class="num">Total</th></tr>
+    ${pays.map(p=>`<tr class="${p.id===me?'me':''}"><td>${esc(p.name)}</td>${cR?`<td class="num">${p.round?moneyS(p.round):''}</td>`:''}${cS?`<td class="num">${p.skins?moneyS(p.skins):''}</td>`:''}${cP?`<td class="num">${p.par3?moneyS(p.par3):''}</td>`:''}<td class="num money">${moneyS(p.total)}</td></tr>`).join('')}</table></div>`; }
   if(!r.noSkins) h+=`<h2>Par 3 skins</h2><div class="card"><table>${r.par3.map(p=>`<tr class="${p.winner===me?'me':''}"><td><b>#${p.hole}</b></td><td>${p.winner?`${esc(p.winnerName)} (${p.low})`:`<span class="muted">No skin</span>`}</td><td class="num money">${p.winner&&p.pot!=null&&!r.noMoney?money(p.pot):''}</td></tr>`).join('')}</table></div>`;
   h+='<h2>Flights</h2>';
   r.flights.forEach(f=>{
