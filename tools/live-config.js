@@ -18,7 +18,18 @@ window.LEAGUE_CONFIG = {
   var KEY = 'sf.gate';
   var EMAIL = 'techmeuse@gmail.com';
   var VIDEO = 'preview.mp4', POSTER = 'preview.jpg';
-  if (localStorage.getItem(KEY) === HASH) return;
+  if (localStorage.getItem(KEY) === HASH) {
+    // Signing out (admin, golfer app, owner page) also locks this device again: back to the Coming Soon page.
+    window.addEventListener('load', function(){
+      var orig = window.signOut; if (typeof orig !== 'function') return;
+      window.signOut = async function(){
+        localStorage.removeItem(KEY);
+        try { await orig.apply(this, arguments); } catch (e) {}
+        location.reload();
+      };
+    });
+    return;
+  }
   var G = '#2f6b3a';
   var s = document.createElement('style');
   s.textContent = 'html{visibility:hidden!important;overflow:hidden!important}'
