@@ -2,6 +2,7 @@
 // Used by the golfer app (one step per screen) and the admin's printed QR sheet.
 (function () {
   const BLUE = '#0a7aff', GREEN = '#1f6b3a';
+  const HOST = location.hostname || 'tonymeuse.github.io';   // the address the golfer sees in Safari / Chrome
   const ring = 'box-shadow:0 0 0 4px #fff,0 0 0 8px #e0a100;border-radius:14px';
 
   const shareIcon = (s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${BLUE}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-label="Share button"><path d="M8.5 9H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1.5"/><path d="M12 3v11"/><path d="M8.5 6.5 12 3l3.5 3.5"/></svg>`;
@@ -19,13 +20,13 @@
     newerSafari: () => `<div style="display:flex;align-items:center;justify-content:center;gap:10px;font-size:1.05rem;margin-top:10px">
         <span style="${ring};display:flex;padding:3px">${dotsIcon(34)}</span><span>then</span><span style="display:flex;align-items:center;gap:4px;font-weight:700">${shareIcon(28)} Share</span></div>`,
     newBar: () => box(`<div style="background:#fff;border-radius:24px;padding:8px 12px;display:flex;gap:10px;align-items:center;width:100%;max-width:320px;font-size:28px;color:${BLUE}">
-        <span>‹</span><span style="flex:1;background:#eef1ef;border-radius:16px;padding:8px 10px;color:#666;font-size:.95rem;text-align:center">tonymeuse.github.io</span><span style="${ring};display:flex;padding:3px">${dotsIcon(38)}</span></div>`),
+        <span>‹</span><span style="flex:1;background:#eef1ef;border-radius:16px;padding:8px 10px;color:#666;font-size:.95rem;text-align:center">${HOST}</span><span style="${ring};display:flex;padding:3px">${dotsIcon(38)}</span></div>`),
     shareRow: () => box(`<div style="background:#fff;border-radius:14px;width:100%;max-width:300px;overflow:hidden;font-size:1.05rem">
         <div style="padding:12px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center;${ring}">Share ${shareIcon(28)}</div>
         <div style="padding:12px 14px;border-top:1px solid #e5e5e5;color:#999">Add to Bookmarks</div>
         <div style="padding:12px 14px;border-top:1px solid #e5e5e5;color:#999">New Tab</div></div>`),
     chromeBar: () => box(`<div style="background:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:12px;align-items:center;width:100%;max-width:300px">
-        <span style="flex:1;background:#eef1ef;border-radius:10px;padding:8px 10px;color:#666;font-size:.95rem">tonymeuse.github.io</span><span style="${ring};padding:3px;display:flex">${shareIcon(32)}</span></div>`),
+        <span style="flex:1;background:#eef1ef;border-radius:10px;padding:8px 10px;color:#666;font-size:.95rem">${HOST}</span><span style="${ring};padding:3px;display:flex">${shareIcon(32)}</span></div>`),
     addRow: () => box(`<div style="background:#fff;border-radius:14px;width:100%;max-width:300px;overflow:hidden;font-size:1.05rem">
         <div style="padding:12px 14px;border-bottom:1px solid #e5e5e5;color:#999">Copy</div>
         <div style="padding:12px 14px;border-bottom:1px solid #e5e5e5;color:#999">Add to Reading List</div>
@@ -36,7 +37,7 @@
         ${[0, 1, 2].map(() => `<div style="width:56px;height:56px;border-radius:13px;background:#c9cfcb"></div>`).join('')}
         <div style="text-align:center;${ring};padding:4px">${appIcon(56)}<div style="font-size:.8rem;margin-top:3px">Score Flight</div></div></div>`),
     androidMenu: () => box(`<div style="background:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:12px;align-items:center;width:100%;max-width:300px">
-        <span style="flex:1;background:#eef1ef;border-radius:10px;padding:8px 10px;color:#666;font-size:.95rem">tonymeuse.github.io</span><span style="${ring};display:flex">${kebabIcon(34)}</span></div>`),
+        <span style="flex:1;background:#eef1ef;border-radius:10px;padding:8px 10px;color:#666;font-size:.95rem">${HOST}</span><span style="${ring};display:flex">${kebabIcon(34)}</span></div>`),
     androidInstall: () => box(`<div style="background:#fff;border-radius:14px;width:100%;max-width:300px;overflow:hidden;font-size:1.05rem">
         <div style="padding:12px 14px;border-bottom:1px solid #e5e5e5;color:#999">New tab</div>
         <div style="padding:12px 14px;border-bottom:1px solid #e5e5e5;color:#999">Bookmarks</div>
