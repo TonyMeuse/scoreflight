@@ -11,7 +11,7 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261216125259';</script>
+<script>window.APP_VERSION='20261216125807';</script>
 <script src="update-check.js"></script>
 <script src="config.js"></script>
 <script src="install-steps.js"></script>
@@ -1386,7 +1386,7 @@ async function doCreate(){
   if(password!==pw2) return alert('The two passwords are not the same. Please type them again.');
   lsSet('ml.pendingLeague',name);   // the league is created right after the first sign-in
   busy('Creating your account…');
-  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split(/[?#]/)[0]}});
+  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split(/[?#]/)[0],data:{club_name:name}}});   // club name kept with the login, so the confirm link (any browser) opens the club
   if(error){
     if(/already/i.test(error.message)){   // existing login: if the password matches, just add the league to it
       const r=await sb.auth.signInWithPassword({email,password});
@@ -1441,6 +1441,8 @@ async function afterLogin(showList){
   if(!ls.length){   // no club: make sure the login still exists (a deleted account can stay "signed in" on this computer)
     const {data:u,error:ue}=await sb.auth.getUser();
     if(ue||!u||!u.user){ await sb.auth.signOut(); return showStart(); }
+    const signUpName=((u.user.user_metadata||{}).club_name||'').trim();   // name typed when the account was made
+    if(signUpName) return createLeague(signUpName);
     return showNewLeague(); }
   const last=ls.find(l=>l.id===lsGet('ml.lastLeague'));
   if(!showList && ls.length===1) return openLeague(ls[0]);
@@ -1452,6 +1454,12 @@ function showPicker(ls){
   app().innerHTML=box(`<h2 style="margin-top:0">Which league?</h2>
     ${ls.map(l=>`<button class="btn big ghost" style="width:100%;margin-bottom:10px;text-align:left" onclick='openLeague(${JSON.stringify(l).replace(/'/g,"&#39;")})'>⛳ ${esc(l.name)}</button>`).join('')}
     <br><button class="btn big" style="width:100%" onclick="showNewLeague()">+ Create Another League</button><br><br>
+    <button class="btn ghost" onclick="signOut()">Sign Out</button>`);
+}
+function showNotOpen(){   // this site only lets a Score Flight owner create clubs
+  signedOutLook();
+  app().innerHTML=box(`<h2 style="margin-top:0">Thanks for signing up</h2>
+    <p>Score Flight isn't open to new clubs yet. We'll set up your club with you when it is.</p><br>
     <button class="btn ghost" onclick="signOut()">Sign Out</button>`);
 }
 function showNewLeague(){
@@ -1468,7 +1476,9 @@ async function createLeague(name){
   name=String(name||'').trim(); if(!name) return alert('Please type the league name.');
   busy('Creating '+name+'…');
   const {data,error}=await sb.rpc('create_league',{league_name:name});
+  if(error && (error.code==='42501' || /not allowed/i.test(error.message||''))) return showNotOpen();
   if(error){ console.error(error); alert('Could not create the league. Please check the internet and try again.'); return showNewLeague(); }
+  sb.auth.updateUser({data:{club_name:null}}).catch(()=>{});   // club made: don't make it again on a later sign-in
   openLeague(data);
 }
 async function openLeague(l){
@@ -1509,6 +1519,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261216125259"></script>
+<script src="tournament.js?v=20261216125807"></script>
 </body>
 </html>
