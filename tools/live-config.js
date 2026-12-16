@@ -21,6 +21,12 @@ window.LEAGUE_CONFIG = {
   if (localStorage.getItem(KEY) === HASH) {
     // Signing out (admin, golfer app, owner page) also locks this device again: back to the Coming Soon page.
     window.addEventListener('load', function(){
+      // Small "Lock site" button in the corner (only people with the code ever see it), for pages with no Sign Out.
+      var lb = document.createElement('button'); lb.type = 'button'; lb.textContent = '🔒 Lock site';
+      lb.title = 'Back to the Coming Soon page on this device';
+      lb.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:99999;background:#fff;border:1px solid #c9d2cb;color:#5a675d;border-radius:8px;padding:5px 10px;font-size:.8rem;opacity:.85;cursor:pointer';
+      lb.onclick = function(){ localStorage.removeItem(KEY); location.reload(); };
+      document.body.appendChild(lb);
       var orig = window.signOut; if (typeof orig !== 'function') return;
       window.signOut = async function(){
         localStorage.removeItem(KEY);

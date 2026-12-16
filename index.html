@@ -12,10 +12,10 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261216150549';</script>
+<script>window.APP_VERSION='20261216151149';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261216150549"></script>
-<script src="install-steps.js?v=20261216150549"></script>
+<script src="config.js?v=20261216151149"></script>
+<script src="install-steps.js?v=20261216151149"></script>
 <style>
   :root{--green:#1f6b3a;--green-dark:#154d29;--green-light:#e4f2e8;--gold:#c99a2e;--gold-light:#fbf3df;--red:#b3261e;
         --ink:#1b1f1c;--muted:#5b665e;--line:#d6ddd8;--bg:#f4f6f3;--card:#fff}
@@ -199,7 +199,16 @@ async function startLeague(){ if(!slug) return startHome(); if(wantInstallScreen
 
 // No league link: sign in first, then the app finds the golfer's league from his login
 async function startHome(){ if(wantInstallScreen()) return showInstall();
-  const {data:{session}}=await sb.auth.getSession(); if(session) goHome(); else showSignIn(); }
+  const {data:{session}}=await sb.auth.getSession(); if(session) goHome(); else showChooser(); }
+// Front page with no club link: is this a golf course or a golfer?
+function showChooser(){
+  $('tabs').style.display='none'; $('hdrBtn').innerHTML=getAppBtn();
+  $('title').textContent='⛳ Score Flight';
+  $('app').innerHTML=`<div style="max-width:520px;margin:24px auto;display:flex;flex-direction:column;gap:16px">
+    <h2 class="center" style="margin:0 0 4px">Welcome to Score Flight</h2>
+    <button class="btn" style="padding:22px;font-size:1.3rem;line-height:1.3" onclick="location.href='admin.html'">🏌️ Golf course or club<br><span style="font-size:.95rem;font-weight:400">Sign in, or set up your club</span></button>
+    <button class="btn ghost" style="padding:22px;font-size:1.3rem;line-height:1.3" onclick="showSignIn()">📲 Golfer<br><span style="font-size:.95rem;font-weight:400">Open the golfer app</span></button></div>`;
+}
 async function goHome(){
   const {data:sl,error}=await sb.rpc('golfer_home',{gc:get('ml.gcn')||''});
   if(!error&&sl){ useLeague(sl); return refresh(); }
@@ -283,6 +292,7 @@ async function showSignIn(msg,ok){
     <p class="center"><a href="#" onclick="showForgot();return false">Forgot your password?</a></p></div>
     <div class="card center"><h3>First time here?</h3><p class="muted" style="margin-top:0">Create your own account with your email and Golf Canada #.</p>
     <button class="btn ghost" onclick="showSignUp()">Create My Account</button></div>
+    ${slug?'':'<p class="center"><a href="#" onclick="showChooser();return false">◀ Back</a></p>'}
 `;
 }
 async function doSignIn(){
