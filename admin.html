@@ -11,10 +11,10 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261216130131';</script>
+<script>window.APP_VERSION='20261216145455';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261216130131"></script>
-<script src="install-steps.js?v=20261216130131"></script>
+<script src="config.js?v=20261216145455"></script>
+<script src="install-steps.js?v=20261216145455"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -420,15 +420,15 @@ function rHome(){
   document.querySelector('header h1').textContent='⛳ Score Flight';
   document.getElementById('hdrInfo').textContent='';
   document.getElementById('nav').style.display='none';
-  app().innerHTML=`<div style="max-width:520px;margin:30px auto;display:flex;flex-direction:column;gap:18px">
+  app().innerHTML=`<div style="max-width:520px;margin:18px auto;display:flex;flex-direction:column;gap:12px">
     <h2 style="text-align:center;margin:0 0 6px">What would you like to open?</h2>
-    <button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="tToList()">🏆 Tournaments</button>
-    ${lgName()?`<button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="goArea('league')">⛳ ${esc(lgName())}</button>`
-      :`<button class="btn big" style="width:100%;font-size:1.5rem;padding:30px" onclick="nameLeague()">⛳ Create League</button>`}
-    <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:18px" onclick="showGolferApp()">📲 Golfer App</button>
-    <label class="btn big ghost" style="width:100%;font-size:1.2rem;padding:18px;margin:0;display:flex;justify-content:center;align-items:center;cursor:pointer">📋 Load Golfer List (file)<input type="file" accept=".xlsx,.csv" style="display:none" onchange="menuLoadList(this)"></label>
-    <p id="listInfo" class="muted" style="text-align:center;margin:-10px 0 0;font-size:.95rem"></p>
-    <button class="btn ghost" style="align-self:center;margin-top:10px" onclick="signOutAsk()">Sign Out</button></div>`;
+    <button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="tToList()">🏆 Tournaments</button>
+    ${lgName()?`<button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="goArea('league')">⛳ ${esc(lgName())}</button>`
+      :`<button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="nameLeague()">⛳ Create League</button>`}
+    <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px" onclick="showGolferApp()">📲 Golfer App</button>
+    <label class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px;margin:0;display:flex;justify-content:center;align-items:center;cursor:pointer">📋 Load Golfer List (file)<input type="file" accept=".xlsx,.csv" style="display:none" onchange="menuLoadList(this)"></label>
+    <p id="listInfo" class="muted" style="text-align:center;margin:-4px 0 0;font-size:.95rem"></p>
+    <button class="btn ghost" style="align-self:center;margin-top:4px" onclick="signOutAsk()">Sign Out</button></div>`;
   listInfo();
 }
 // Under the main menu's list button: when the club's golfer list was last loaded
@@ -1519,6 +1519,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261216130131"></script>
+<script src="tournament.js?v=20261216145455"></script>
 </body>
 </html>
