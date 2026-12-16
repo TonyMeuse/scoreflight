@@ -11,10 +11,10 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261216151149';</script>
+<script>window.APP_VERSION='20261216184224';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261216151149"></script>
-<script src="install-steps.js?v=20261216151149"></script>
+<script src="config.js?v=20261216184224"></script>
+<script src="install-steps.js?v=20261216184224"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -428,8 +428,17 @@ function rHome(){
     <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px" onclick="showGolferApp()">📲 Golfer App</button>
     <label class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px;margin:0;display:flex;justify-content:center;align-items:center;cursor:pointer">📋 Load Golfer List (file)<input type="file" accept=".xlsx,.csv" style="display:none" onchange="menuLoadList(this)"></label>
     <p id="listInfo" class="muted" style="text-align:center;margin:-4px 0 0;font-size:.95rem"></p>
-    <button class="btn ghost" style="align-self:center;margin-top:4px" onclick="signOutAsk()">Sign Out</button></div>`;
-  listInfo();
+    <button class="btn ghost" style="align-self:center;margin-top:4px" onclick="signOutAsk()">Sign Out</button>
+    <p id="visitInfo" class="muted" style="display:none;text-align:center;margin:0;font-size:.85rem"></p></div>`;
+  listInfo(); visitInfo();
+}
+// Live site, Score Flight owner only: how many people opened the Coming Soon page (the database refuses everyone else).
+async function visitInfo(){
+  if(!(window.LEAGUE_CONFIG||{}).live) return;
+  const {data,error}=await sb.rpc('site_visit_stats'); const e=document.getElementById('visitInfo');
+  if(error||!data||!e) return;
+  e.textContent=`👀 Site visitors: ${data.today} today · ${data.week} this week · ${data.total} total (.com ${data.com} · .ca ${data.ca})`;
+  e.style.display='';
 }
 // Under the main menu's list button: when the club's golfer list was last loaded
 async function listInfo(){
@@ -1519,6 +1528,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   if(session) afterLogin(); else showStart();
 })();
 </script>
-<script src="tournament.js?v=20261216151149"></script>
+<script src="tournament.js?v=20261216184224"></script>
 </body>
 </html>

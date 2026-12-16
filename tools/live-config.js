@@ -100,5 +100,17 @@ window.LEAGUE_CONFIG = {
     };
     window.addEventListener('load', function(){ document.title = 'Score Flight – Coming soon'; });
   }
+  // Visitor counter: one visit per browser per 30 minutes (no names, emails or IP addresses; owner-only totals in Admin).
+  try {
+    var site = location.hostname.replace(/^www\./, '');
+    if (site === 'scoreflightgolf.com' || site === 'scoreflight.ca') {
+      var vid = localStorage.getItem('sf.vid');
+      if (!vid) { vid = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); localStorage.setItem('sf.vid', vid); }
+      var C = window.LEAGUE_CONFIG;
+      fetch(C.supabaseUrl + '/rest/v1/rpc/log_visit', { method: 'POST', keepalive: true,
+        headers: { apikey: C.supabaseAnonKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ site: site, who: vid }) }).catch(function(){});
+    }
+  } catch (e) {}
   if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
 })();
