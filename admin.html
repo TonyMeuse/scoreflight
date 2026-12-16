@@ -11,10 +11,10 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261216195442';</script>
+<script>window.APP_VERSION='20261216195910';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261216195442"></script>
-<script src="install-steps.js?v=20261216195442"></script>
+<script src="config.js?v=20261216195910"></script>
+<script src="install-steps.js?v=20261216195910"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -1378,6 +1378,7 @@ function showLogin(msg){
     <label>Email</label><input id="em" type="email" autocomplete="username" style="width:100%"><br><br>
     <label>Password</label><span class="pwwrap"><input id="pw" type="password" autocomplete="current-password" style="width:100%;padding-right:64px" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" class="eye" title="Show password" aria-label="Show password" onclick="togglePw(this)">👁</button></span><br><br>
     <button class="btn big" style="width:100%" onclick="doLogin()">Sign In</button><br><br>
+    ${LIVE?`<p class="muted" style="text-align:center;margin:0 0 16px">New club? <a href="#" style="color:var(--green);font-weight:700" onclick="showPaySignup();return false">Sign up your club</a></p>`:''}
     <button class="btn ghost" onclick="showStart()">◀ Back</button>`);
   document.getElementById('em').focus();
 }
@@ -1656,6 +1657,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261216195442"></script>
+<script src="tournament.js?v=20261216195910"></script>
 </body>
 </html>
