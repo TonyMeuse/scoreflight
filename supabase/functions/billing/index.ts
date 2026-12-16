@@ -39,12 +39,11 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const url = Deno.env.get("SUPABASE_URL")!;
-    const asCaller = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
-      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-    });
-    const { data: { user } } = await asCaller.auth.getUser();
-    if (!user) return json({ error: "not signed in" }, 401);
     const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const got = token ? await db.auth.getUser(token) : null;
+    const user = got?.data?.user;
+    if (!user) return json({ error: "not signed in", why: got?.error?.message ?? "no token", keys: [!!Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), !!Deno.env.get("SUPABASE_SECRET_KEYS")] }, 401);
     const { action, plan, site: siteIn } = await req.json();
     const site = SITES.includes(siteIn) ? siteIn : SITES[0];
     const { data: owner } = await db.from("app_owners").select("user_id").eq("user_id", user.id).maybeSingle();
