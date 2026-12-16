@@ -11,10 +11,10 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261216184224';</script>
+<script>window.APP_VERSION='20261216185657';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261216184224"></script>
-<script src="install-steps.js?v=20261216184224"></script>
+<script src="config.js?v=20261216185657"></script>
+<script src="install-steps.js?v=20261216185657"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -1356,6 +1356,7 @@ function signedOutLook(){
   document.getElementById('hdrInfo').textContent=''; setStatus('');
 }
 function showStart(){
+  if((window.LEAGUE_CONFIG||{}).live) return location.replace('./');   // live site: the public main page is the start page
   signedOutLook();
   app().innerHTML=box(`<h2 style="margin-top:0">⛳ Score Flight</h2>
     <p class="muted">Flights, scores, payouts, and results on your golfers' phones.</p>
@@ -1525,9 +1526,13 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   }
   sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
   const {data:{session}}=await sb.auth.getSession();
-  if(session) afterLogin(); else showStart();
+  if(session) return afterLogin();
+  // From the main page: admin.html#signup opens "Create your club's account", admin.html#signin opens Sign in
+  if(location.hash==='#signup') return showCreate();
+  if(location.hash==='#signin') return showLogin();
+  showStart();
 })();
 </script>
-<script src="tournament.js?v=20261216184224"></script>
+<script src="tournament.js?v=20261216185657"></script>
 </body>
 </html>
