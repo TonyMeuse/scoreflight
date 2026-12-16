@@ -12,10 +12,10 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261216193817';</script>
+<script>window.APP_VERSION='20261216194821';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261216193817"></script>
-<script src="install-steps.js?v=20261216193817"></script>
+<script src="config.js?v=20261216194821"></script>
+<script src="install-steps.js?v=20261216194821"></script>
 <style>
   :root{--green:#1f6b3a;--green-dark:#154d29;--green-light:#e4f2e8;--gold:#c99a2e;--gold-light:#fbf3df;--red:#b3261e;
         --ink:#1b1f1c;--muted:#5b665e;--line:#d6ddd8;--bg:#f4f6f3;--card:#fff}
@@ -237,10 +237,11 @@ function showLanding(){
     <div class="lp-hero"><span class="lp-pill">Welcome to Score Flight</span><h1>Golf tournaments and leagues,<br>made simple.</h1>
       <p class="lp-lead">Score Flight runs your club’s tournaments and leagues: flights, scores, payouts and results, on your golfers’ phones.</p>
       <a class="lp-cta" href="admin.html#signup">Sign up your club</a>
+      <p class="lp-sub" style="margin-top:10px">Free for 14 days. Cancel any time.</p>
       <p class="lp-sub">Already a club? <a href="admin.html#signin">Sign in</a></p></div>
     <video controls playsinline preload="metadata" poster="preview.jpg"><source src="preview.mp4" type="video/mp4"></video>
     <h2>What’s included</h2><div class="lp-grid">${LP_CARDS.map(c=>`<div class="lp-card"><b>${c[0]}</b><span>${c[1]}</span></div>`).join('')}</div>
-    <div class="lp-end"><b style="font-size:1.3rem">Ready to get started?</b><br><a class="lp-cta" href="admin.html#signup">Sign up your club</a></div>
+    <div class="lp-end"><b style="font-size:1.3rem">Ready to get started?</b><br><span style="color:#4a5a4e">Try it free for 14 days.</span><br><a class="lp-cta" href="admin.html#signup">Sign up your club</a></div>
     <div class="lp-foot"><span>© ${new Date().getFullYear()} Score Flight</span><a href="${mail}">Questions? Email us</a></div></div></div>`;
 }
 // Front page with no club link: is this a golf course or a golfer?

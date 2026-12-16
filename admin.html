@@ -11,10 +11,10 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261216193817';</script>
+<script>window.APP_VERSION='20261216194821';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261216193817"></script>
-<script src="install-steps.js?v=20261216193817"></script>
+<script src="config.js?v=20261216194821"></script>
+<script src="install-steps.js?v=20261216194821"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -437,7 +437,7 @@ function rHome(){
 function billInfo(){
   const e=document.getElementById('billInfo'); if(!LIVE||!e||!billing||billing.owner||billing.status==='none') return;
   const d=billing.renews?new Date(billing.renews).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'}):'';
-  e.innerHTML=`💳 ${billing.plan==='year'?'Yearly':'Monthly'} subscription${d?` · ${billing.cancelling?'ends':'renews'} ${d}`:''} · <a href="#" style="color:var(--green)" onclick="openBilling(this);return false">Manage</a>`;
+  e.innerHTML=`💳 ${billing.status==='trialing'?`Free trial${d?` · ${billing.cancelling?'ends':'first charge'} ${d}`:''}`:`${billing.plan==='year'?'Yearly':'Monthly'} subscription${d?` · ${billing.cancelling?'ends':'renews'} ${d}`:''}`} · <a href="#" style="color:var(--green)" onclick="openBilling(this);return false">Manage</a>`;
   e.style.display='';
 }
 // Live site, Score Flight owner only: how many people opened the Coming Soon page (the database refuses everyone else).
@@ -1528,6 +1528,56 @@ async function goCheckout(plan,b){
   try{ const {url}=await billingCall('checkout',{plan}); location.href=url; }
   catch(e){ b.disabled=false; b.innerHTML=t; alert('Could not open the payment page: '+e.message); }
 }
+// Live site sign-up: a club pays first; its login is made after the payment (no login before signing up)
+function showPaySignup(msg){
+  signedOutLook();
+  const cancelled=new URLSearchParams(location.search).get('cancelled');
+  app().innerHTML=box(`<h2 style="margin-top:0">Try Score Flight free for 14 days</h2>
+    ${msg||cancelled?`<div class="warn">${esc(msg||'The payment was cancelled. Nothing was charged.')}</div>`:''}
+    <label>Club name</label><input id="suClub" style="width:100%" placeholder="e.g. Clare Golf & Country Club"><br><br>
+    <label>Your email</label><input id="suEmail" type="email" autocomplete="email" autocapitalize="off" style="width:100%"><br><br>
+    <p class="muted" style="margin-top:0">Everything is included: tournaments, leagues, the pro shop and the golfer app. No charge for 14 days; cancel any time before then and you pay nothing.</p>
+    <p style="margin:0 0 8px;font-weight:700">After the free trial:</p>
+    <button class="btn big" style="width:100%;margin-bottom:12px" onclick="startSignup('month',this)">$49.50 a month</button>
+    <button class="btn big ghost" style="width:100%" onclick="startSignup('year',this)">$495 a year <span style="font-weight:400">(save $99)</span></button>
+    <p class="muted" style="text-align:center;font-size:.9rem;margin:16px 0 0">Prices in Canadian dollars. Your card is kept securely by Stripe. Then you'll choose your password.</p>
+    <p class="muted" style="text-align:center;margin:14px 0 0">Already a club? <a href="#" style="color:var(--green);font-weight:700" onclick="showLogin();return false">Sign in</a></p><br>
+    <button class="btn ghost" onclick="showStart()">◀ Back</button>`);
+  document.getElementById('suClub').focus();
+}
+async function startSignup(plan,b){
+  const club=document.getElementById('suClub').value.trim(), email=document.getElementById('suEmail').value.trim();
+  if(!club){ alert("Please type your club's name."); return document.getElementById('suClub').focus(); }
+  if(!/^\S+@\S+\.\S+$/.test(email)){ alert('Please type a valid email address.'); return document.getElementById('suEmail').focus(); }
+  b.disabled=true; const t=b.innerHTML; b.textContent='Opening the secure payment page…';
+  try{ const {url}=await billingCall('start',{plan,club,email}); location.href=url; }
+  catch(e){ b.disabled=false; b.innerHTML=t; alert(e.message); }
+}
+function showChoosePassword(sid,msg){
+  signedOutLook();
+  app().innerHTML=box(`<h2 style="margin-top:0">✅ Your free trial has started!</h2>
+    <p>Last step: choose a password. You'll use your email and this password to sign in to Score Flight.</p>
+    ${msg?`<div class="warn">${esc(msg)}</div>`:''}
+    <label>Choose a password (at least 8 characters)</label><input id="cpw" type="password" autocomplete="new-password" style="width:100%"><br><br>
+    <label>Type the password again</label><input id="cpw2" type="password" autocomplete="new-password" style="width:100%" onkeydown="if(event.key==='Enter')finishSignup('${esc(sid)}',document.getElementById('cpGo'))"><br><br>
+    <button id="cpGo" class="btn big" style="width:100%" onclick="finishSignup('${esc(sid)}',this)">Open my club</button>`);
+  document.getElementById('cpw').focus();
+}
+async function finishSignup(sid,b){
+  const password=document.getElementById('cpw').value, pw2=document.getElementById('cpw2').value;
+  if(password.length<8) return alert('The password needs at least 8 characters.');
+  if(password!==pw2) return alert('The two passwords are not the same. Please type them again.');
+  b.disabled=true; b.textContent='Setting up your club…';
+  let email;
+  try{ ({email}=await billingCall('finish',{session:sid,password})); }
+  catch(e){
+    if(/already set up/i.test(e.message)){ history.replaceState(null,'',location.pathname); return showLogin(e.message); }
+    b.disabled=false; b.textContent='Open my club'; return alert(e.message); }
+  history.replaceState(null,'',location.pathname);
+  const {error}=await sb.auth.signInWithPassword({email,password});
+  if(error) return showLogin('Your club is set up. Please sign in.');
+  afterLogin();
+}
 async function openBilling(a){
   a.textContent='Opening…';
   try{ const {url}=await billingCall('portal'); location.href=url; }
@@ -1596,14 +1646,16 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
     app().innerHTML='<div class="card empty">This app is not connected to its online database yet (config.js), or there is no internet connection.</div>'; return;
   }
   sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+  const signupSession=new URLSearchParams(location.search).get('signup');
+  if(LIVE && signupSession) return showChoosePassword(signupSession);   // back from Stripe after paying
   const {data:{session}}=await sb.auth.getSession();
   if(session) return afterLogin();
-  // From the main page: admin.html#signup opens "Create your club's account", admin.html#signin opens Sign in
-  if(location.hash==='#signup') return showCreate();
+  // From the main page: admin.html#signup opens the club sign-up (pay first), admin.html#signin opens Sign in
+  if(location.hash==='#signup') return LIVE?showPaySignup():showCreate();
   if(location.hash==='#signin') return showLogin();
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261216193817"></script>
+<script src="tournament.js?v=20261216194821"></script>
 </body>
 </html>
