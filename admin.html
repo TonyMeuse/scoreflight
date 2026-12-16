@@ -11,10 +11,10 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261216191426';</script>
+<script>window.APP_VERSION='20261216193817';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261216191426"></script>
-<script src="install-steps.js?v=20261216191426"></script>
+<script src="config.js?v=20261216193817"></script>
+<script src="install-steps.js?v=20261216193817"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -1460,6 +1460,11 @@ async function afterLogin(showList){
     const {data:u,error:ue}=await sb.auth.getUser();
     if(ue||!u||!u.user){ await sb.auth.signOut(); return showStart(); }
     const signUpName=((u.user.user_metadata||{}).club_name||'').trim();   // name typed when the account was made
+    if(LIVE){   // live site: a club pays first; the subscribe page asks for the club name if we don't have it
+      const st=await billingStatus().catch(()=>null);
+      if(!st || !st.owner){
+        if(st && ['active','trialing'].includes(st.status)) return signUpName?createLeague(signUpName):showSubscribe('');
+        return showSubscribe(signUpName); } }
     if(signUpName) return createLeague(signUpName);
     return showNewLeague(); }
   if(LIVE){ const st=await billingStatus().catch(()=>null);
@@ -1489,14 +1494,26 @@ async function billingCall(action,extra){
 async function billingStatus(){ billing=await billingCall('status'); return billing; }
 function showSubscribe(name,msg){
   signedOutLook();
-  app().innerHTML=box(`<h2 style="margin-top:0">Subscribe to set up ${esc(name||'your club')}</h2>
-    ${msg||paidParam==='0'?`<div class="warn">${esc(msg||'The payment was cancelled. Nothing was charged.')}</div>`:''}
+  const paid=billing && ['active','trialing'].includes(billing.status);   // already paid, only the club name is missing
+  app().innerHTML=box(`<h2 style="margin-top:0">${paid?'Name your club':`Subscribe to set up ${esc(name||'your club')}`}</h2>
+    ${msg||(paidParam==='0'&&!paid)?`<div class="warn">${esc(msg||'The payment was cancelled. Nothing was charged.')}</div>`:''}
+    ${name?'':`<label>Club name</label><input id="clubName" style="width:100%" placeholder="e.g. Clare Golf & Country Club"><br><br>`}
+    ${paid?`<button class="btn big" style="width:100%" onclick="nameThenCreate()">Continue</button>`:`
     <p class="muted">Everything is included: tournaments, leagues, the pro shop and the golfer app. Cancel any time.</p>
     <button class="btn big" style="width:100%;margin-bottom:12px" onclick="goCheckout('month',this)">$49.50 a month</button>
     <button class="btn big ghost" style="width:100%" onclick="goCheckout('year',this)">$495 a year <span style="font-weight:400">(save $99)</span></button>
-    <p class="muted" style="text-align:center;font-size:.9rem;margin:16px 0 0">Prices in Canadian dollars. Secure payment by Stripe.</p><br>
+    <p class="muted" style="text-align:center;font-size:.9rem;margin:16px 0 0">Prices in Canadian dollars. Secure payment by Stripe.</p>`}<br>
     <button class="btn ghost" onclick="signOut()">Sign Out</button>`);
+  const n=document.getElementById('clubName'); if(n) n.focus();
 }
+// The club name typed on the subscribe page is kept with the login, so the club is made when the payment comes back
+async function saveClubName(){
+  const n=document.getElementById('clubName'); if(!n) return true;
+  const v=n.value.trim(); if(!v){ alert("Please type your club's name."); n.focus(); return false; }
+  const {error}=await sb.auth.updateUser({data:{club_name:v}}); if(error){ alert('Could not save the club name. Please try again.'); return false; }
+  return true;
+}
+async function nameThenCreate(){ const n=document.getElementById('clubName'); if(await saveClubName()) createLeague(n?n.value.trim():''); }
 function showRenew(name){
   signedOutLook();
   app().innerHTML=box(`<h2 style="margin-top:0">${esc(name)}: subscription ended</h2>
@@ -1506,6 +1523,7 @@ function showRenew(name){
     <button class="btn ghost" onclick="signOut()">Sign Out</button>`);
 }
 async function goCheckout(plan,b){
+  if(!(await saveClubName())) return;
   b.disabled=true; const t=b.innerHTML; b.textContent='Opening the secure payment page…';
   try{ const {url}=await billingCall('checkout',{plan}); location.href=url; }
   catch(e){ b.disabled=false; b.innerHTML=t; alert('Could not open the payment page: '+e.message); }
@@ -1586,6 +1604,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261216191426"></script>
+<script src="tournament.js?v=20261216193817"></script>
 </body>
 </html>
