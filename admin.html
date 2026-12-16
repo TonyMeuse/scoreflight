@@ -11,10 +11,10 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261216185657';</script>
+<script>window.APP_VERSION='20261216191426';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261216185657"></script>
-<script src="install-steps.js?v=20261216185657"></script>
+<script src="config.js?v=20261216191426"></script>
+<script src="install-steps.js?v=20261216191426"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -429,8 +429,16 @@ function rHome(){
     <label class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px;margin:0;display:flex;justify-content:center;align-items:center;cursor:pointer">📋 Load Golfer List (file)<input type="file" accept=".xlsx,.csv" style="display:none" onchange="menuLoadList(this)"></label>
     <p id="listInfo" class="muted" style="text-align:center;margin:-4px 0 0;font-size:.95rem"></p>
     <button class="btn ghost" style="align-self:center;margin-top:4px" onclick="signOutAsk()">Sign Out</button>
-    <p id="visitInfo" class="muted" style="display:none;text-align:center;margin:0;font-size:.85rem"></p></div>`;
-  listInfo(); visitInfo();
+    <p id="visitInfo" class="muted" style="display:none;text-align:center;margin:0;font-size:.85rem"></p>
+    <p id="billInfo" class="muted" style="display:none;text-align:center;margin:0;font-size:.85rem"></p></div>`;
+  listInfo(); visitInfo(); billInfo();
+}
+// Live site, paying clubs: their plan, next renewal, and a link to Stripe's page to change the card or cancel
+function billInfo(){
+  const e=document.getElementById('billInfo'); if(!LIVE||!e||!billing||billing.owner||billing.status==='none') return;
+  const d=billing.renews?new Date(billing.renews).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'}):'';
+  e.innerHTML=`💳 ${billing.plan==='year'?'Yearly':'Monthly'} subscription${d?` · ${billing.cancelling?'ends':'renews'} ${d}`:''} · <a href="#" style="color:var(--green)" onclick="openBilling(this);return false">Manage</a>`;
+  e.style.display='';
 }
 // Live site, Score Flight owner only: how many people opened the Coming Soon page (the database refuses everyone else).
 async function visitInfo(){
@@ -1454,6 +1462,8 @@ async function afterLogin(showList){
     const signUpName=((u.user.user_metadata||{}).club_name||'').trim();   // name typed when the account was made
     if(signUpName) return createLeague(signUpName);
     return showNewLeague(); }
+  if(LIVE){ const st=await billingStatus().catch(()=>null);
+    if(st && !st.owner && !['active','trialing','past_due'].includes(st.status)) return showRenew(ls[0].name); }
   const last=ls.find(l=>l.id===lsGet('ml.lastLeague'));
   if(!showList && ls.length===1) return openLeague(ls[0]);
   if(!showList && last) return openLeague(last);
@@ -1465,6 +1475,45 @@ function showPicker(ls){
     ${ls.map(l=>`<button class="btn big ghost" style="width:100%;margin-bottom:10px;text-align:left" onclick='openLeague(${JSON.stringify(l).replace(/'/g,"&#39;")})'>⛳ ${esc(l.name)}</button>`).join('')}
     <br><button class="btn big" style="width:100%" onclick="showNewLeague()">+ Create Another League</button><br><br>
     <button class="btn ghost" onclick="signOut()">Sign Out</button>`);
+}
+/* ---------- Club subscription (live site, Stripe). Payment pages are Stripe's own; no card details touch Score Flight. ---------- */
+const LIVE=!!(window.LEAGUE_CONFIG||{}).live;
+const paidParam=new URLSearchParams(location.search).get('paid'), paidReturn=paidParam==='1';
+if(paidParam!==null) history.replaceState(null,'',location.pathname);   // tidy the address after coming back from Stripe
+let billing=null;   // last status: {status, plan, renews, cancelling, owner}
+async function billingCall(action,extra){
+  const {data,error}=await sb.functions.invoke('billing',{body:{action,site:location.origin,...(extra||{})}});
+  if(error){ let m=error.message; try{ m=(await error.context.json()).error||m; }catch(e){} throw new Error(m); }
+  return data;
+}
+async function billingStatus(){ billing=await billingCall('status'); return billing; }
+function showSubscribe(name,msg){
+  signedOutLook();
+  app().innerHTML=box(`<h2 style="margin-top:0">Subscribe to set up ${esc(name||'your club')}</h2>
+    ${msg||paidParam==='0'?`<div class="warn">${esc(msg||'The payment was cancelled. Nothing was charged.')}</div>`:''}
+    <p class="muted">Everything is included: tournaments, leagues, the pro shop and the golfer app. Cancel any time.</p>
+    <button class="btn big" style="width:100%;margin-bottom:12px" onclick="goCheckout('month',this)">$49.50 a month</button>
+    <button class="btn big ghost" style="width:100%" onclick="goCheckout('year',this)">$495 a year <span style="font-weight:400">(save $99)</span></button>
+    <p class="muted" style="text-align:center;font-size:.9rem;margin:16px 0 0">Prices in Canadian dollars. Secure payment by Stripe.</p><br>
+    <button class="btn ghost" onclick="signOut()">Sign Out</button>`);
+}
+function showRenew(name){
+  signedOutLook();
+  app().innerHTML=box(`<h2 style="margin-top:0">${esc(name)}: subscription ended</h2>
+    <p>Your Score Flight subscription is not active, so your club is paused. Your club's information is kept safe.</p>
+    <button class="btn big" style="width:100%;margin-bottom:12px" onclick="goCheckout('month',this)">Renew: $49.50 a month</button>
+    <button class="btn big ghost" style="width:100%" onclick="goCheckout('year',this)">Renew: $495 a year</button><br><br>
+    <button class="btn ghost" onclick="signOut()">Sign Out</button>`);
+}
+async function goCheckout(plan,b){
+  b.disabled=true; const t=b.innerHTML; b.textContent='Opening the secure payment page…';
+  try{ const {url}=await billingCall('checkout',{plan}); location.href=url; }
+  catch(e){ b.disabled=false; b.innerHTML=t; alert('Could not open the payment page: '+e.message); }
+}
+async function openBilling(a){
+  a.textContent='Opening…';
+  try{ const {url}=await billingCall('portal'); location.href=url; }
+  catch(e){ a.textContent='Manage'; alert('Could not open the subscription page: '+e.message); }
 }
 function showNotOpen(){   // this site only lets a Score Flight owner create clubs
   signedOutLook();
@@ -1485,8 +1534,12 @@ function showNewLeague(){
 async function createLeague(name){
   name=String(name||'').trim(); if(!name) return alert('Please type the league name.');
   busy('Creating '+name+'…');
-  const {data,error}=await sb.rpc('create_league',{league_name:name});
-  if(error && (error.code==='42501' || /not allowed/i.test(error.message||''))) return showNotOpen();
+  if(LIVE) await billingStatus().catch(()=>{});   // save the latest payment status before the database checks it
+  let {data,error}=await sb.rpc('create_league',{league_name:name});
+  for(let i=0; LIVE && paidReturn && error && error.code==='42501' && i<5; i++){   // just paid: give Stripe a moment
+    await new Promise(r=>setTimeout(r,2000)); await billingStatus().catch(()=>{});
+    ({data,error}=await sb.rpc('create_league',{league_name:name})); }
+  if(error && (error.code==='42501' || /not allowed/i.test(error.message||''))) return LIVE?showSubscribe(name):showNotOpen();
   if(error){ console.error(error); alert('Could not create the league. Please check the internet and try again.'); return showNewLeague(); }
   sb.auth.updateUser({data:{club_name:null}}).catch(()=>{});   // club made: don't make it again on a later sign-in
   openLeague(data);
@@ -1533,6 +1586,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261216185657"></script>
+<script src="tournament.js?v=20261216191426"></script>
 </body>
 </html>
