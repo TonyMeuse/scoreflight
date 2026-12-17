@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261217122533';</script>
+<script>window.APP_VERSION='20261217123041';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261217122533"></script>
-<script src="desktop-install.js?v=20261217122533"></script>
-<script src="install-steps.js?v=20261217122533"></script>
+<script src="config.js?v=20261217123041"></script>
+<script src="desktop-install.js?v=20261217123041"></script>
+<script src="install-steps.js?v=20261217123041"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -429,7 +429,6 @@ function rHome(){
   document.getElementById('hdrInfo').textContent='';
   document.getElementById('nav').style.display='none';
   app().innerHTML=`<div style="max-width:520px;margin:18px auto;display:flex;flex-direction:column;gap:12px">
-    <div id="instCard" data-sfi-key="sf.inst.admin"></div>
     <h2 style="text-align:center;margin:0 0 6px">What would you like to open?</h2>
     <button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="tToList()">🏆 Tournaments</button>
     ${lgName()?`<button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="goArea('league')">⛳ ${esc(lgName())}</button>`
@@ -439,10 +438,11 @@ function rHome(){
     <label class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px;margin:0;display:flex;justify-content:center;align-items:center;cursor:pointer">📋 Load Golfer List (file)<input type="file" accept=".xlsx,.csv" style="display:none" onchange="menuLoadList(this)"></label>
     <p id="listInfo" class="muted" style="text-align:center;margin:-4px 0 0;font-size:.95rem"></p>
     <button class="btn ghost" style="align-self:center;margin-top:4px" onclick="signOutAsk()">Sign Out</button>
+    <div id="instCard" data-sfi-key="sf.inst.admin"></div>
     <p id="visitInfo" class="muted" style="display:none;text-align:center;margin:0;font-size:.85rem"></p>
     <p id="billInfo" class="muted" style="display:none;text-align:center;margin:0;font-size:.85rem"></p></div>`;
   listInfo(); visitInfo(); billInfo();
-  if(window.sfInstallCard) sfInstallCard(document.getElementById('instCard'),'Score Flight Admin','sf.inst.admin');
+  if(window.sfInstallCard) sfInstallCard(document.getElementById('instCard'),'Score Flight Admin','sf.inst.admin',true);
 }
 // Live site, paying clubs: their plan, next renewal, and a link to Stripe's page to change the card or cancel
 function billInfo(){
@@ -1689,6 +1689,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261217122533"></script>
+<script src="tournament.js?v=20261217123041"></script>
 </body>
 </html>

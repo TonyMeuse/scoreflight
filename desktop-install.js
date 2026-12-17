@@ -29,10 +29,20 @@
   // el: the element to fill; name: the app's name; key: remembers "Not now" / installed on this computer
   // Live site: download the Score Flight program (Mac / Windows), like any software
   const DL = 'https://github.com/TonyMeuse/scoreflightgolf/releases/latest/download/';
-  function downloadCard(el, key) {
+  function downloadCard(el, key, small) {
     const win = /Win/.test(navigator.platform || navigator.userAgent);
     const main = win ? ['Download for Windows', 'Score-Flight-Windows-Setup.exe'] : ['Download for Mac', 'Score-Flight-Mac.dmg'];
     const other = win ? ['Mac', 'Score-Flight-Mac.dmg'] : ['Windows', 'Score-Flight-Windows-Setup.exe'];
+    const help = win
+      ? 'Open <b>Score-Flight-Windows-Setup</b> when it has downloaded. If Windows says "Windows protected your PC", click <b>More info</b> → <b>Run anyway</b>.'
+      : 'Open <b>Score-Flight-Mac</b> when it has downloaded and drag <b>Score Flight</b> into <b>Applications</b>.';
+    if (small) {   // one quiet line (Admin main menu)
+      el.innerHTML = '<p class="muted" style="text-align:center;margin:0;font-size:.9rem">💻 <a href="' + DL + main[1] + '" class="sfi-go">Get the Score Flight program for this computer</a>'
+        + ' <span style="opacity:.8">(' + (win ? 'Windows' : 'Mac') + ' · <a href="' + DL + other[1] + '">' + other[0] + '</a>)</span></p>'
+        + '<p class="muted sfi-msg" style="text-align:center;margin:4px 0 0;font-size:.85rem;display:none">' + help + '</p>';
+      el.querySelector('.sfi-go').addEventListener('click', function () { el.querySelector('.sfi-msg').style.display = ''; });
+      return;
+    }
     el.innerHTML = '<div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:2px solid var(--green);margin:0 0 4px">'
       + '<div style="flex:1;min-width:220px"><b style="font-size:1.1rem">💻 Get the Score Flight program for this computer</b><br>'
       + '<span class="muted">Install it like any program. It opens Admin or the Pro Shop with one click.</span>'
@@ -49,9 +59,10 @@
       msg.style.display = '';
     });
   }
-  window.sfInstallCard = function (el, name, key) {
+  window.sfInstallCard = function (el, name, key, small) {
     if (!el || isApp() || isPhone() || sessionStorage.getItem(key)) { if (el) el.innerHTML = ''; return; }
-    if ((window.LEAGUE_CONFIG || {}).live) return downloadCard(el, key);
+    if ((window.LEAGUE_CONFIG || {}).live) return downloadCard(el, key, small);
+    if (small) { el.innerHTML = ''; return; }   // demo site: no install card on the main menu
     el.innerHTML = '<div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:2px solid var(--green);margin:0 0 4px">'
       + '<div style="flex:1;min-width:220px"><b style="font-size:1.1rem">💻 Put ' + name + ' on this computer</b><br>'
       + '<span class="muted">One click: it opens like a program from your ' + (mac ? 'Dock' : 'desktop') + ', no address to type.</span>'
