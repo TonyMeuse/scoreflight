@@ -1,4 +1,5 @@
 {
+  "id": "sf-admin",
   "name": "Score Flight Admin",
   "short_name": "SF Admin",
   "start_url": "admin.html",

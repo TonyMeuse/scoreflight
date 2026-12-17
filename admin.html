@@ -11,10 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261216195910';</script>
+<script>window.APP_VERSION='20261216205258';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261216195910"></script>
-<script src="install-steps.js?v=20261216195910"></script>
+<script src="config.js?v=20261216205258"></script>
+<script src="desktop-install.js?v=20261216205258"></script>
+<script src="install-steps.js?v=20261216205258"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -421,6 +422,7 @@ function rHome(){
   document.getElementById('hdrInfo').textContent='';
   document.getElementById('nav').style.display='none';
   app().innerHTML=`<div style="max-width:520px;margin:18px auto;display:flex;flex-direction:column;gap:12px">
+    <div id="instCard" data-sfi-key="sf.inst.admin"></div>
     <h2 style="text-align:center;margin:0 0 6px">What would you like to open?</h2>
     <button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="tToList()">🏆 Tournaments</button>
     ${lgName()?`<button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="goArea('league')">⛳ ${esc(lgName())}</button>`
@@ -432,6 +434,7 @@ function rHome(){
     <p id="visitInfo" class="muted" style="display:none;text-align:center;margin:0;font-size:.85rem"></p>
     <p id="billInfo" class="muted" style="display:none;text-align:center;margin:0;font-size:.85rem"></p></div>`;
   listInfo(); visitInfo(); billInfo();
+  if(window.sfInstallCard) sfInstallCard(document.getElementById('instCard'),'Score Flight Admin','sf.inst.admin');
 }
 // Live site, paying clubs: their plan, next renewal, and a link to Stripe's page to change the card or cancel
 function billInfo(){
@@ -501,6 +504,10 @@ function showGolferApp(){ document.getElementById('nav').style.display='none';
   scrollTo(0,0); }
 async function copyShopLink(b){ try{ await navigator.clipboard.writeText(shopUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',shopUrl()); }
   setTimeout(()=>{ if(b.isConnected) b.textContent='📋 Copy link'; },2500); }
+function emailShopLink(){   // opens the admin's own email program with the link and the steps, ready to send
+  const body=`Here is the Score Flight Pro Shop page for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link (Google Chrome or Microsoft Edge work best).\n2. Type the pro shop code I give you. The computer remembers it.\n3. Press Install, so the Pro Shop opens from the desktop from now on.`;
+  location.href='mailto:?subject='+encodeURIComponent('Score Flight Pro Shop')+'&body='+encodeURIComponent(body);
+}
 async function copyGolferLink(b){ try{ await navigator.clipboard.writeText(golferUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',golferUrl()); }
   setTimeout(()=>{ if(b.isConnected) b.textContent='📋 Copy link'; },2500); }
 /* ---------- Passcodes: Men's League and Tournaments each have their own, made by whoever runs it.
@@ -1023,7 +1030,9 @@ function rSettings(){
       <button class="btn" onclick="saveShopCode()">Save Code</button></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)">
       <button class="btn ghost" onclick="window.open(shopUrl(),'_blank')">Open Pro Shop Page</button>
-      <button class="btn ghost" onclick="copyShopLink(this)">📋 Copy link</button></div></div>
+      <button class="btn ghost" onclick="copyShopLink(this)">📋 Copy link</button>
+      <button class="btn ghost" onclick="emailShopLink()">✉️ Email the link to the pro shop</button></div>
+    <p class="muted" style="margin-bottom:0">On the pro shop computer, open the link: it shows an <b>Install</b> button that puts the Pro Shop on that computer's desktop.</p></div>
   <h2>Courses</h2>
   ${ec?courseForm(ec):`<div class="card">${db.courses.length?`<table><tr><th>Course</th><th class="num">Par</th><th class="num">Slope</th><th class="num">Rating</th><th></th></tr>
     ${db.courses.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td class="num">${coursePar(c)}</td><td class="num">${c.slope}</td><td class="num">${c.rating}</td>
@@ -1657,6 +1666,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261216195910"></script>
+<script src="tournament.js?v=20261216205258"></script>
 </body>
 </html>

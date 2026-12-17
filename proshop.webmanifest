@@ -1,4 +1,5 @@
 {
+  "id": "sf-proshop",
   "name": "Score Flight Pro Shop",
   "short_name": "Pro Shop",
   "scope": "./",
@@ -16,5 +17,6 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "start_url": "proshop.html"
 }
