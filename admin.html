@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261217070331';</script>
+<script>window.APP_VERSION='20261217111553';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261217070331"></script>
-<script src="desktop-install.js?v=20261217070331"></script>
-<script src="install-steps.js?v=20261217070331"></script>
+<script src="config.js?v=20261217111553"></script>
+<script src="desktop-install.js?v=20261217111553"></script>
+<script src="install-steps.js?v=20261217111553"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -272,7 +272,15 @@ function makeFlights(players){
 }
 function ensureFlights(force){
   const ps=weekPlayers(); const key='v4|'+MAX_FLIGHTS+'|'+db.week.courseId+'|'+ps.map(p=>p.id).sort().join(',');
-  if(force || !db.week.flights || db.week.flightsKey!==key){ db.week.flights=makeFlights(ps); db.week.flightsKey=key; save(); }
+  if(force || !db.week.flights || db.week.flightsKey!==key){
+    const w=db.week;
+    if(!force && w.flightsManual && w.flights && w.flights.length){   // flights were moved by hand: keep them
+      const ids=new Set(ps.map(p=>p.id)), placed=new Set(w.flights.flat());
+      w.flights=w.flights.map(f=>f.filter(id=>ids.has(id))).filter(f=>f.length);
+      const add=ps.filter(p=>!placed.has(p.id)).map(p=>p.id);
+      if(add.length){ if(!w.flights.length) w.flights.push([]); w.flights[w.flights.length-1].push(...add); }
+    } else { w.flights=makeFlights(ps); w.flightsManual=false; }
+    w.flightsKey=key; save(); }
   return db.week.flights;
 }
 
@@ -651,13 +659,13 @@ function setStrokes(id,v){ v=String(v).trim(); const wp=db.week.players[id];
 function toggleSkins(id){ db.week.players[id].skins=!db.week.players[id].skins; sgPut(id); save(); render(); }
 function togglePaid(id){ db.week.players[id].paid=!db.week.players[id].paid; sgPut(id); save(); render(); }
 /* ---------- Pro shop sign-ups for the league night (table league_signups), kept in sync both ways ---------- */
-async function sgPut(id){ const w=db.week, wp=w.players[id]; if(!wp||!w.date) return;
+async function sgPut(id){ const w=db.week, wp=w.players[id]; if(!wp||!w.date||w.fixing) return;
   const {error}=await sb.from('league_signups').upsert({league_id:league.id,week_date:w.date,golfer_id:id,data:{skins:!!wp.skins,paid:!!wp.paid,by:'admin',...(wp.test?{test:true}:{})},updated_at:new Date().toISOString()});
   if(error) console.error(error); }
-async function sgDel(id){ const w=db.week; if(!w.date) return;
+async function sgDel(id){ const w=db.week; if(!w.date||w.fixing) return;
   const {error}=await sb.from('league_signups').delete().eq('league_id',league.id).eq('week_date',w.date).eq('golfer_id',id); if(error) console.error(error); }
 let sgBusy=false;
-async function syncSignups(){ if(!league||!db||!db.week||!db.week.date||sgBusy) return; sgBusy=true;
+async function syncSignups(){ if(!league||!db||!db.week||!db.week.date||db.week.fixing||sgBusy) return; sgBusy=true;   // not while fixing a past week
   try{ const d=db.week.date;
     const {data:rows,error}=await sb.from('league_signups').select('golfer_id,data').eq('league_id',league.id).eq('week_date',d);
     if(error||!db.week||db.week.date!==d) return;
@@ -687,11 +695,15 @@ async function syncSignups(){ if(!league||!db||!db.week||!db.week.date||sgBusy) 
   }catch(e){ console.error(e); } finally{ sgBusy=false; } }
 setInterval(()=>{ if(league&&!document.hidden) syncSignups(); },15000);
 window.addEventListener('focus',()=>{ if(league) syncSignups(); });
-function clearWeekConfirm(){
+async function clearWeekConfirm(){
   const hasScores=Object.values(db.week.scores).some(a=>a&&a.some(v=>v));
   const n=Object.keys(db.week.players).length;
   if(!confirm(`Clear this week?\n\nThis removes all ${n} golfer${n===1?'':'s'} from tonight`+(hasScores?' and ERASES all the scores entered this week (they have not been published).':'.')+`\n\nThis cannot be undone.`)) return;
-  const keepDate=db.week.date; db.week=newWeek(db.week.courseId||(db.courses[0]||{}).id); db.week.date=keepDate; state.scoreId=null; save(); render();
+  const keepDate=db.week.date, fixing=!!db.week.fixing;
+  if(keepDate&&!fixing){   // the pro shop's sign-ups for this night go too, or the sync would bring everyone back
+    sgBusy=true; const {error}=await sb.from('league_signups').delete().eq('league_id',league.id).eq('week_date',keepDate); sgBusy=false;
+    if(error){ console.error(error); return alert('Could not clear the week. Please check the internet and try again.'); } }
+  db.week=newWeek(db.week.courseId||(db.courses[0]||{}).id); db.week.date=keepDate; if(fixing) db.week.fixing=true; state.scoreId=null; save(); render();
   alert('This week has been cleared. Nobody is playing yet.');
 }
 
@@ -768,7 +780,7 @@ function fillTestScores(){ const c=getCourse(db.week.courseId); if(!c) return;
       sc[h]=Math.max(1,s); }
     db.week.scores[p.id]=sc; });
   save(); render(); }
-function moveFlight(id,fi,d){ const f=db.week.flights; f[fi]=f[fi].filter(x=>x!==id); f[fi+d].push(id); save(); render(); }
+function moveFlight(id,fi,d){ const f=db.week.flights; f[fi]=f[fi].filter(x=>x!==id); f[fi+d].push(id); db.week.flightsManual=true; save(); render(); }
 
 /* ======================= SCORES ======================= */
 function rScores(){
@@ -893,7 +905,7 @@ async function publishWeek(){
   const sendAlert = same ? confirm('Send the alert to golfers again?') : true;
   if(!same && !confirm(`Publish results for ${fmtDate(res.date)}?\n\nGolfers who played will get an alert on their phone.`)) return;
 
-  const c=getCourse(res.courseId), week=JSON.parse(JSON.stringify(db.week)), players={}, scores={};
+  const c=getCourse(res.courseId), week=JSON.parse(JSON.stringify(db.week)), players={}, scores={}; delete week.fixing;
   weekPlayers().forEach(p=>{ players[p.id]={name:p.name,ch:p.ch,skins:p.skins}; scores[p.id]=week.scores[p.id]||[]; });
   res.flights.forEach(f=>f.rows.forEach(r=>{ if(players[r.id]) players[r.id].flight=f.name; }));
   // Golfers' copy: par 3 carry-over amounts stay on the admin side only (a winner still sees what he won)
@@ -996,7 +1008,7 @@ function bulkAdd(){
   save(); render();
   alert(`Added ${added} golfer(s).`+(updated?` Updated ${updated} already on the roster.`:'')+(bad.length?`\n\nCould not read these lines:\n${bad.join('\n')}`:''));
 }
-function editGolfer(id,k,v){ const g=golfer(id); if(k==='name'){ if(!v.trim()) return render(); g.name=v.trim(); } else { const n=parseIndex(v); if(n==null && String(v).trim()!==''){alert('Please type a number like 12.4');return render();} g.index=n; } save(); render(); }
+function editGolfer(id,k,v){ const g=golfer(id); if(k==='name'){ if(!v.trim()) return render(); g.name=v.trim(); } else { const n=parseIndex(v); if(n==null && String(v).trim()!==''){alert('Please type a number like 12.4');return render();} g.index=n; if(db.week.flights) db.week.flightsKey=''; } save(); render(); }
 function delGolfer(id){ const g=golfer(id); if(!confirm(`Delete ${g.name} from the roster?`)) return; db.golfers=db.golfers.filter(x=>x.id!==id); delete db.week.players[id]; save(); render(); }
 
 /* ======================= HISTORY ======================= */
@@ -1021,7 +1033,7 @@ function reopenWeek(id){
   const wk=db.history.find(h=>h.id===id);
   const hasCurrent=Object.keys(db.week.players).length;
   if(!confirm(`Load ${fmtDate(wk.date)} back in to fix scores?`+(hasCurrent?'\n\nThe week you are working on now (not published) will be replaced.':'')+'\n\nWhen done, press "Publish to Golfers" again to replace it.')) return;
-  db.week=JSON.parse(JSON.stringify(wk.week)); state.scoreId=null; save(); go('scores');
+  db.week=JSON.parse(JSON.stringify(wk.week)); db.week.fixing=true; state.scoreId=null; save(); go('scores');
 }
 async function delWeek(id){
   const wk=db.history.find(h=>h.id===id);
@@ -1675,6 +1687,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261217070331"></script>
+<script src="tournament.js?v=20261217111553"></script>
 </body>
 </html>
