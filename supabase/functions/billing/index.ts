@@ -92,11 +92,12 @@ Deno.serve(async (req) => {
       });
       if (ce || !made?.user) return json({ error: ce?.message || "Could not make the login." }, 400);
       const uid = made.user.id;
-      await db.from("club_subs").upsert({
+      const { error: ue } = await db.from("club_subs").upsert({
         user_id: uid, stripe_customer: s.customer, stripe_sub: sub.id, status: sub.status,
         plan: sub.items?.data?.[0]?.price?.recurring?.interval ?? null, current_period_end: periodEnd(sub),
         updated_at: new Date().toISOString(),
       });
+      if (ue) console.error("club_subs save failed", ue.message);
       await stripe("customers/" + s.customer, { "metadata[user_id]": uid });
       const { error: le } = await db.rpc("create_league_for", { uid, league_name: name });
       if (le) return json({ error: "Your login is made, but the club could not be: " + le.message, email }, 500);
@@ -112,15 +113,24 @@ Deno.serve(async (req) => {
     const { data: row } = await db.from("club_subs").select("*").eq("user_id", user.id).maybeSingle();
 
     if (action === "status") {
-      if (!row?.stripe_customer) return json({ status: "none", owner: !!owner });
-      const subs = await stripe("subscriptions", { customer: row.stripe_customer, status: "all", limit: "20" }, "GET");
+      let customer = row?.stripe_customer;
+      if (!customer && user.email) {   // record missing: find the club's Stripe customer by its email
+        const cs = await stripe("customers", { email: user.email, limit: "10" }, "GET");
+        for (const c of cs.data || []) {
+          const ss = await stripe("subscriptions", { customer: c.id, status: "all", limit: "1" }, "GET");
+          if (ss.data?.length) { customer = c.id; break; }
+        }
+      }
+      if (!customer) return json({ status: "none", owner: !!owner });
+      const subs = await stripe("subscriptions", { customer, status: "all", limit: "20" }, "GET");
       const best = (subs.data || []).sort((a: any, b: any) => (RANK[b.status] || 0) - (RANK[a.status] || 0) || b.created - a.created)[0];
       const upd = {
-        user_id: user.id, stripe_customer: row.stripe_customer, stripe_sub: best?.id ?? null,
+        user_id: user.id, stripe_customer: customer, stripe_sub: best?.id ?? null,
         status: best?.status ?? "none", plan: best?.items?.data?.[0]?.price?.recurring?.interval ?? null,
         current_period_end: periodEnd(best), updated_at: new Date().toISOString(),
       };
-      await db.from("club_subs").upsert(upd);
+      const { error: ue } = await db.from("club_subs").upsert(upd);
+      if (ue) console.error("club_subs save failed", ue.message);
       return json({ status: upd.status, plan: upd.plan, renews: upd.current_period_end, cancelling: !!best?.cancel_at_period_end, owner: !!owner });
     }
 

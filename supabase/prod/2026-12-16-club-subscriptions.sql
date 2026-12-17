@@ -40,3 +40,7 @@ begin
   insert into public.leagues(slug, name, owner) values (s, trim(league_name), auth.uid()) returning id into new_id;
   return jsonb_build_object('id', new_id, 'slug', s, 'name', trim(league_name));
 end $$;
+
+-- (added after testing) newer projects don't give the server's service role table access automatically
+grant select, insert, update, delete on public.club_subs to service_role;
+grant select on public.app_owners to service_role;
