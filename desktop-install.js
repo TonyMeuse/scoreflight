@@ -1,6 +1,6 @@
 // "Put this app on this computer": a one-click Install card for Score Flight Admin and the Pro Shop page.
 // Chrome and Edge install with one click (the browser's own Install box). Safari and others get short steps.
-// The card hides once the app is installed, when it is opened as the installed app, or after "Not now".
+// The card shows whenever the page is opened in a browser (not inside the installed app). "Not now" hides it until the next visit.
 (function () {
   let deferred = null;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
@@ -26,7 +26,7 @@
     : 'Done! Open <b>' + name + '</b> from the icon on your desktop or the Start menu.';
   // el: the element to fill; name: the app's name; key: remembers "Not now" / installed on this computer
   window.sfInstallCard = function (el, name, key) {
-    if (!el || isApp() || isPhone() || localStorage.getItem(key)) { if (el) el.innerHTML = ''; return; }
+    if (!el || isApp() || isPhone() || sessionStorage.getItem(key)) { if (el) el.innerHTML = ''; return; }
     el.innerHTML = '<div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:2px solid var(--green);margin:0 0 4px">'
       + '<div style="flex:1;min-width:220px"><b style="font-size:1.1rem">💻 Put ' + name + ' on this computer</b><br>'
       + '<span class="muted">One click: it opens like a program from your ' + (mac ? 'Dock' : 'desktop') + ', no address to type.</span>'
@@ -34,13 +34,12 @@
       + '<button class="btn sfi-go" style="font-size:1.1rem;padding:12px 22px">Install</button>'
       + '<button class="btn ghost small sfi-no">Not now</button></div>';
     const msg = el.querySelector('.sfi-msg');
-    el.querySelector('.sfi-no').onclick = function () { localStorage.setItem(key, 'later'); el.innerHTML = ''; };
+    el.querySelector('.sfi-no').onclick = function () { sessionStorage.setItem(key, 'later'); el.innerHTML = ''; };
     el.querySelector('.sfi-go').onclick = async function () {
       if (deferred) {
         deferred.prompt();
         const r = await deferred.userChoice.catch(() => null); deferred = null;
         if (r && r.outcome === 'accepted') {
-          localStorage.setItem(key, 'installed');
           msg.innerHTML = where(name); msg.style.display = '';
           this.remove(); el.querySelector('.sfi-no').textContent = 'Close';
           return;
@@ -49,5 +48,4 @@
       msg.innerHTML = steps(name); msg.style.display = '';
     };
   };
-  window.addEventListener('appinstalled', function () { document.querySelectorAll('[data-sfi-key]').forEach(function (el) { localStorage.setItem(el.dataset.sfiKey, 'installed'); }); });
 })();
