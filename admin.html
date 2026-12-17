@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261217131612';</script>
+<script>window.APP_VERSION='20261217161135';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261217131612"></script>
-<script src="desktop-install.js?v=20261217131612"></script>
-<script src="install-steps.js?v=20261217131612"></script>
+<script src="config.js?v=20261217161135"></script>
+<script src="desktop-install.js?v=20261217161135"></script>
+<script src="install-steps.js?v=20261217161135"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -433,16 +433,14 @@ function rHome(){
     <button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="tToList()">🏆 Tournaments</button>
     ${lgName()?`<button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="goArea('league')">⛳ ${esc(lgName())}</button>`
       :`<button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="nameLeague()">⛳ Create League</button>`}
-    <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px" onclick="showProShop()">🏌️ Pro Shop</button>
     <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px" onclick="showGolferApp()">📲 Golfer App</button>
     <label class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px;margin:0;display:flex;justify-content:center;align-items:center;cursor:pointer">📋 Load Golfer List (file)<input type="file" accept=".xlsx,.csv" style="display:none" onchange="menuLoadList(this)"></label>
-    <p id="listInfo" class="muted" style="text-align:center;margin:-4px 0 0;font-size:.95rem"></p>
-    <button class="btn ghost" style="align-self:center;margin-top:4px" onclick="signOutAsk()">Sign Out</button>
-    <div id="instCard" data-sfi-key="sf.inst.admin"></div>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:6px">
+      <button class="btn ghost" onclick="showSetup()">⚙️ Setup</button>
+      <button class="btn ghost" onclick="signOutAsk()">Sign Out</button></div>
     <p id="visitInfo" class="muted" style="display:none;text-align:center;margin:0;font-size:.85rem"></p>
     <p id="billInfo" class="muted" style="display:none;text-align:center;margin:0;font-size:.85rem"></p></div>`;
-  listInfo(); visitInfo(); billInfo();
-  if(window.sfInstallCard) sfInstallCard(document.getElementById('instCard'),'Score Flight Admin','sf.inst.admin',true);
+  visitInfo(); billInfo();
 }
 // Live site, paying clubs: their plan, next renewal, and a link to Stripe's page to change the card or cancel
 function billInfo(){
@@ -495,24 +493,33 @@ async function menuLoadList(inp){
     +(missing.length?`\n\n⚠️ ${missing.length} roster golfer${missing.length===1?' was':'s were'} not in the list (kept their old handicap):\n${missing.slice(0,15).join(', ')}${missing.length>15?' …':''}`:''));
 }
 // Pro Shop: the pro shop registers golfers on its own computer. Here the admin sets its code and sends it the app.
-function showProShop(){ document.getElementById('nav').style.display='none';
+function showSetup(){ document.getElementById('nav').style.display='none';
   app().innerHTML=`<div class="card" style="max-width:600px;margin:30px auto">
-    <h2 style="margin-top:0">🏌️ Pro Shop</h2>
-    <p>The pro shop registers golfers for your tournaments on its own computer.</p>
-    <h3 style="margin:18px 0 6px">1. Pro shop code <span id="shopCodeState" class="muted" style="font-weight:600;font-size:.95rem"></span></h3>
+    <h2 style="margin-top:0">⚙️ Setup</h2>
+    <p class="muted" style="margin-top:0">Things you do once.</p>
+    <h3 style="margin:18px 0 8px">💻 Score Flight on this computer</h3>
+    <div id="setupInst"></div>
+    <h3 style="margin:26px 0 4px">🏌️ Pro shop</h3>
+    <p style="margin:0 0 6px">The pro shop signs golfers up for league nights and tournaments on its own computer, with its own code. It can't change your settings.</p>
+    <h3 style="margin:14px 0 6px;font-size:1rem">1. Pro shop code <span id="shopCodeState" class="muted" style="font-weight:600;font-size:.95rem"></span></h3>
     <p class="muted" style="margin:0 0 8px">The pro shop types it once, the first time.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       <span class="pwwrap" style="display:inline-block;width:260px;max-width:100%"><input id="shopCode" type="password" style="width:100%;padding-right:60px" autocomplete="off" placeholder="Type a code" onkeydown="if(event.key==='Enter')saveShopCode()"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span>
       <button class="btn" onclick="saveShopCode()">Save Code</button></div>
-    <h3 style="margin:22px 0 6px">2. Put the Pro Shop on the pro shop computer</h3>
-    <p style="margin:0 0 10px"><b>If you're at the pro shop computer now:</b></p>
-    <button class="btn big" style="width:100%" onclick="location.href=shopUrl()">💻 Open the Pro Shop here and install it</button>
-    <p style="margin:16px 0 10px"><b>Or send it to the pro shop by email:</b></p>
-    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" style="flex:1" onclick="emailShopLink()">✉️ Email it to the pro shop</button>
-      <button class="btn ghost" style="flex:1" onclick="copyShopLink(this)">📋 Copy link</button></div>
-    <p class="muted" style="margin-bottom:0">${LIVE?'On the pro shop computer they install the Score Flight program (the email says how), choose <b>Pro Shop</b>, paste the link and type the code. After that it opens from its icon.':'On the pro shop computer they open the link, type the code, and press <b>Install</b>. After that it\'s an icon on their computer.'}</p>
+    <h3 style="margin:22px 0 6px;font-size:1rem">2. Send it to the pro shop</h3>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="emailShopLink()">✉️ Email it to the pro shop</button>
+      <button class="btn ghost" onclick="copyShopLink(this)">📋 Copy link</button>
+      <button class="btn ghost" onclick="location.href=shopUrl()">Open it here</button></div>
+    <p class="muted" style="margin:8px 0 0">${LIVE?'The email tells them how to install Score Flight on the pro shop computer, choose <b>Pro Shop</b> and type the code.':'They open the link on the pro shop computer, type the code and press <b>Install</b>.'}</p>
     <br><button class="btn ghost" style="width:100%" onclick="goArea('home')">◀ Back to menu</button></div>`;
-  shopCodeState(); scrollTo(0,0); }
+  setupInstall(); shopCodeState(); scrollTo(0,0); }
+// Setup page, step "Score Flight on this computer": the download (live) or Install card (demo); a plain note where there is nothing to install
+function setupInstall(){ const e=document.getElementById('setupInst'); if(!e) return;
+  if(/ScoreFlightApp\//.test(navigator.userAgent)){ e.innerHTML='<p class="muted" style="margin:0">✅ This computer already has the Score Flight program.</p>'; return; }
+  try{ sessionStorage.removeItem('sf.inst.setup'); }catch(x){}
+  if(window.sfInstallCard) sfInstallCard(e,'Score Flight Admin','sf.inst.setup',LIVE?'plain':false);
+  e.querySelectorAll('.sfi-no').forEach(b=>b.remove());
+  if(!e.innerHTML.trim()) e.innerHTML='<p class="muted" style="margin:0">Open this page on the club\'s computer to install Score Flight there.</p>'; }
 function shopCodeState(){ sb.rpc('shop_has_code',{lid:league.id}).then(({data})=>{ const e=document.getElementById('shopCodeState'); if(e) e.textContent=data?'✓ set (type a new one to change it)':'(not set yet)'; }); }
 // Golfer app: the QR code sheet to post at the course, open the app, copy its link (no long web address on screen)
 function showGolferApp(){ document.getElementById('nav').style.display='none';
@@ -534,7 +541,7 @@ async function copyShopLink(b){ try{ await navigator.clipboard.writeText(shopUrl
   setTimeout(()=>{ if(b.isConnected) b.textContent='📋 Copy link'; },2500); }
 function emailShopLink(){   // opens the admin's own email program with the link and the steps, ready to send
   const body=LIVE
-    ?`Here is the Score Flight Pro Shop link for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link and press Download at the top. Install Score Flight like any program.\n2. Open Score Flight, choose Pro Shop, and paste the link above.\n3. Type the pro shop code I give you. The computer remembers it.`
+    ?`Here is the Score Flight Pro Shop link for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link and press "Get the Score Flight program" at the bottom. Install it like any program.\n2. Open Score Flight, choose Pro Shop, and paste the link above.\n3. Type the pro shop code I give you. The computer remembers it.`
     :`Here is the Score Flight Pro Shop page for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link (Google Chrome or Microsoft Edge work best).\n2. Type the pro shop code I give you. The computer remembers it.\n3. Press Install, so the Pro Shop opens from the desktop from now on.`;
   location.href='mailto:?subject='+encodeURIComponent('Score Flight Pro Shop')+'&body='+encodeURIComponent(body);
 }
@@ -1689,6 +1696,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261217131612"></script>
+<script src="tournament.js?v=20261217161135"></script>
 </body>
 </html>

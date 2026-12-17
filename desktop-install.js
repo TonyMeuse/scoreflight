@@ -36,6 +36,15 @@
     const help = win
       ? 'Open <b>Score-Flight-Windows-Setup</b> when it has downloaded. If Windows says "Windows protected your PC", click <b>More info</b> → <b>Run anyway</b>.'
       : 'Open <b>Score-Flight-Mac</b> when it has downloaded and drag <b>Score Flight</b> into <b>Applications</b>.';
+    if (small === 'plain') {   // Admin Setup page: just the button, the other system's link, and the steps after clicking
+      el.innerHTML = '<style>.sfi-line a{color:var(--green);font-weight:600}</style><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">'
+        + '<a class="btn sfi-go" style="text-decoration:none" href="' + DL + main[1] + '">⬇️ ' + main[0] + '</a>'
+        + '<span class="muted sfi-line">For ' + other[0] + ': <a href="' + DL + other[1] + '">download here</a></span></div>'
+        + '<p class="muted" style="margin:8px 0 0">Install it like any program. Then Score Flight opens from its own icon, without a web browser.</p>'
+        + '<p class="sfi-msg" style="margin:8px 0 0;display:none">' + help + '</p>';
+      el.querySelector('.sfi-go').addEventListener('click', function () { el.querySelector('.sfi-msg').style.display = ''; });
+      return;
+    }
     if (small) {   // one quiet line (Admin main menu)
       el.innerHTML = '<style>.sfi-line a{color:var(--green);font-weight:600}</style><p class="muted sfi-line" style="text-align:center;margin:0;font-size:.9rem">💻 <a href="' + DL + main[1] + '" class="sfi-go">Get the Score Flight program for this computer</a>'
         + ' <span style="opacity:.8">(' + (win ? 'Windows' : 'Mac') + ' · <a href="' + DL + other[1] + '">' + other[0] + '</a>)</span></p>'
