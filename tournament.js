@@ -234,7 +234,7 @@ function tNewRound(i){ return {date:'',course:null,draw:{mode:'none',size:4,firs
 function tDefault(name,year){ return {v:1,name,year,
   // Money (purse on): entryFee = what each golfer pays; prizeFee = gross & net prizes (whole tournament);
   // skinsTotal / par3Total = what each golfer in skins pays for the whole tournament (older ones: skinsFee per round, par3Fee per par 3). The rest is kept by the club.
-  settings:{rounds:1,mode:'both',places:3,overall:false,overallPlaces:1,overallAlsoFlight:false,hcpMethod:'index',tieFirst:'cardoff',tieRule:'cardoff',purse:false,skinsMoney:false,entryFee:0,prizeFee:0,pct:{1:[100],2:[60,40],3:[50,30,20]},
+  settings:{rounds:1,mode:'both',places:3,overall:true,overallPlaces:1,overallAlsoFlight:false,hcpMethod:'index',tieFirst:'cardoff',tieRule:'cardoff',purse:false,skinsMoney:false,entryFee:0,prizeFee:0,pct:{1:[100],2:[60,40],3:[50,30,20]},
     flightSkins:'off',skinsFee:0,par3Skins:false,par3Fee:0,gender:'mixed',maxPlayers:0,regOpen:true,divisions:'none'},
   rounds:[tNewRound(0)],players:{},together:[],flights:null,flightKeys:null,prizes:{},playoff:{},pubResults:false}; }
 function tNormalize(d){ const def=tDefault(d.name,d.year);
@@ -242,6 +242,7 @@ function tNormalize(d){ const def=tDefault(d.name,d.year);
   if(d.settings&&d.settings.flightSkins===undefined) d.settings.flightSkins=d.settings.skins?'all':'off';
   if(d.settings&&d.settings.prizeFee===undefined) d.settings.prizeFee=d.settings.entryFee||0;
   if(d.settings&&d.settings.skinsMoney===undefined) d.settings.skinsMoney=!!d.settings.purse;
+  if(d.settings&&d.settings.overall===undefined) d.settings.overall=false;   // made before overall winners: unchanged (new ones start with Yes)
   for(const k in def) if(d[k]===undefined) d[k]=def[k];
   for(const k in def.settings) if(d.settings[k]===undefined) d.settings[k]=def.settings[k];
   while(d.rounds.length<d.settings.rounds) d.rounds.push(tNewRound(d.rounds.length));
