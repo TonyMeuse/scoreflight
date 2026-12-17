@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261216205258';</script>
+<script>window.APP_VERSION='20261216205759';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261216205258"></script>
-<script src="desktop-install.js?v=20261216205258"></script>
-<script src="install-steps.js?v=20261216205258"></script>
+<script src="config.js?v=20261216205759"></script>
+<script src="desktop-install.js?v=20261216205759"></script>
+<script src="install-steps.js?v=20261216205759"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -1029,10 +1029,10 @@ function rSettings(){
       <span class="pwwrap" style="display:inline-block;width:280px;max-width:100%"><input id="shopCode" type="password" style="width:100%;padding-right:60px" autocomplete="off" placeholder="Type a new code" onkeydown="if(event.key==='Enter')saveShopCode()"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span>
       <button class="btn" onclick="saveShopCode()">Save Code</button></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)">
-      <button class="btn ghost" onclick="window.open(shopUrl(),'_blank')">Open Pro Shop Page</button>
+      <button class="btn" onclick="window.open(shopUrl(),'_blank')">💻 Install the Pro Shop app on this computer</button>
       <button class="btn ghost" onclick="copyShopLink(this)">📋 Copy link</button>
       <button class="btn ghost" onclick="emailShopLink()">✉️ Email the link to the pro shop</button></div>
-    <p class="muted" style="margin-bottom:0">On the pro shop computer, open the link: it shows an <b>Install</b> button that puts the Pro Shop on that computer's desktop.</p></div>
+    <p class="muted" style="margin-bottom:0"><b>On the pro shop computer:</b> press "Install the Pro Shop app on this computer" (or open the emailed link), then press <b>Install</b> at the top of the Pro Shop page.</p></div>
   <h2>Courses</h2>
   ${ec?courseForm(ec):`<div class="card">${db.courses.length?`<table><tr><th>Course</th><th class="num">Par</th><th class="num">Slope</th><th class="num">Rating</th><th></th></tr>
     ${db.courses.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td class="num">${coursePar(c)}</td><td class="num">${c.slope}</td><td class="num">${c.rating}</td>
@@ -1666,6 +1666,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261216205258"></script>
+<script src="tournament.js?v=20261216205759"></script>
 </body>
 </html>

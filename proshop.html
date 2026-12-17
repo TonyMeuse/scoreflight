@@ -10,10 +10,10 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261216205258';</script>
+<script>window.APP_VERSION='20261216205759';</script>
 <script src="update-check.js"></script>
-<script src="desktop-install.js?v=20261216205258"></script>
-<script src="config.js?v=20261216205258"></script>
+<script src="desktop-install.js?v=20261216205759"></script>
+<script src="config.js?v=20261216205759"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -104,10 +104,11 @@ function header(){
 }
 function showCode(msg){ S.onList=false; S.lg=false;
   S.t=null; header(); $('title').textContent='🏌️ Score Flight · Pro Shop';
-  app().innerHTML=`<div class="card" style="max-width:520px;margin:30px auto">${msg?`<div class="bad">${esc(msg)}</div>`:''}
+  app().innerHTML=`<div style="max-width:520px;margin:30px auto 0"><div id="instCard" data-sfi-key="sf.inst.shop"></div></div><div class="card" style="max-width:520px;margin:12px auto 30px">${msg?`<div class="bad">${esc(msg)}</div>`:''}
     <h2 style="margin-top:0">Pro shop code</h2><p class="muted">Type the pro shop code from the league admin. This computer remembers it.</p>
     <span class="pwwrap" style="width:100%"><input id="code" type="password" style="width:100%;padding-right:56px" autocomplete="off" onkeydown="if(event.key==='Enter')enterCode()"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br><br>
     <button class="btn big" style="width:100%" onclick="enterCode()">Open</button></div>`;
+  if(window.sfInstallCard) sfInstallCard(document.getElementById('instCard'),'Score Flight Pro Shop','sf.inst.shop');
   $('code').focus();
 }
 async function enterCode(){ const v=$('code').value.trim(); if(!v) return;
