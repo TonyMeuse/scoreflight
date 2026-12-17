@@ -18,7 +18,8 @@
   function steps(name) {
     const b = browser();
     if (b === 'safari') return 'In the menu bar at the top of the screen, click <b>File</b> → <b>Add to Dock…</b> → <b>Add</b>. "' + name + '" will be in your Dock' + (mac ? ' and Applications folder.' : '.');
-    if (b === 'chrome' || b === 'edge') return 'Click the <b>Install</b> icon at the right end of the address bar (a small screen with an arrow), then <b>Install</b>. Or click the <b>' + (b === 'edge' ? '⋯' : '⋮') + '</b> menu → <b>' + (b === 'edge' ? 'Apps' : 'Cast, save and share') + '</b> → <b>Install</b>.';
+    // Chrome/Edge only hold back their Install box when the app is already on this computer
+    if (b === 'chrome' || b === 'edge') return '✅ ' + name + ' is already installed on this computer. To open it, click <b>Open in app</b> at the right end of the address bar' + (mac ? ', or find it in <b>Launchpad</b>.' : ', or use its icon on the desktop.');
     return 'This browser can\'t install apps. Open this page in <b>Google Chrome</b> or <b>Microsoft Edge</b>, then press Install.';
   }
   const where = name => mac
