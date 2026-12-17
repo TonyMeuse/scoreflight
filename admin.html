@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261217112220';</script>
+<script>window.APP_VERSION='20261217122533';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261217112220"></script>
-<script src="desktop-install.js?v=20261217112220"></script>
-<script src="install-steps.js?v=20261217112220"></script>
+<script src="config.js?v=20261217122533"></script>
+<script src="desktop-install.js?v=20261217122533"></script>
+<script src="install-steps.js?v=20261217122533"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -510,7 +510,7 @@ function showProShop(){ document.getElementById('nav').style.display='none';
     <p style="margin:16px 0 10px"><b>Or send it to the pro shop by email:</b></p>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" style="flex:1" onclick="emailShopLink()">✉️ Email it to the pro shop</button>
       <button class="btn ghost" style="flex:1" onclick="copyShopLink(this)">📋 Copy link</button></div>
-    <p class="muted" style="margin-bottom:0">On the pro shop computer they open the link, type the code, and press <b>Install</b>. After that it's an icon on their computer.</p>
+    <p class="muted" style="margin-bottom:0">${LIVE?'On the pro shop computer they install the Score Flight program (the email says how), choose <b>Pro Shop</b>, paste the link and type the code. After that it opens from its icon.':'On the pro shop computer they open the link, type the code, and press <b>Install</b>. After that it\'s an icon on their computer.'}</p>
     <br><button class="btn ghost" style="width:100%" onclick="goArea('home')">◀ Back to menu</button></div>`;
   shopCodeState(); scrollTo(0,0); }
 function shopCodeState(){ sb.rpc('shop_has_code',{lid:league.id}).then(({data})=>{ const e=document.getElementById('shopCodeState'); if(e) e.textContent=data?'✓ set (type a new one to change it)':'(not set yet)'; }); }
@@ -533,7 +533,9 @@ function showGolferApp(){ document.getElementById('nav').style.display='none';
 async function copyShopLink(b){ try{ await navigator.clipboard.writeText(shopUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',shopUrl()); }
   setTimeout(()=>{ if(b.isConnected) b.textContent='📋 Copy link'; },2500); }
 function emailShopLink(){   // opens the admin's own email program with the link and the steps, ready to send
-  const body=`Here is the Score Flight Pro Shop page for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link (Google Chrome or Microsoft Edge work best).\n2. Type the pro shop code I give you. The computer remembers it.\n3. Press Install, so the Pro Shop opens from the desktop from now on.`;
+  const body=LIVE
+    ?`Here is the Score Flight Pro Shop link for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link and press Download at the top. Install Score Flight like any program.\n2. Open Score Flight, choose Pro Shop, and paste the link above.\n3. Type the pro shop code I give you. The computer remembers it.`
+    :`Here is the Score Flight Pro Shop page for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link (Google Chrome or Microsoft Edge work best).\n2. Type the pro shop code I give you. The computer remembers it.\n3. Press Install, so the Pro Shop opens from the desktop from now on.`;
   location.href='mailto:?subject='+encodeURIComponent('Score Flight Pro Shop')+'&body='+encodeURIComponent(body);
 }
 async function copyGolferLink(b){ try{ await navigator.clipboard.writeText(golferUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',golferUrl()); }
@@ -1687,6 +1689,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261217112220"></script>
+<script src="tournament.js?v=20261217122533"></script>
 </body>
 </html>

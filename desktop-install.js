@@ -4,7 +4,8 @@
 (function () {
   let deferred = null;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
-  const isApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const inProgram = () => /ScoreFlightApp\//.test(navigator.userAgent);   // the downloadable Score Flight program
+  const isApp = () => inProgram() || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const isPhone = () => /iPhone|iPod|Android.+Mobile/i.test(navigator.userAgent);
   const browser = () => {
     const u = navigator.userAgent;
@@ -26,8 +27,31 @@
     ? 'Done! Open <b>' + name + '</b> from your Dock or Applications folder.'
     : 'Done! Open <b>' + name + '</b> from the icon on your desktop or the Start menu.';
   // el: the element to fill; name: the app's name; key: remembers "Not now" / installed on this computer
+  // Live site: download the Score Flight program (Mac / Windows), like any software
+  const DL = 'https://github.com/TonyMeuse/scoreflightgolf/releases/latest/download/';
+  function downloadCard(el, key) {
+    const win = /Win/.test(navigator.platform || navigator.userAgent);
+    const main = win ? ['Download for Windows', 'Score-Flight-Windows-Setup.exe'] : ['Download for Mac', 'Score-Flight-Mac.dmg'];
+    const other = win ? ['Mac', 'Score-Flight-Mac.dmg'] : ['Windows', 'Score-Flight-Windows-Setup.exe'];
+    el.innerHTML = '<div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:2px solid var(--green);margin:0 0 4px">'
+      + '<div style="flex:1;min-width:220px"><b style="font-size:1.1rem">💻 Get the Score Flight program for this computer</b><br>'
+      + '<span class="muted">Install it like any program. It opens Admin or the Pro Shop with one click.</span>'
+      + '<div class="sfi-msg muted" style="margin-top:8px;display:none"></div></div>'
+      + '<a class="btn sfi-go" style="font-size:1.1rem;padding:12px 22px;text-decoration:none" href="' + DL + main[1] + '">' + main[0] + '</a>'
+      + '<button class="btn ghost small sfi-no">Not now</button>'
+      + '<div style="width:100%;font-size:.9rem" class="muted">For ' + other[0] + ': <a href="' + DL + other[1] + '">download here</a></div></div>';
+    const msg = el.querySelector('.sfi-msg');
+    el.querySelector('.sfi-no').onclick = function () { sessionStorage.setItem(key, 'later'); el.innerHTML = ''; };
+    el.querySelector('.sfi-go').addEventListener('click', function () {
+      msg.innerHTML = win
+        ? 'When it has downloaded, open <b>Score-Flight-Windows-Setup</b>. If Windows says "Windows protected your PC", click <b>More info</b> → <b>Run anyway</b>. Score Flight goes on your desktop.'
+        : 'When it has downloaded, open <b>Score-Flight-Mac</b> and drag <b>Score Flight</b> into <b>Applications</b>. Then open it from Applications or Launchpad.';
+      msg.style.display = '';
+    });
+  }
   window.sfInstallCard = function (el, name, key) {
     if (!el || isApp() || isPhone() || sessionStorage.getItem(key)) { if (el) el.innerHTML = ''; return; }
+    if ((window.LEAGUE_CONFIG || {}).live) return downloadCard(el, key);
     el.innerHTML = '<div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:2px solid var(--green);margin:0 0 4px">'
       + '<div style="flex:1;min-width:220px"><b style="font-size:1.1rem">💻 Put ' + name + ' on this computer</b><br>'
       + '<span class="muted">One click: it opens like a program from your ' + (mac ? 'Dock' : 'desktop') + ', no address to type.</span>'
