@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261216210735';</script>
+<script>window.APP_VERSION='20261216211157';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261216210735"></script>
-<script src="desktop-install.js?v=20261216210735"></script>
-<script src="install-steps.js?v=20261216210735"></script>
+<script src="config.js?v=20261216211157"></script>
+<script src="desktop-install.js?v=20261216211157"></script>
+<script src="install-steps.js?v=20261216211157"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -411,7 +411,6 @@ function render(){
   document.getElementById('app').innerHTML=fn();
   if(state.tab==='scores') focusFirstEmpty();
   if(state.tab==='directory') dirFilter();
-  if(state.tab==='settings') sb.rpc('shop_has_code',{lid:league.id}).then(({data})=>{ const e=document.getElementById('shopCodeState'); if(e) e.textContent=data?'(✓ set – type a new one to change it)':'(not set yet)'; });
   if(state.tab==='settings') sb.rpc('golfer_account_count',{lid:league.id}).then(({data})=>{ const e=document.getElementById('acctCount'); if(e&&data!=null) e.textContent=`${data} golfer${data===1?' has':'s have'} an account so far.`; });
 }
 function go(t){ state.tab=t; state.viewWeek=null; render(); window.scrollTo(0,0); }
@@ -427,6 +426,7 @@ function rHome(){
     <button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="tToList()">🏆 Tournaments</button>
     ${lgName()?`<button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="goArea('league')">⛳ ${esc(lgName())}</button>`
       :`<button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="nameLeague()">⛳ Create League</button>`}
+    <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px" onclick="showProShop()">🏌️ Pro Shop</button>
     <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px" onclick="showGolferApp()">📲 Golfer App</button>
     <label class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px;margin:0;display:flex;justify-content:center;align-items:center;cursor:pointer">📋 Load Golfer List (file)<input type="file" accept=".xlsx,.csv" style="display:none" onchange="menuLoadList(this)"></label>
     <p id="listInfo" class="muted" style="text-align:center;margin:-4px 0 0;font-size:.95rem"></p>
@@ -486,6 +486,26 @@ async function menuLoadList(inp){
     +(kept?`\n${kept} already have a score tonight, so they keep tonight's handicap`:'')
     +(missing.length?`\n\n⚠️ ${missing.length} roster golfer${missing.length===1?' was':'s were'} not in the list (kept their old handicap):\n${missing.slice(0,15).join(', ')}${missing.length>15?' …':''}`:''));
 }
+// Pro Shop: the pro shop registers golfers on its own computer. Here the admin sets its code and sends it the app.
+function showProShop(){ document.getElementById('nav').style.display='none';
+  app().innerHTML=`<div class="card" style="max-width:600px;margin:30px auto">
+    <h2 style="margin-top:0">🏌️ Pro Shop</h2>
+    <p>The pro shop registers golfers for your tournaments on its own computer.</p>
+    <h3 style="margin:18px 0 6px">1. Pro shop code <span id="shopCodeState" class="muted" style="font-weight:600;font-size:.95rem"></span></h3>
+    <p class="muted" style="margin:0 0 8px">The pro shop types it once, the first time.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <span class="pwwrap" style="display:inline-block;width:260px;max-width:100%"><input id="shopCode" type="password" style="width:100%;padding-right:60px" autocomplete="off" placeholder="Type a code" onkeydown="if(event.key==='Enter')saveShopCode()"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span>
+      <button class="btn" onclick="saveShopCode()">Save Code</button></div>
+    <h3 style="margin:22px 0 6px">2. Put the Pro Shop on the pro shop computer</h3>
+    <p style="margin:0 0 10px"><b>If you're at the pro shop computer now:</b></p>
+    <button class="btn big" style="width:100%" onclick="location.href=shopUrl()">💻 Open the Pro Shop here and install it</button>
+    <p style="margin:16px 0 10px"><b>Or send it to the pro shop by email:</b></p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" style="flex:1" onclick="emailShopLink()">✉️ Email it to the pro shop</button>
+      <button class="btn ghost" style="flex:1" onclick="copyShopLink(this)">📋 Copy link</button></div>
+    <p class="muted" style="margin-bottom:0">On the pro shop computer they open the link, type the code, and press <b>Install</b>. After that it's an icon on their computer.</p>
+    <br><button class="btn ghost" style="width:100%" onclick="goArea('home')">◀ Back to menu</button></div>`;
+  shopCodeState(); scrollTo(0,0); }
+function shopCodeState(){ sb.rpc('shop_has_code',{lid:league.id}).then(({data})=>{ const e=document.getElementById('shopCodeState'); if(e) e.textContent=data?'✓ set (type a new one to change it)':'(not set yet)'; }); }
 // Golfer app: the QR code sheet to post at the course, open the app, copy its link (no long web address on screen)
 function showGolferApp(){ document.getElementById('nav').style.display='none';
   app().innerHTML=`<div class="card" style="max-width:600px;margin:30px auto">
@@ -860,7 +880,7 @@ function shopUrl(){ return new URL('./proshop.html',location.href).href+'?l='+le
 async function saveShopCode(){ const v=document.getElementById('shopCode').value.trim();
   if(v.length<4) return alert('Please type a code of at least 4 characters.');
   const {error}=await sb.rpc('shop_set_code',{lid:league.id,code:v}); if(error){ console.error(error); return alert('Could not save the code. Please check the internet.'); }
-  alert('Pro shop code saved. Give it to the pro shop with the web address.'); render(); }
+  document.getElementById('shopCode').value=''; shopCodeState(); alert('Pro shop code saved. Give it to the pro shop.'); }
 function busy(msg){ document.getElementById('app').innerHTML=`<div class="card empty">${esc(msg)}</div>`; }
 // Saves the week to History, posts it for golfers, and alerts the golfers who played.
 async function publishWeek(){
@@ -1022,17 +1042,6 @@ function rSettings(){
   return `<h2 style="margin-top:0">⛳ League name</h2><div class="card">
     <input value="${esc(lgName())}" style="width:100%;max-width:420px" placeholder="e.g. Men's League" onchange="setLeagueName(this.value)">
     <p class="muted" style="margin-bottom:0">Shown on the main menu.</p></div>
-  <h2>🏌️ Pro shop</h2><div class="card">
-    <p class="muted" style="margin-top:0">The pro shop registers golfers for tournaments and signs them up for league nights, on their own computer. They type the pro shop code once.</p>
-    <label>Pro shop code <span id="shopCodeState" class="muted" style="font-weight:600"></span></label>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <span class="pwwrap" style="display:inline-block;width:280px;max-width:100%"><input id="shopCode" type="password" style="width:100%;padding-right:60px" autocomplete="off" placeholder="Type a new code" onkeydown="if(event.key==='Enter')saveShopCode()"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span>
-      <button class="btn" onclick="saveShopCode()">Save Code</button></div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)">
-      <button class="btn" onclick="window.open(shopUrl(),'_blank')">💻 Install the Pro Shop app on this computer</button>
-      <button class="btn ghost" onclick="copyShopLink(this)">📋 Copy link</button>
-      <button class="btn ghost" onclick="emailShopLink()">✉️ Email the link to the pro shop</button></div>
-    <p class="muted" style="margin-bottom:0"><b>On the pro shop computer:</b> press "Install the Pro Shop app on this computer" (or open the emailed link), then press <b>Install</b> at the top of the Pro Shop page.</p></div>
   <h2>Courses</h2>
   ${ec?courseForm(ec):`<div class="card">${db.courses.length?`<table><tr><th>Course</th><th class="num">Par</th><th class="num">Slope</th><th class="num">Rating</th><th></th></tr>
     ${db.courses.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td class="num">${coursePar(c)}</td><td class="num">${c.slope}</td><td class="num">${c.rating}</td>
@@ -1666,6 +1675,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261216210735"></script>
+<script src="tournament.js?v=20261216211157"></script>
 </body>
 </html>
