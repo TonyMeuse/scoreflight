@@ -12,10 +12,10 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261218160059';</script>
+<script>window.APP_VERSION='20261218161347';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261218160059"></script>
-<script src="install-steps.js?v=20261218160059"></script>
+<script src="config.js?v=20261218161347"></script>
+<script src="install-steps.js?v=20261218161347"></script>
 <style>
   :root{--green:#1f6b3a;--green-dark:#154d29;--green-light:#e4f2e8;--gold:#c99a2e;--gold-light:#fbf3df;--red:#b3261e;
         --ink:#1b1f1c;--muted:#5b665e;--line:#d6ddd8;--bg:#f4f6f3;--card:#fff}
@@ -189,6 +189,16 @@ function resumeForm(){ const f=keptForm(); if(!f) return false; skippedInstall=t
   if(f.scr==='code'){ showSignupCode(f.email); return true; }
   if(f.scr==='reset'){ showCode(f.email); return true; }
   return false; }
+
+/* ---------- tap between two digits to fix a mistake ---------- */
+// An iPhone treats a long number as one word: a tap only puts the cursor at its start or end. Here a tap puts it where the finger is.
+document.addEventListener('click',e=>{ const i=e.target; if(!i.matches||!i.matches('#gcn,#gcn2,#otp')||!i.value||!matchMedia('(pointer:coarse)').matches) return;
+  if(i.selectionStart!==i.selectionEnd) return;   // a double tap selected the number: leave it
+  const cs=getComputedStyle(i), g=document.createElement('canvas').getContext('2d'), sp=parseFloat(cs.letterSpacing)||0, v=i.value; g.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const w=n=>g.measureText(v.slice(0,n)).width+sp*n, L=parseFloat(cs.paddingLeft)+parseFloat(cs.borderLeftWidth), R=parseFloat(cs.paddingRight)+parseFloat(cs.borderRightWidth), b=i.getBoundingClientRect();
+  const free=b.width-L-R-w(v.length), x=e.clientX-b.left-L+i.scrollLeft-(cs.textAlign==='center'&&free>0?free/2:0);
+  let at=0; for(let n=1;n<=v.length;n++) if(Math.abs(w(n)-x)<Math.abs(w(at)-x)) at=n;
+  const put=()=>{ if(i.value===v&&document.activeElement===i) i.setSelectionRange(at,at); }; put(); setTimeout(put,0); setTimeout(put,60); });
 
 /* ---------- start ---------- */
 (function boot(){
