@@ -10,10 +10,10 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261218135247';</script>
+<script>window.APP_VERSION='20261218140101';</script>
 <script src="update-check.js"></script>
-<script src="desktop-install.js?v=20261218135247"></script>
-<script src="config.js?v=20261218135247"></script>
+<script src="desktop-install.js?v=20261218140101"></script>
+<script src="config.js?v=20261218140101"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -107,8 +107,8 @@ function showSignIn(msg,email){ S.onList=false; S.lg=false; S.in=false; S.dir=nu
   app().innerHTML=`<div class="card" style="max-width:520px;margin:30px auto 14px">${msg?`<div class="bad">${esc(msg)}</div>`:''}
     <h2 style="margin-top:0">Pro shop sign in</h2><p class="muted">Use the pro shop email and password from your club's admin. This computer stays signed in.</p>
     <form onsubmit="doSignIn();return false">
-    <label for="em">Email</label><input id="em" type="email" style="width:100%" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(email||'')}"><br><br>
-    <label for="pw">Password</label><span class="pwwrap" style="width:100%"><input id="pw" type="password" style="width:100%;padding-right:56px" autocomplete="current-password"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br><br>
+    <label for="em">Email</label><input id="em" type="email" style="width:100%" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(email||'')}"><br><br>
+    <label for="pw">Password</label><span class="pwwrap" style="width:100%"><input id="pw" type="password" style="width:100%;padding-right:56px" autocomplete="new-password"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br><br>
     <button id="goIn" class="btn big" style="width:100%">Sign In</button></form></div><div id="instCard" data-sfi-key="sf.inst.shop" style="max-width:520px;margin:0 auto 30px"></div>`;
   if(window.sfInstallCard) sfInstallCard(document.getElementById('instCard'),'Score Flight Pro Shop','sf.inst.shop',true);
   $(email?'pw':'em').focus();
@@ -118,6 +118,7 @@ function showSignIn(msg,email){ S.onList=false; S.lg=false; S.in=false; S.dir=nu
 async function shopAddress(email){ const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email.trim().toLowerCase())));
   return 'shop-'+[...h].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,40)+'@proshop.scoreflightgolf.com'; }
 async function doSignIn(){ const email=$('em').value.trim(), password=$('pw').value; if(!email||!password) return;
+  if(password.length<8) return showSignIn('The pro shop password has at least 8 characters. Your browser may have filled in an old one: clear the box and type it.',email);
   $('goIn').disabled=true; $('goIn').textContent='Signing in…';
   const {error}=await sb.auth.signInWithPassword({email:await shopAddress(email),password});
   if(error) return showSignIn(/invalid/i.test(error.message)?'That email or password is not right. Use the pro shop password, not the admin one. Your club\'s admin can set a new one.':error.status===429?'Too many tries. Please wait a few minutes.':'Could not sign in. Please check the internet.',email);
