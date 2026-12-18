@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261218141456';</script>
+<script>window.APP_VERSION='20261218151154';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261218141456"></script>
-<script src="desktop-install.js?v=20261218141456"></script>
-<script src="install-steps.js?v=20261218141456"></script>
+<script src="config.js?v=20261218151154"></script>
+<script src="desktop-install.js?v=20261218151154"></script>
+<script src="install-steps.js?v=20261218151154"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -507,7 +507,7 @@ function showSetup(){ document.getElementById('nav').style.display='none';
       <button class="btn ghost" onclick="copyShopLink(this)">📋 Copy link</button>
       <button class="btn ghost" onclick="location.href=shopUrl()">Open it here</button></div>
     <div id="shopMail"></div>
-    <p class="muted" style="margin:8px 0 0">${LIVE?'The email tells them how to install Score Flight on the pro shop computer, choose <b>Pro Shop</b> and sign in. You give them the password yourself.':'They open the link on the pro shop computer, sign in and press <b>Install</b>. You give them the password yourself.'}</p>
+    <p class="muted" style="margin:8px 0 0">${LIVE?'The email tells them how to install <b>Score Flight Pro Shop</b> on the pro shop computer and sign in. You give them the password yourself.':'They open the link on the pro shop computer, sign in and press <b>Install</b>. You give them the password yourself.'}</p>
     <h3 style="margin:28px 0 4px">📲 Golfer App</h3>
     <p style="margin:0 0 10px">Golfers see league results, their tournaments, tee times and their own stats on their phone. Print the QR code sheet and post it at the course: they point their phone's camera at it to get the app.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="printQR()">🖨 Print QR Code Sheet</button>
@@ -575,7 +575,7 @@ async function copyShopMail(b){ try{ await navigator.clipboard.writeText(shopMai
   setTimeout(()=>{ if(b.isConnected) b.textContent='Other: copy the message'; },5000); }
 function shopMailText(){
   return LIVE
-    ?`Here is the Score Flight Pro Shop link for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link and press Download at the bottom. Install it like any program.\n2. Open Score Flight and choose Pro Shop.\n3. Sign in with ${shopEmail?`the email ${shopEmail}`:'the pro shop email'} and the password I give you. The computer stays signed in.`
+    ?`Here is the Score Flight Pro Shop link for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link and press Download at the bottom. Install it like any program.\n2. Open Score Flight Pro Shop.\n3. Sign in with ${shopEmail?`the email ${shopEmail}`:'the pro shop email'} and the password I give you. The computer stays signed in.`
     :`Here is the Score Flight Pro Shop page for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link (Google Chrome or Microsoft Edge work best).\n2. Sign in with ${shopEmail?`the email ${shopEmail}`:'the pro shop email'} and the password I give you. The computer stays signed in.\n3. Press Install, so the Pro Shop opens from the desktop from now on.`;
 }
 async function copyGolferLink(b){ try{ await navigator.clipboard.writeText(golferUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',golferUrl()); }
@@ -1725,6 +1725,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261218141456"></script>
+<script src="tournament.js?v=20261218151154"></script>
 </body>
 </html>
