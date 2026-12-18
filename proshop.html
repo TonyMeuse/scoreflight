@@ -10,10 +10,10 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261218153803';</script>
+<script>window.APP_VERSION='20261218154812';</script>
 <script src="update-check.js"></script>
-<script src="desktop-install.js?v=20261218153803"></script>
-<script src="config.js?v=20261218153803"></script>
+<script src="desktop-install.js?v=20261218154812"></script>
+<script src="config.js?v=20261218154812"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -152,7 +152,7 @@ async function showList(quiet){
 /* ---------- men's league: sign golfers up for the next league night ---------- */
 // The night is the "League night" date on League Admin → Flights. Sign-ups go in their own table; League Admin picks them up.
 async function openLW(){ S.onList=false; S.t=null; S.lg=true; S.lq=''; S.lrq=''; S.lview='all'; S.lkeep=new Set(); S.llast=null;
-  app().innerHTML='<div class="card muted">Opening…</div>'; if(!await loadLW()) return; if(!S.dir) loadDir(); renderLW(); window.scrollTo(0,0); }
+  app().innerHTML='<div class="card muted">Opening…</div>'; if(!await loadLW()) return; loadDir(); renderLW(); window.scrollTo(0,0); }
 async function loadLW(){ let r; try{ r=await rpc('shop_league_week',{}); }catch(e){ return false; }
   if(r.error||!r.data){ app().innerHTML='<div class="card">Could not open the men\'s league. Please check the internet.<br><br><button class="btn" onclick="openLW()">Try Again</button></div>'; return false; }
   S.lw=r.data; return true; }
@@ -256,11 +256,16 @@ async function refreshLW(){ if(!S.lg) return; const a=document.activeElement; if
 
 /* ---------- one tournament ---------- */
 async function openT(id){ S.onList=false; S.lg=false; app().innerHTML='<div class="card muted">Opening…</div>'; S.q=''; S.rq=''; S.view='all'; S.keep.clear(); S.adding=false; S.last=null;
-  if(!await loadT(id)) return; if(!S.dir) loadDir(); render(); window.scrollTo(0,0); }
+  if(!await loadT(id)) return; loadDir(); render(); window.scrollTo(0,0); }
 async function loadT(id){ let r; try{ r=await rpc('shop_open',{tid:id}); }catch(e){ return false; }
   if(r.error){ app().innerHTML='<div class="card">Could not open the tournament. Please check the internet.<br><br><button class="btn" onclick="showList()">◀ Back</button></div>'; return false; }
   const t=r.data; t.players=Object.fromEntries((t.players||[]).map(x=>[x.pid,{...x.data,regAt:x.regAt,id:x.pid}])); t.settings=t.settings||{}; S.t=t; return true; }
-async function loadDir(){ try{ const r=await rpc('shop_directory',{}); S.dir=r.error?[]:(r.data||[]); }catch(e){ S.dir=[]; } if(S.t) drawResults(); }
+// The master list can be uploaded or changed in Admin at any moment, so it is fetched again: every time a tournament or league night is opened,
+// when coming back to this window, and every 2 minutes (every 15 seconds while there is none). No internet = keep the list we have and try again.
+let dirBusy=null;
+function loadDir(){ return dirBusy=dirBusy||(async()=>{ try{ const r=await rpc('shop_directory',{}); if(!r.error&&S.in){ S.dir=r.data||[]; S.dirAt=Date.now(); } }catch(e){} finally{ dirBusy=null; }
+  if(S.t) drawResults(); else if(S.lg) drawLWResults(); })(); }
+function freshDir(age){ if(!S.dir||!S.dir.length||Date.now()-S.dirAt>age) loadDir(); }
 function roster(){ const max=+S.t.settings.maxPlayers||0;
   const l=Object.values(S.t.players).sort((a,b)=>String(a.regAt||'~').localeCompare(String(b.regAt||'~'))||a.id.localeCompare(b.id)); l.forEach((p,i)=>p.waiting=max>0&&i>=max); return l; }
 const partnersOn=()=>S.t.settings.partners!==false;   // the league admin can turn "plays with" requests off in Setup
@@ -460,9 +465,9 @@ async function refresh(force){ if(!S.t) return; const id=S.t.id;
   if(document.getElementById('payPop')) return;   // never redraw behind an open popup
   render(); window.scrollTo(0,y);
   if(fid){ const q=$(fid); if(q){ q.focus(); q.setSelectionRange(pos,pos); } } }
-setInterval(()=>{ if(document.hidden||S.busy) return; if(S.t) refresh(false); else if(S.lg) refreshLW(); else if(S.onList&&S.in) showList(true); },15000);
+setInterval(()=>{ if(document.hidden||S.busy) return; if(S.t||S.lg) freshDir(120000); if(S.t) refresh(false); else if(S.lg) refreshLW(); else if(S.onList&&S.in) showList(true); },15000);
 // coming back to the window: catch up right away (new tournaments, new registrations)
-window.addEventListener('focus',()=>{ if(S.busy) return; if(S.t) refresh(false); else if(S.lg) refreshLW(); else if(S.onList&&S.in) showList(true); });
+window.addEventListener('focus',()=>{ if(S.busy) return; if(S.t||S.lg) freshDir(5000); if(S.t) refresh(false); else if(S.lg) refreshLW(); else if(S.onList&&S.in) showList(true); });
 
 
 boot();
