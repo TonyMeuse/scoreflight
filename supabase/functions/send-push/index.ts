@@ -1,5 +1,8 @@
 // Sends a phone alert to the golfers who played, when a league admin publishes results
 // or a tournament's draw / results are published.
+// Two kinds of phones: the golfer web app (web push, needs VAPID_* secrets) and the
+// Score Flight Golf iPhone app (Apple push, needs APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID secrets).
+// Either kind is skipped when its secrets are not set.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
@@ -10,6 +13,46 @@ const cors = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+const APNS_TOPIC = "com.scoreflightgolf.golfer";   // the iPhone app's bundle ID
+
+// ---- Apple push: a short signed token (ES256) made from the .p8 key, reused for 50 minutes ----
+const b64url = (b: ArrayBuffer | Uint8Array) =>
+  btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+let apnsJwt: { token: string; at: number } | null = null;
+async function apnsToken(): Promise<string | null> {
+  const p8 = Deno.env.get("APNS_KEY"), kid = Deno.env.get("APNS_KEY_ID"), iss = Deno.env.get("APNS_TEAM_ID");
+  if (!p8 || !kid || !iss) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (apnsJwt && now - apnsJwt.at < 3000) return apnsJwt.token;
+  const der = Uint8Array.from(atob(p8.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const enc = new TextEncoder();
+  const head = b64url(enc.encode(JSON.stringify({ alg: "ES256", kid })));
+  const body = b64url(enc.encode(JSON.stringify({ iss, iat: now })));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(head + "." + body));
+  apnsJwt = { token: `${head}.${body}.${b64url(sig)}`, at: now };
+  return apnsJwt.token;
+}
+// Returns "ok", "gone" (the app was removed or alerts turned off: forget this phone) or "fail"
+async function sendApple(sub: { token: string; env?: string }, title: string, body: string, link: string) {
+  const jwt = await apnsToken();
+  if (!jwt) return "fail";
+  const host = sub.env === "sandbox" ? "api.sandbox.push.apple.com" : "api.push.apple.com";
+  const r = await fetch(`https://${host}/3/device/${sub.token}`, {
+    method: "POST",
+    headers: {
+      authorization: `bearer ${jwt}`, "apns-topic": APNS_TOPIC, "apns-push-type": "alert",
+      "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + 86400),
+    },
+    body: JSON.stringify({ aps: { alert: { title, body }, sound: "default" }, url: link }),
+  });
+  if (r.ok) return "ok";
+  const why = (await r.json().catch(() => ({}))).reason ?? "";
+  if (r.status === 410 || why === "BadDeviceToken" || why === "Unregistered" || why === "DeviceTokenNotForTopic") return "gone";
+  console.error("apple push failed", r.status, why);
+  return "fail";
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -32,11 +75,8 @@ Deno.serve(async (req) => {
       if (!isOwner) return json({ error: "not allowed" }, 403);
     }
 
-    webpush.setVapidDetails(
-      Deno.env.get("VAPID_SUBJECT")!,
-      Deno.env.get("VAPID_PUBLIC_KEY")!,
-      Deno.env.get("VAPID_PRIVATE_KEY")!,
-    );
+    const vapid = Deno.env.get("VAPID_PRIVATE_KEY");
+    if (vapid) webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT")!, Deno.env.get("VAPID_PUBLIC_KEY")!, vapid);
     const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { data: subs, error } = await db.from("push_subs").select("endpoint, sub")
       .eq("league_id", leagueId).in("golfer_id", golferIds ?? []);
@@ -46,6 +86,12 @@ Deno.serve(async (req) => {
     const gone: string[] = [];
     await Promise.all((subs ?? []).map(async (s) => {
       try {
+        if (s.sub?.kind === "apns") {   // the iPhone app
+          const r = await sendApple(s.sub, title, body, link);
+          if (r === "ok") sent++; else { failed++; if (r === "gone") gone.push(s.endpoint); }
+          return;
+        }
+        if (!vapid) { failed++; return; }
         await webpush.sendNotification(s.sub, JSON.stringify({ title, body, url: link }), { TTL: 86400 });
         sent++;
       } catch (e) {
