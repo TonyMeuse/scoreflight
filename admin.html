@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261218122101';</script>
+<script>window.APP_VERSION='20261218134618';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261218122101"></script>
-<script src="desktop-install.js?v=20261218122101"></script>
-<script src="install-steps.js?v=20261218122101"></script>
+<script src="config.js?v=20261218134618"></script>
+<script src="desktop-install.js?v=20261218134618"></script>
+<script src="install-steps.js?v=20261218134618"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -525,17 +525,18 @@ function setupInstall(){ const e=document.getElementById('setupInst'); if(!e) re
   e.querySelectorAll('.sfi-no').forEach(b=>b.remove());
   if(!e.innerHTML.trim()) e.innerHTML='<p class="muted" style="margin:0">Open this page on the club\'s computer to install Score Flight there.</p>'; }
 // The pro shop's own login (email + password). Made by the "shop-login" server function; only this club's admin can.
-let shopEmail='';
+let shopEmail='', clubEmail='';
 async function loadShopLogin(){ const {data,error}=await sb.from('shop_logins').select('email').eq('league_id',league.id).maybeSingle();
   const e=document.getElementById('shopLogin'); if(!e) return;
   if(error){ console.error(error); e.innerHTML='<p class="muted" style="margin:0">Could not load the pro shop login. Please check the internet.</p>'; return; }
-  shopEmail=data?data.email:''; if(!shopEmail) return shopLoginForm();
+  shopEmail=data?data.email:''; const {data:{session}}=await sb.auth.getSession(); clubEmail=session&&session.user.email||'';   // filled in for a club with one email
+  if(!shopEmail) return shopLoginForm();
   e.innerHTML=`<p style="margin:0 0 10px">✓ <b>${esc(shopEmail)}</b></p><div style="display:flex;gap:10px;flex-wrap:wrap">
     <button class="btn ghost" onclick="shopLoginForm()">Change email or password</button><button class="btn ghost" onclick="removeShopLogin(this)">Remove</button></div>`; }
 function shopLoginForm(){ const e=document.getElementById('shopLogin'); if(!e) return;
-  e.innerHTML=`<p class="muted" style="margin:0 0 8px">${shopEmail?'Computers signed in with the old password are signed out.':'The pro shop signs in once; its computer stays signed in. Use an email that is not already used for an admin or golfer login.'}</p>
-    <label for="shopEm">Pro shop email</label><input id="shopEm" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%" value="${esc(shopEmail)}"><br><br>
-    <label for="shopPw">${shopEmail?'New password':'Password'} (at least 8 characters)</label><span class="pwwrap" style="display:block"><input id="shopPw" type="password" autocomplete="new-password" style="width:100%;padding-right:60px" onkeydown="if(event.key==='Enter')saveShopLogin(document.getElementById('shopGo'))"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br>
+  e.innerHTML=`<p class="muted" style="margin:0 0 8px">${shopEmail?'Computers signed in with the old password are signed out.':'Use your club\'s email or a different one. The password must not be your Admin password. The pro shop signs in once; its computer stays signed in.'}</p>
+    <label for="shopEm">Pro shop email</label><input id="shopEm" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%" value="${esc(shopEmail||clubEmail)}"><br><br>
+    <label for="shopPw">${shopEmail?'New pro shop password':'Pro shop password'} (at least 8 characters)</label><span class="pwwrap" style="display:block"><input id="shopPw" type="password" autocomplete="new-password" style="width:100%;padding-right:60px" onkeydown="if(event.key==='Enter')saveShopLogin(document.getElementById('shopGo'))"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button id="shopGo" class="btn" onclick="saveShopLogin(this)">Save Login</button>${shopEmail?'<button class="btn ghost" onclick="loadShopLogin()">Cancel</button>':''}</div>`; }
 async function shopLoginCall(body){ const {error}=await sb.functions.invoke('shop-login',{body:{leagueId:league.id,...body}});
   if(!error) return null; let m='Could not reach Score Flight. Please check the internet.'; try{ m=(await error.context.json()).error||m; }catch(e){} return m; }
@@ -1468,7 +1469,7 @@ async function doLogin(){
   const email=document.getElementById('em').value.trim(), password=document.getElementById('pw').value;
   busy('Signing in…');
   const {error}=await sb.auth.signInWithPassword({email,password});
-  if(error){ if(!/confirm/i.test(error.message)) return showLogin('That email or password is not right. Please try again.');
+  if(error){ if(!/confirm/i.test(error.message)) return showLogin('That email or password is not right. Please try again. (The pro shop password only works in Pro Shop.)');
     await sb.auth.resend({type:'signup',email}); return showCode(email,'',"Your email isn't confirmed yet, so we just sent you a new code."); }
   afterLogin();
 }
@@ -1505,8 +1506,6 @@ async function afterLogin(showList){
   if(!ls.length){   // no club: make sure the login still exists (a deleted account can stay "signed in" on this computer)
     const {data:u,error:ue}=await sb.auth.getUser();
     if(ue||!u||!u.user){ await sb.auth.signOut(); return showStart(); }
-    const {data:shopOf}=await sb.rpc('shop_me');   // the pro shop's login, typed on the Admin page by mistake
-    if(shopOf){ await sb.auth.signOut({scope:'local'}); return showLogin(`That is the pro shop login for ${shopOf}. Open Pro Shop instead, or sign in here with the admin login.`); }
     const signUpName=((u.user.user_metadata||{}).club_name||'').trim();   // name typed when the account was made
     if(LIVE){   // live site: a club pays first; the subscribe page asks for the club name if we don't have it
       const st=await billingStatus().catch(()=>null);
@@ -1704,6 +1703,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261218122101"></script>
+<script src="tournament.js?v=20261218134618"></script>
 </body>
 </html>

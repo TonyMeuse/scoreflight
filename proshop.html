@@ -10,10 +10,10 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261218122101';</script>
+<script>window.APP_VERSION='20261218134618';</script>
 <script src="update-check.js"></script>
-<script src="desktop-install.js?v=20261218122101"></script>
-<script src="config.js?v=20261218122101"></script>
+<script src="desktop-install.js?v=20261218134618"></script>
+<script src="config.js?v=20261218134618"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -113,10 +113,14 @@ function showSignIn(msg,email){ S.onList=false; S.lg=false; S.in=false; S.dir=nu
   if(window.sfInstallCard) sfInstallCard(document.getElementById('instCard'),'Score Flight Pro Shop','sf.inst.shop',true);
   $(email?'pw':'em').focus();
 }
+// The pro shop's login is kept under a private address made from its email (same rule in the shop-login server function),
+// so the pro shop can use the club's own email with its own password.
+async function shopAddress(email){ const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email.trim().toLowerCase())));
+  return 'shop-'+[...h].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,40)+'@proshop.scoreflightgolf.com'; }
 async function doSignIn(){ const email=$('em').value.trim(), password=$('pw').value; if(!email||!password) return;
   $('goIn').disabled=true; $('goIn').textContent='Signing in…';
-  const {error}=await sb.auth.signInWithPassword({email,password});
-  if(error) return showSignIn(/invalid/i.test(error.message)?'That email or password is not right. Your club\'s admin can set a new password.':error.status===429?'Too many tries. Please wait a few minutes.':'Could not sign in. Please check the internet.',email);
+  const {error}=await sb.auth.signInWithPassword({email:await shopAddress(email),password});
+  if(error) return showSignIn(/invalid/i.test(error.message)?'That email or password is not right. Use the pro shop password, not the admin one. Your club\'s admin can set a new one.':error.status===429?'Too many tries. Please wait a few minutes.':'Could not sign in. Please check the internet.',email);
   S.in=true; showList(); }
 async function signOut(){ if(!confirm('Sign out? The pro shop email and password will be needed to open it again.')) return; await sb.auth.signOut({scope:'local'}); showSignIn(); }
 // Every request: the database finds the club from the login. Signed out, or the login was changed or removed: back to sign-in.
