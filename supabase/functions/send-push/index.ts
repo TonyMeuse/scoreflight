@@ -1,8 +1,9 @@
 // Sends a phone alert to the golfers who played, when a league admin publishes results
 // or a tournament's draw / results are published.
 // Two kinds of phones: the golfer web app (web push, needs VAPID_* secrets) and the
-// Score Flight Golf iPhone app (Apple push, needs APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID secrets).
-// Either kind is skipped when its secrets are not set.
+// Score Flight Golf iPhone app (Apple push, needs APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID secrets) and the
+// Android app (Firebase Cloud Messaging, needs FCM_SERVICE_ACCOUNT: the Firebase service-account JSON).
+// Each kind is skipped when its secrets are not set.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
@@ -54,6 +55,51 @@ async function sendApple(sub: { token: string; env?: string }, title: string, bo
   return "fail";
 }
 
+// ---- Android (Firebase): a Google sign-in token made from the service-account key, reused for 50 minutes ----
+let fcmAuth: { token: string; at: number; project: string } | null = null;
+async function fcmToken(): Promise<{ token: string; project: string } | null> {
+  const raw = Deno.env.get("FCM_SERVICE_ACCOUNT");
+  if (!raw) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (fcmAuth && now - fcmAuth.at < 3000) return fcmAuth;
+  const sa = JSON.parse(raw);
+  const der = Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const enc = new TextEncoder();
+  const head = b64url(enc.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const body = b64url(enc.encode(JSON.stringify({
+    iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
+  })));
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(head + "." + body));
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${head}.${body}.${b64url(sig)}` }),
+  });
+  const j = await r.json();
+  if (!j.access_token) { console.error("google sign-in failed", r.status, j.error); return null; }
+  fcmAuth = { token: j.access_token, at: now, project: sa.project_id };
+  return fcmAuth;
+}
+async function sendGoogle(sub: { token: string }, title: string, body: string, link: string) {
+  const auth = await fcmToken();
+  if (!auth) return "fail";
+  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${auth.project}/messages:send`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${auth.token}`, "content-type": "application/json" },
+    body: JSON.stringify({ message: {
+      token: sub.token, notification: { title, body }, data: { url: link ?? "" },
+      android: { priority: "high", ttl: "86400s", notification: { channel_id: "alerts", sound: "default" } },
+    } }),
+  });
+  if (r.ok) return "ok";
+  const err = await r.json().catch(() => ({}));
+  const code = err?.error?.details?.find((d: { errorCode?: string }) => d.errorCode)?.errorCode ?? err?.error?.status;
+  if (r.status === 404 || code === "UNREGISTERED") return "gone";
+  console.error("google push failed", r.status, code);
+  return "fail";
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -86,8 +132,8 @@ Deno.serve(async (req) => {
     const gone: string[] = [];
     await Promise.all((subs ?? []).map(async (s) => {
       try {
-        if (s.sub?.kind === "apns") {   // the iPhone app
-          const r = await sendApple(s.sub, title, body, link);
+        if (s.sub?.kind === "apns" || s.sub?.kind === "fcm") {   // the iPhone or Android app
+          const r = s.sub.kind === "apns" ? await sendApple(s.sub, title, body, link) : await sendGoogle(s.sub, title, body, link);
           if (r === "ok") sent++; else { failed++; if (r === "gone") gone.push(s.endpoint); }
           return;
         }

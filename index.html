@@ -12,10 +12,10 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261217214014';</script>
+<script>window.APP_VERSION='20261218085437';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261217214014"></script>
-<script src="install-steps.js?v=20261217214014"></script>
+<script src="config.js?v=20261218085437"></script>
+<script src="install-steps.js?v=20261218085437"></script>
 <style>
   :root{--green:#1f6b3a;--green-dark:#154d29;--green-light:#e4f2e8;--gold:#c99a2e;--gold-light:#fbf3df;--red:#b3261e;
         --ink:#1b1f1c;--muted:#5b665e;--line:#d6ddd8;--bg:#f4f6f3;--card:#fff}
@@ -672,15 +672,16 @@ const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform===
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 // The Score Flight Golf iPhone app gives its own alerts (Apple push): the page asks the app through sfPush,
 // the app answers with window.sfNativePush({state:'on'|'off'|'blocked'|'waiting', token, kind, env})
-const nativePush=inApp&&!!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.sfPush);
+// (the Android app has the same thing as window.SFAndroidPush)
+const nativePush=inApp&&!!((window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.sfPush)||window.SFAndroidPush);
 let natInfo=null, natWait=[];
 window.sfNativePush=info=>{ natInfo=info; if(info.state!=='waiting'){ const w=natWait; natWait=[]; w.forEach(f=>f(info)); } };
-function askNative(cmd){ return new Promise(r=>{ natWait.push(r); try{ window.webkit.messageHandlers.sfPush.postMessage(cmd); }catch(e){}
+function askNative(cmd){ return new Promise(r=>{ natWait.push(r); try{ if(window.SFAndroidPush) window.SFAndroidPush.postMessage(cmd); else window.webkit.messageHandlers.sfPush.postMessage(cmd); }catch(e){}
   setTimeout(()=>{ const i=natWait.indexOf(r); if(i>=0){ natWait.splice(i,1); r(natInfo||{state:'off'}); } },cmd==='enable'?90000:4000); }); }
-const nativeSub=n=>({endpoint:'apns:'+n.token,kind:n.kind||'apns',token:n.token,env:n.env});
+const nativeSub=n=>({endpoint:(n.kind||'apns')+':'+n.token,kind:n.kind||'apns',token:n.token,env:n.env});
 async function alertState(){
   if(nativePush){ const n=await askNative('status'); if(n.state==='blocked') return 'blocked'; return n.state==='on'&&get('ml.push.off')!=='1'?'on':'off'; }
-  if(inApp) return 'app';   // the Android app: its own alerts are not built yet
+  if(inApp) return 'app';   // an older app version without its own alerts
   if(isIOS && !isStandalone()) return 'needs-home';
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!cfg.vapidPublicKey) return 'unsupported';
   if(Notification.permission==='denied') return 'blocked';
@@ -691,7 +692,7 @@ async function drawAlerts(){
   el.innerHTML={
     'on':`<p style="margin-top:0">✅ Alerts are <b>on</b>. You'll get a message when results are posted for a week you played.</p><button class="btn ghost" onclick="alertsOff()">Turn Alerts Off</button>`,
     'off':`<p style="margin-top:0">Get a message on this phone when results are posted for a week you played.</p><button class="btn" onclick="alertsOn()">🔔 Turn On Alerts</button>`,
-    'blocked':`<p style="margin:0">Alerts are blocked on this phone. To allow them, open your phone's <b>Settings → Notifications → Score Flight</b> and turn on <b>Allow Notifications</b>.</p>`,
+    'blocked':`<p style="margin:0">Alerts are blocked on this phone. To allow them, open your phone's ${isIOS?'<b>Settings → Notifications → Score Flight</b> and turn on <b>Allow Notifications</b>':'<b>Settings → Apps → Score Flight → Notifications</b> and turn them on'}.</p>`,
     'needs-home':`<p style="margin-top:0;font-size:1.1rem">To get alerts on an iPhone, the app must be on your <b>Home Screen</b> first.</p><button class="btn" onclick="showInstall()">📲 Show me how</button>`,
     'unsupported':`<p style="margin:0" class="muted">This phone or browser can't receive alerts. Try Safari on iPhone or Chrome on Android.</p>`
   }[s];
@@ -733,7 +734,7 @@ async function syncPush(){ if(pushSynced||!slug) return; pushSynced=true;
     const reg=await swReady(); if(!reg) return; const sub=await reg.pushManager.getSubscription(); if(!sub) return;
     await sb.rpc('golfer_save_push',{s:slug,sub:sub.toJSON()}); }catch(e){ console.error(e); } }
 async function alertsOff(){
-  if(nativePush){ put('ml.push.off','1'); try{ const n=await askNative('status'); if(n.token) await sb.rpc('golfer_remove_push',{s:slug,ep:'apns:'+n.token}); }catch(e){ console.error(e); }
+  if(nativePush){ put('ml.push.off','1'); try{ const n=await askNative('status'); if(n.token) await sb.rpc('golfer_remove_push',{s:slug,ep:(n.kind||'apns')+':'+n.token}); }catch(e){ console.error(e); }
     drawAlerts(); updateBell(); return; }
   try{ const reg=await swReady(), sub=await reg.pushManager.getSubscription();
     if(sub){ await sb.rpc('golfer_remove_push',{s:slug,ep:sub.endpoint}); await sub.unsubscribe(); } }catch(e){ console.error(e); }
