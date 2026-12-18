@@ -44,8 +44,8 @@ do $$ declare f regprocedure; begin
     execute format('grant execute on function %s to authenticated', f);
   end loop; end $$;
 
--- The shared code is gone
+-- The shared code no longer opens anything
 drop function if exists public.shop_find(text);
 drop function if exists public.shop_set_code(uuid, text);
 drop function if exists public.shop_has_code(uuid);
-drop table if exists public.shop_codes;
+-- (the old shop_codes table stays, locked and unused; nothing reads it any more)
