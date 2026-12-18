@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261218140101';</script>
+<script>window.APP_VERSION='20261218141032';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261218140101"></script>
-<script src="desktop-install.js?v=20261218140101"></script>
-<script src="install-steps.js?v=20261218140101"></script>
+<script src="config.js?v=20261218141032"></script>
+<script src="desktop-install.js?v=20261218141032"></script>
+<script src="install-steps.js?v=20261218141032"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -537,7 +537,7 @@ async function loadShopLogin(){ const {data,error}=await sb.from('shop_logins').
 function shopLoginForm(){ const e=document.getElementById('shopLogin'); if(!e) return;
   e.innerHTML=`<p class="muted" style="margin:0 0 8px">${shopEmail?'Computers signed in with the old password are signed out.':'Use your club\'s email or a different one. The password must not be your Admin password. The pro shop signs in once; its computer stays signed in.'}</p>
     <label for="shopEm">Pro shop email</label><input id="shopEm" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%" value="${esc(shopEmail||clubEmail)}"><br><br>
-    <label for="shopPw">${shopEmail?'New pro shop password':'Pro shop password'} (at least 8 characters)</label><span class="pwwrap" style="display:block"><input id="shopPw" type="password" autocomplete="new-password" style="width:100%;padding-right:60px" onkeydown="if(event.key==='Enter')saveShopLogin(document.getElementById('shopGo'))"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br>
+    <label for="shopPw">${shopEmail?'New pro shop password':'Pro shop password'} (at least 8 characters)</label><span class="pwwrap" style="display:block"><input id="shopPw" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%;padding-right:60px" onkeydown="if(event.key==='Enter')saveShopLogin(document.getElementById('shopGo'))"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button id="shopGo" class="btn" onclick="saveShopLogin(this)">Save Login</button>${shopEmail?'<button class="btn ghost" onclick="loadShopLogin()">Cancel</button>':''}</div>`; }
 async function shopLoginCall(body){ const {error}=await sb.functions.invoke('shop-login',{body:{leagueId:league.id,...body}});
   if(!error) return null; let m='Could not reach Score Flight. Please check the internet.'; try{ m=(await error.context.json()).error||m; }catch(e){} return m; }
@@ -546,7 +546,15 @@ async function saveShopLogin(b){ const email=document.getElementById('shopEm').v
   if(password.length<8) return alert('The password needs at least 8 characters.');
   if(b.disabled) return; b.disabled=true; b.textContent='Saving…';
   const m=await shopLoginCall({action:'set',email,password}); if(m){ b.disabled=false; b.textContent='Save Login'; return alert(m); }
-  await loadShopLogin(); alert('Pro shop login saved. Give the email and password to the pro shop.'); }
+  const bad=await testShopLogin(email,password); await loadShopLogin();
+  if(bad) return alert('The login was saved, but a test sign-in did not work. Please press "Change email or password" and save it again.');
+  const e=document.getElementById('shopLogin'); if(e) e.insertAdjacentHTML('afterbegin',`<div id="shopSaved" style="margin:0 0 14px;padding:14px 16px;border:2px solid var(--green);border-radius:12px;background:#f1f6f2;line-height:1.6"><b>✓ Saved and tested. The pro shop can sign in with:</b><br>Email: <b>${esc(email.toLowerCase())}</b><br>Password: <b style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.1em">${esc(password)}</b><br>Write it down now. It isn't shown again.</div>`); }
+// Signs in once exactly the way the Pro Shop page does (nothing is kept on this computer), so "saved" always means it works
+async function testShopLogin(email,password){ const cfg=window.LEAGUE_CONFIG, c=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{storageKey:'sf-shop-test',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  try{ const {error}=await c.auth.signInWithPassword({email:await shopAddress(email),password}); if(error) return error.message;
+    const {data,error:e2}=await c.rpc('shop_me'); await c.auth.signOut({scope:'local'}); return e2?e2.message:data?null:'no club'; }catch(e){ return String(e); } }
+async function shopAddress(email){ const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email.trim().toLowerCase())));   // same rule as proshop.html and the server function
+  return 'shop-'+[...h].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,40)+'@proshop.scoreflightgolf.com'; }
 async function removeShopLogin(b){ if(!confirm('Remove the pro shop login?\n\nThe pro shop is signed out and cannot sign in until you make a new login. Registered golfers stay.')) return;
   b.disabled=true; const m=await shopLoginCall({action:'remove'}); if(m) alert(m); loadShopLogin(); }
 async function copyShopLink(b){ try{ await navigator.clipboard.writeText(shopUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',shopUrl()); }
@@ -1717,6 +1725,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261218140101"></script>
+<script src="tournament.js?v=20261218141032"></script>
 </body>
 </html>
