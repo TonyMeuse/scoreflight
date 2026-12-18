@@ -561,7 +561,7 @@ function tSetupHTML(){
       <div><label>Year</label><input type="number" value="${d.year||''}" style="width:130px" onchange="tSetTop('year',this.value)"></div></div></div>
     <h2>Registration</h2><div class="card">
       <label>Who can play</label>${seg([['mixed','Men &amp; women'],['men','Men only'],['women','Women only']],s.gender||'mixed',"tSetS.bind(null,'gender')")}
-      <p class="muted">${(s.gender||'mixed')==='mixed'?'Women have their own flight (Ladies) with their own prizes and skins, and play together, last in the draw.':'Only '+(s.gender==='men'?'men':'women')+' can be registered.'}</p>
+      <p class="muted">${(s.gender||'mixed')==='mixed'?'Women have their own flight (Ladies) with their own prizes and skins, and play together, last in the draw (a woman who asks to play with a man goes in his group).':'Only '+(s.gender==='men'?'men':'women')+' can be registered.'}</p>
       <div class="row"><div><label>Maximum players</label><input type="number" min="0" step="1" value="${s.maxPlayers||''}" placeholder="No limit" style="width:150px" onchange="tSetMax(this.value)"></div>
         <div><label>Registration</label>${seg([['on','Open'],['off','Closed']],s.regOpen===false?'off':'on',"tSetB.bind(null,'regOpen')")}</div></div>
       <p class="muted" style="margin-bottom:0">${tRegSummary()}. Past the maximum, players go on a waiting list; when someone is removed, the first one waiting moves in. The pro shop registers players on the Pro Shop page.</p></div>
@@ -794,16 +794,18 @@ function tTogether(base){ const sets=(base||T.d.together||[]).map(x=>[...x]);
   if(tPartnersOn()) Object.entries(T.d.players).forEach(([id,p])=>{ if(p.partner&&T.d.players[p.partner]) sets.push([id,p.partner]); });
   const out=[]; sets.forEach(x=>{ let m=[...new Set(x)]; for(let i=out.length-1;i>=0;i--) if(out[i].some(y=>m.includes(y))){ m=[...new Set([...out[i],...m])]; out.splice(i,1); } if(m.length>1) out.push(m); });
   return out; }
-// The tournament draw: in a men & women tournament the women play together, last
+// The tournament draw: in a men & women tournament the women play together, last.
+// A woman who is to play with a man (asked at registration, or Keep together) goes in his group instead.
 function tDrawMake(ps,opt,together,standings){ const tg=tTogether(together);
   if(tS().gender==='mixed'&&ps.some(p=>p.female)&&ps.some(p=>!p.female)){
     const part=list=>{ const ids=new Set(list.map(p=>p.id)); return [list,tg.map(x=>x.filter(id=>ids.has(id))).filter(x=>x.length>1)]; };
-    const [m,tm]=part(ps.filter(p=>!p.female)), [w,tw]=part(ps.filter(p=>p.female));
+    const man=new Set(ps.filter(p=>!p.female).map(p=>p.id)), withMan=new Set(tg.filter(x=>x.some(id=>man.has(id))).flat()),
+      [m,tm]=part(ps.filter(p=>!p.female||withMan.has(p.id))), [w,tw]=part(ps.filter(p=>p.female&&!withMan.has(p.id)));
     return [...drawMake(m,opt,tm,standings),...drawMake(w,opt,tw,standings)]; }
   return drawMake(ps,opt,tg,standings); }
 // Round 1's draw keeps itself up to date as players register, until someone changes it by hand
 function tAutoDraw(){ const r=T.d.rounds[0]; if(!r||r.draw.mode==='none'||r.draw.auto===false) return false;
-  const ps=tPlayers(0), key=JSON.stringify([ps.map(p=>p.id+':'+p.ch+':'+(p.female?1:0)).sort(),r.draw.mode,r.draw.size,r.draw.order,r.draw.best,tTogether(),tS().gender]);
+  const ps=tPlayers(0), key=JSON.stringify(['v2',ps.map(p=>p.id+':'+p.ch+':'+(p.female?1:0)).sort(),r.draw.mode,r.draw.size,r.draw.order,r.draw.best,tTogether(),tS().gender]);
   if(r.draw.groups&&r.draw.key===key) return false;
   r.draw.groups=ps.length?tDrawMake(ps,r.draw,T.d.together,null):null; r.draw.key=key; r.draw.auto=true; tSave(); return true; }
 function tDrawHTML(){
@@ -813,7 +815,7 @@ function tDrawHTML(){
   const c=r.course, P=Object.fromEntries(ps.map(p=>[p.id,p]));
   const asked=!tPartnersOn()?[]:Object.entries(T.d.players).filter(([id,p])=>p.partner&&P[id]&&P[p.partner]&&!((T.d.players[p.partner]||{}).partner===id&&id>p.partner));   // each pair once
   let h=tRoundSeg();
-  if(ri===0&&r.draw.mode!=='none') h+=`<p class="muted">${r.draw.auto===false?'You changed this draw by hand, so new players are <b>not</b> added automatically (they show under "Not in the draw yet"). Press <b>Make the Draw Again</b> to go back to automatic.':'This draw updates itself as players register, until you change it by hand.'}${tS().gender==='mixed'?' Women play together, last.':''}</p>`;
+  if(ri===0&&r.draw.mode!=='none') h+=`<p class="muted">${r.draw.auto===false?'You changed this draw by hand, so new players are <b>not</b> added automatically (they show under "Not in the draw yet"). Press <b>Make the Draw Again</b> to go back to automatic.':'This draw updates itself as players register, until you change it by hand.'}${tS().gender==='mixed'?' Women play together, last, except those playing with a man they asked for.':''}</p>`;
   return h+drawUI({title:`${T.d.name} – Round ${ri+1}${r.date?' – '+fmtDate(r.date):''}${c?' – '+c.name:''}`,
     players:ps,draw:r.draw,together:T.d.together,asked:asked.map(([id,p])=>[id,p.partner]),standings:ri?tStandings(ri):null,canStandings:ri>0,make:tDrawMake,
     save:tSave,rerender:tRender,publish:()=>tPublish('draw')});
