@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261218152125';</script>
+<script>window.APP_VERSION='20261218153803';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261218152125"></script>
-<script src="desktop-install.js?v=20261218152125"></script>
-<script src="install-steps.js?v=20261218152125"></script>
+<script src="config.js?v=20261218153803"></script>
+<script src="desktop-install.js?v=20261218153803"></script>
+<script src="install-steps.js?v=20261218153803"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -1148,17 +1148,19 @@ function setHcpMethod(k){ db.settings.hcpMethod=k; if(db.week.flights) db.week.f
 function setOpt(k,v){ db.settings[k]=v; save(); render(); }
 function setNum(k,v){ const n=parseFloat(v); if(isNaN(n)||n<0) return alert('Please enter a number.'); db.settings[k]=n; save(); render(); }
 function setPct(i,v){ db.settings.pct[db.settings.places][i]=parseFloat(v)||0; save(); render(); }
-function editCourse(id){
-  const c=id?getCourse(id):null;
+// round = opened from a tournament's Setup for that round (−1 = every round that has no course yet)
+function editCourse(id,round=-1){
+  const c=id?getCourse(id):null; state.courseRound=round;
   state.editCourse=c?JSON.parse(JSON.stringify(c)):{id:null,name:'',slope:null,rating:null,pars:Array(18).fill(null),startCarry:{}};
   render();
+  const n=document.getElementById('courseName'); if(n){ n.scrollIntoView({block:'center'}); n.focus({preventScroll:true}); }
 }
 function courseForm(c){
   const v=x=>x==null||x===''?'':x;
   const parRow=start=>{let h='';for(let i=start;i<start+9;i++)h+=`<div>${i+1}</div>`;
     for(let i=start;i<start+9;i++)h+=`<input id="par${i}" inputmode="numeric" maxlength="1" value="${v(c.pars[i])}" oninput="parInput(this,${i})">`;return h;};
   return `<div class="card"><h3>${c.id?'Edit course':'Add a course'}</h3><div class="row">
-    <div style="flex:2;min-width:240px"><label>Course name</label><input style="width:100%" value="${esc(c.name)}" oninput="state.editCourse.name=this.value"></div>
+    <div style="flex:2;min-width:240px"><label>Course name</label><input id="courseName" style="width:100%" value="${esc(c.name)}" oninput="state.editCourse.name=this.value"></div>
     <div><label>Slope</label><input type="number" style="width:140px" value="${v(c.slope)}" oninput="state.editCourse.slope=this.value===''?null:+this.value"></div>
     <div><label>Rating</label><input type="number" step="0.1" style="width:140px" value="${v(c.rating)}" oninput="state.editCourse.rating=this.value===''?null:+this.value"></div></div>
     <br><label>Par for each hole (total <span id="parTotal">${coursePar(c)||'—'}</span>)</label><div class="pars">${parRow(0)}</div><br><div class="pars">${parRow(9)}</div>
@@ -1188,10 +1190,12 @@ function saveCourse(){
   if(!(c.slope>=55&&c.slope<=155)) return alert('Slope should be between 55 and 155.');
   if(!(c.rating>50&&c.rating<90)) return alert('Please check the course rating (e.g. 71.2).');
   c.name=c.name.trim();
+  if(db.courses.some(x=>x.id!==c.id&&x.name.trim().toLowerCase()===c.name.toLowerCase())) return alert('You already have a course with that name.');
+  const was=c.id?getCourse(c.id).name:null;
   if(c.id){ const i=db.courses.findIndex(x=>x.id===c.id); db.courses[i]=c; }
   else { c.id=uid('c'); db.courses.push(c); }
   if(!db.week.courseId) db.week.courseId=c.id;
-  state.editCourse=null; save(); render();
+  state.editCourse=null; save(); if(state.area==='tourn'&&T.d) tCourseSaved(c,was); render();
 }
 function delCourse(id){
   if(db.history.some(h=>h.courseId===id)) return alert('This course has saved weeks in History, so it cannot be deleted.');
@@ -1733,6 +1737,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261218152125"></script>
+<script src="tournament.js?v=20261218153803"></script>
 </body>
 </html>

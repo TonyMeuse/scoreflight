@@ -553,7 +553,7 @@ async function tClose(){ if(T.dirty) await tFlush(); T.id=null; T.d=null; T.mana
 
 /* ---------- 1. Setup ---------- */
 function tSetupHTML(){
-  const d=T.d, s=d.settings, courses=T.meta.courses||[];
+  const d=T.d, s=d.settings, courses=tCourses(), own=tOwnsCourses(), cur=r=>r.course?courses.find(c=>c.name===r.course.name):null;
   const seg=(opts,cur,fn)=>`<div class="seg">${opts.map(([v,l])=>`<button class="${String(cur)===String(v)?'on':''}" onclick="${fn}('${v}')">${l}</button>`).join('')}</div>`;
   const pctRow=s.pct[s.places].map((p,i)=>`<div><label>${ordinal(i+1)} place %</label><input type="number" min="0" max="100" value="${p}" style="width:120px" onchange="tSetPct(${i},this.value)"></div>`).join('');
   return `<h2 style="margin-top:0">Tournament</h2><div class="card"><div class="row">
@@ -564,13 +564,15 @@ function tSetupHTML(){
       <p class="muted">${(s.gender||'mixed')==='mixed'?'Women have their own flight (Ladies) with their own prizes and skins, and play together, last in the draw.':'Only '+(s.gender==='men'?'men':'women')+' can be registered.'}</p>
       <div class="row"><div><label>Maximum players</label><input type="number" min="0" step="1" value="${s.maxPlayers||''}" placeholder="No limit" style="width:150px" onchange="tSetMax(this.value)"></div>
         <div><label>Registration</label>${seg([['on','Open'],['off','Closed']],s.regOpen===false?'off':'on',"tSetB.bind(null,'regOpen')")}</div></div>
-      <p class="muted" style="margin-bottom:0">${tRegSummary()}. Past the maximum, players go on a waiting list; when someone is removed, the first one waiting moves in. The pro shop registers players from the pro shop page (League Settings → Pro shop registration).</p></div>
+      <p class="muted" style="margin-bottom:0">${tRegSummary()}. Past the maximum, players go on a waiting list; when someone is removed, the first one waiting moves in. The pro shop registers players on the Pro Shop page.</p></div>
     <h2>Rounds</h2><div class="card"><label>Number of rounds</label>${seg([[1,'1 round'],[2,'2 rounds'],[3,'3 rounds'],[4,'4 rounds']],s.rounds,'tSetRounds')}<br>
       ${d.rounds.slice(0,s.rounds).map((r,i)=>`<div class="row" style="margin-bottom:12px"><div style="padding-bottom:14px;font-weight:800;width:90px">Round ${i+1}</div>
         <div><label>Date</label><input type="date" value="${r.date||''}" onchange="tSetRound(${i},'date',this.value)" style="width:200px"></div>
         <div style="flex:1;min-width:240px"><label>Course</label><select style="width:100%" onchange="tSetRound(${i},'course',this.value)">
-          <option value="">— choose —</option>${courses.map((c,ci)=>`<option value="${ci}" ${r.course&&r.course.name===c.name?'selected':''}>${esc(c.name)} (par ${tPars(c)})</option>`).join('')}</select></div></div>`).join('')}
-      ${courses.length?'':'<p class="muted">No courses yet: the league admin adds courses in the league\'s Settings → Courses.</p>'}</div>
+          <option value="">— choose —</option>${courses.map((c,ci)=>`<option value="${ci}" ${r.course&&r.course.name===c.name?'selected':''}>${esc(c.name)} (par ${tPars(c)})</option>`).join('')}${own?'<option value="new">+ Add a new course…</option>':''}</select></div>
+        ${own&&cur(r)?`<div><button class="btn ghost" onclick="editCourse('${cur(r).id}',${i})">Edit Course</button></div>`:''}</div>`).join('')}
+      ${own?(state.editCourse?'':`<button class="btn big" onclick="editCourse(null)">+ Add Course</button>`):courses.length?'':'<p class="muted">No courses yet. Ask the league admin to add one.</p>'}</div>
+    ${own&&state.editCourse?courseForm(state.editCourse):''}
     <h2>Divisions</h2><div class="card">
       ${seg([['none','No divisions'],['champ','Championship · Senior · Super Senior']],s.divisions||'none','tSetDivisions')}
       <p class="muted" style="margin-bottom:0">${tDivsOn()?'Each golfer picks 1 or 2 divisions when registering (the pro shop asks). Each division has its own flights by handicap, prizes and results. A golfer in 2 divisions plays the same rounds and can win in both; his prize money and flight skins are counted in his first division.'+(s.gender==='mixed'?' Women have their own Ladies divisions.':''):'All golfers play together, in flights by handicap.'}</p></div>
@@ -633,7 +635,14 @@ function tSetRounds(n){ n=+n; const s=T.d.settings;
   if(n<s.rounds && T.d.rounds.slice(n,s.rounds).some(r=>Object.keys(r.scores).length) && !confirm('Rounds with scores will be removed. Continue?')) return;
   s.rounds=n; while(T.d.rounds.length<n) T.d.rounds.push(tNewRound(T.d.rounds.length)); T.d.rounds=T.d.rounds.slice(0,Math.max(n,1));
   if(T.round>=n) T.round=n-1; tSave(); tRender(); }
-function tSetRound(i,k,v){ const r=T.d.rounds[i]; if(k==='course'){ const c=(T.meta.courses||[])[+v]; r.course=c?JSON.parse(JSON.stringify(c)):null; } else r[k]=v; tSave(); tRender(); }
+// Courses: one list for the club, shared by the league and every tournament. The club's admin can add to it here; someone with only an access code cannot.
+const tOwnsCourses=()=>!!(T.meta&&T.meta.owner&&!T.manager&&db);
+const tCourses=()=>tOwnsCourses()?db.courses:T.meta.courses||[];
+const tCourseCopy=c=>c?JSON.parse(JSON.stringify({name:c.name,pars:c.pars,slope:c.slope,rating:c.rating})):null;   // a round keeps its own copy
+// after Save Course: a new course goes in the round that asked for it (or every round without one); an edited course is updated in this tournament's rounds
+function tCourseSaved(c,was){ const n=T.d.settings.rounds, at=state.courseRound;
+  T.d.rounds.forEach((r,i)=>{ if(was!=null?(r.course&&r.course.name===was):i<n&&(at>=0?i===at:!r.course)) r.course=tCourseCopy(c); }); tSave(); }
+function tSetRound(i,k,v){ const r=T.d.rounds[i]; if(k==='course'&&v==='new') return editCourse(null,i); if(k==='course') r.course=v===''?null:tCourseCopy(tCourses()[+v]); else r[k]=v; tSave(); tRender(); }
 const tPartnersOn=()=>T.d.settings.partners!==false;   // golfers may ask to play with someone (default: yes)
 function tSetPartners(v){ T.d.settings.partners=v==='yes'; tSave(); tAutoDraw(); tRender(); }
 // Skins money is entered as a TOTAL per golfer for the whole tournament (split evenly over the rounds / par 3s).
