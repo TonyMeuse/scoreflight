@@ -36,19 +36,17 @@
     const help = win
       ? 'Open <b>Score-Flight-Windows-Setup</b> when it has downloaded. If Windows says "Windows protected your PC", click <b>More info</b> → <b>Run anyway</b>.'
       : 'Open <b>Score-Flight-Mac</b> when it has downloaded and drag <b>Score Flight</b> into <b>Applications</b>.';
-    if (small === 'plain') {   // Admin Setup page: just the button, the other system's link, and the steps after clicking
-      el.innerHTML = '<style>.sfi-line a{color:var(--green);font-weight:600}</style><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">'
-        + '<a class="btn sfi-go" style="text-decoration:none" href="' + DL + main[1] + '">⬇️ ' + main[0] + '</a>'
-        + '<span class="muted sfi-line">For ' + other[0] + ': <a href="' + DL + other[1] + '">download here</a></span></div>'
-        + '<p class="muted" style="margin:8px 0 0">Install it like any program. Then Score Flight opens from its own icon, without a web browser.</p>'
-        + '<p class="sfi-msg" style="margin:8px 0 0;display:none">' + help + '</p>';
-      el.querySelector('.sfi-go').addEventListener('click', function () { el.querySelector('.sfi-msg').style.display = ''; });
-      return;
-    }
-    if (small) {   // one quiet line (Admin main menu)
-      el.innerHTML = '<style>.sfi-line a{color:var(--green);font-weight:600}</style><p class="muted sfi-line" style="text-align:center;margin:0;font-size:.9rem">💻 <a href="' + DL + main[1] + '" class="sfi-go">Get the Score Flight program for this computer</a>'
-        + ' <span style="opacity:.8">(' + (win ? 'Windows' : 'Mac') + ' · <a href="' + DL + other[1] + '">' + other[0] + '</a>)</span></p>'
-        + '<p class="muted sfi-msg" style="text-align:center;margin:4px 0 0;font-size:.85rem;display:none">' + help + '</p>';
+    if (small) {   // Admin Setup ('plain') and the Pro Shop pages: app icon, what it is, Download button
+      const down = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
+      el.innerHTML = '<style>.sfi-box{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #dfe5e0;border-radius:16px;padding:14px 16px;box-shadow:0 1px 3px rgba(20,50,30,.06)}'
+        + '.sfi-box img{width:52px;height:52px;border-radius:12px;flex:none}.sfi-tx{flex:1;min-width:0;line-height:1.3}.sfi-tx b{display:block;font-size:1.05rem}.sfi-tx span{font-size:.9rem;color:#66736a}'
+        + '.sfi-dl{display:inline-flex;align-items:center;gap:8px;flex:none;background:#e8f1eb;color:var(--green);font-weight:700;text-decoration:none;border-radius:999px;padding:11px 18px;transition:background .15s}.sfi-dl:hover{background:#d8e8dd}'
+        + '.sfi-alt{display:block;text-align:center;margin:10px 0 0;font-size:.9rem;color:#66736a;text-decoration:none}.sfi-alt:hover{color:var(--green)}'
+        + '@media(max-width:460px){.sfi-box{flex-wrap:wrap}.sfi-dl{width:100%;justify-content:center}}</style>'
+        + '<div class="sfi-box"><img src="program-icon.png" alt=""><div class="sfi-tx"><b>Score Flight for ' + (win ? 'Windows' : 'Mac') + '</b><span>Install it like any program</span></div>'
+        + '<a class="sfi-dl sfi-go" href="' + DL + main[1] + '" aria-label="' + main[0] + '">' + down + 'Download</a></div>'
+        + '<p class="muted sfi-msg" style="margin:10px 4px 0;font-size:.9rem;display:none">' + help + '</p>'
+        + '<a class="sfi-alt" href="' + DL + other[1] + '">Using a ' + (win ? 'Mac' : 'Windows computer') + '? Get that version ›</a>';
       el.querySelector('.sfi-go').addEventListener('click', function () { el.querySelector('.sfi-msg').style.display = ''; });
       return;
     }
