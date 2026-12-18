@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261217203143';</script>
+<script>window.APP_VERSION='20261217210817';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261217203143"></script>
-<script src="desktop-install.js?v=20261217203143"></script>
-<script src="install-steps.js?v=20261217203143"></script>
+<script src="config.js?v=20261217210817"></script>
+<script src="desktop-install.js?v=20261217210817"></script>
+<script src="install-steps.js?v=20261217210817"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -433,7 +433,6 @@ function rHome(){
     <button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="tToList()">🏆 Tournaments</button>
     ${lgName()?`<button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="goArea('league')">⛳ ${esc(lgName())}</button>`
       :`<button class="btn big" style="width:100%;font-size:1.5rem;padding:22px" onclick="nameLeague()">⛳ Create League</button>`}
-    <button class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px" onclick="showGolferApp()">📲 Golfer App</button>
     <label class="btn big ghost" style="width:100%;font-size:1.2rem;padding:14px;margin:0;display:flex;justify-content:center;align-items:center;cursor:pointer">📋 Load Golfer List (file)<input type="file" accept=".xlsx,.csv" style="display:none" onchange="menuLoadList(this)"></label>
     <div style="display:flex;gap:10px;justify-content:center;margin-top:6px">
       <button class="btn ghost" onclick="showSetup()">⚙️ Setup</button>
@@ -511,8 +510,16 @@ function showSetup(){ document.getElementById('nav').style.display='none';
       <button class="btn ghost" onclick="copyShopLink(this)">📋 Copy link</button>
       <button class="btn ghost" onclick="location.href=shopUrl()">Open it here</button></div>
     <p class="muted" style="margin:8px 0 0">${LIVE?'The email tells them how to install Score Flight on the pro shop computer, choose <b>Pro Shop</b> and type the code.':'They open the link on the pro shop computer, type the code and press <b>Install</b>.'}</p>
+    <h3 style="margin:28px 0 4px">📲 Golfer App</h3>
+    <p style="margin:0 0 10px">Golfers see league results, their tournaments, tee times and their own stats on their phone. Print the QR code sheet and post it at the course: they point their phone's camera at it to get the app.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="printQR()">🖨 Print QR Code Sheet</button>
+      <button class="btn ghost" onclick="copyGolferLink(this)">📋 Copy link</button>
+      <button class="btn ghost" onclick="window.open(golferUrl(),'_blank')">Open it</button></div>
+    <p class="muted" style="margin:8px 0 0">Each golfer signs up once in the app with their email and Golf Canada # (both must match your golfer list). <b id="acctCount"></b></p>
     <br><button class="btn ghost" style="width:100%" onclick="goArea('home')">◀ Back to menu</button></div>`;
-  setupInstall(); shopCodeState(); scrollTo(0,0); }
+  setupInstall(); shopCodeState();
+  sb.rpc('golfer_account_count',{lid:league.id}).then(({data})=>{ const e=document.getElementById('acctCount'); if(e&&data!=null) e.textContent=`${data} golfer${data===1?' has':'s have'} an account so far.`; });
+  scrollTo(0,0); }
 // Setup page, step "Score Flight on this computer": the download (live) or Install card (demo); a plain note where there is nothing to install
 function setupInstall(){ const e=document.getElementById('setupInst'); if(!e) return;
   if(/ScoreFlightApp\//.test(navigator.userAgent)){ e.innerHTML='<p class="muted" style="margin:0">✅ This computer already has the Score Flight program.</p>'; return; }
@@ -521,22 +528,6 @@ function setupInstall(){ const e=document.getElementById('setupInst'); if(!e) re
   e.querySelectorAll('.sfi-no').forEach(b=>b.remove());
   if(!e.innerHTML.trim()) e.innerHTML='<p class="muted" style="margin:0">Open this page on the club\'s computer to install Score Flight there.</p>'; }
 function shopCodeState(){ sb.rpc('shop_has_code',{lid:league.id}).then(({data})=>{ const e=document.getElementById('shopCodeState'); if(e) e.textContent=data?'✓ set (type a new one to change it)':'(not set yet)'; }); }
-// Golfer app: the QR code sheet to post at the course, open the app, copy its link (no long web address on screen)
-function showGolferApp(){ document.getElementById('nav').style.display='none';
-  app().innerHTML=`<div class="card" style="max-width:600px;margin:30px auto">
-    <h2 style="margin-top:0">📲 Golfer App</h2>
-    <p>Golfers use the app on their phone to see league results, their tournaments and tee times, and their own stats.</p>
-    <p class="muted">Print the QR code sheet and post it at the course: golfers point their phone's camera at it to get the app.</p>
-    <button class="btn big" style="width:100%;margin-bottom:10px" onclick="printQR()">🖨 Print QR Code Sheet</button>
-    <div style="display:flex;gap:10px;margin-bottom:10px">
-      <button class="btn ghost" style="flex:1" onclick="window.open(golferUrl(),'_blank')">Open Golfer App</button>
-      <button class="btn ghost" style="flex:1" onclick="copyGolferLink(this)">📋 Copy link</button></div>
-    <h3 style="margin-top:20px">Golfer accounts</h3>
-    <p class="muted" style="margin:0">Each golfer signs up once on the app with <b>his email and Golf Canada #</b> (both must match the Course Directory) and makes his own password.
-      Everyone signed in sees the results; only he sees his own scorecards and stats. <b id="acctCount"></b></p>
-    <br><button class="btn ghost" style="width:100%" onclick="goArea('home')">◀ Back to menu</button></div>`;
-  sb.rpc('golfer_account_count',{lid:league.id}).then(({data})=>{ const e=document.getElementById('acctCount'); if(e&&data!=null) e.textContent=`${data} golfer${data===1?' has':'s have'} an account so far.`; });
-  scrollTo(0,0); }
 async function copyShopLink(b){ try{ await navigator.clipboard.writeText(shopUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',shopUrl()); }
   setTimeout(()=>{ if(b.isConnected) b.textContent='📋 Copy link'; },2500); }
 function emailShopLink(){   // opens the admin's own email program with the link and the steps, ready to send
@@ -1696,6 +1687,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261217203143"></script>
+<script src="tournament.js?v=20261217210817"></script>
 </body>
 </html>
