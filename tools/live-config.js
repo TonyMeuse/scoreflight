@@ -94,7 +94,7 @@ window.LEAGUE_CONFIG = {
       e.preventDefault();
       crypto.subtle.digest('SHA-256', new TextEncoder().encode(i.value.trim())).then(function(b){
         var h = Array.from(new Uint8Array(b)).map(function(x){ return x.toString(16).padStart(2,'0'); }).join('');
-        if (h === HASH) { localStorage.setItem(KEY, HASH); location.replace(location.origin + '/'); }   // the code opens the public main page
+        if (h === HASH) { localStorage.setItem(KEY, HASH); location.reload(); }   // the code opens the page that was asked for (e.g. a pro shop link)
         else { msg.textContent = 'Wrong code'; i.value = ''; i.focus(); }
       });
     };
