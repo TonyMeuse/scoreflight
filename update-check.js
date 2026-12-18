@@ -6,8 +6,8 @@
       if (!v || v === window.APP_VERSION) return;
       let tried = null; try { tried = sessionStorage.getItem('ml.reloadedFor'); } catch (e) {}
       if (tried === v) return;                       // already tried once for this version: don't loop
+      if (window.isBusySaving && window.isBusySaving()) return;   // never reload with unsaved work (tries again next time)
       try { sessionStorage.setItem('ml.reloadedFor', v); } catch (e) {}
-      if (window.isBusySaving && window.isBusySaving()) return;   // never reload with unsaved work
       location.reload();
     }).catch(() => {});
   }

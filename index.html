@@ -12,10 +12,10 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261218155217';</script>
+<script>window.APP_VERSION='20261218160059';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261218155217"></script>
-<script src="install-steps.js?v=20261218155217"></script>
+<script src="config.js?v=20261218160059"></script>
+<script src="install-steps.js?v=20261218160059"></script>
 <style>
   :root{--green:#1f6b3a;--green-dark:#154d29;--green-light:#e4f2e8;--gold:#c99a2e;--gold-light:#fbf3df;--red:#b3261e;
         --ink:#1b1f1c;--muted:#5b665e;--line:#d6ddd8;--bg:#f4f6f3;--card:#fff}
@@ -174,7 +174,21 @@ function installDone(){
 async function doInstall(){ if(!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt=null; drawInstallBox(); }
 function skipInstall(){ skippedInstall=true; document.querySelector('header').style.display=''; startLeague(); }
 async function startLeague(){ if(!slug) return startHome(); if(wantInstallScreen()) return showInstall();
-  const {data:{session}}=await sb.auth.getSession(); if(session) refresh(); else showSignIn(); }
+  const {data:{session}}=await sb.auth.getSession(); if(session) refresh(); else if(!resumeForm()) showSignIn(); }
+
+/* ---------- leaving the app in the middle of signing up (to look up a Golf Canada #, or the emailed code) ---------- */
+// While one of these boxes is on screen the app must not refresh itself: that would throw away what the golfer typed.
+const typing=()=>!!document.querySelector('#em,#gcn,#gcn2,#otp,#pw1');
+window.isBusySaving=typing;   // a new version of the app waits too (update-check.js)
+// The phone may also close the app completely, so the screen, email and number (never the passwords) are kept on this phone for an hour.
+const FORM_KEY='ml.form';
+const keepForm=f=>put(FORM_KEY,f&&JSON.stringify({...f,at:Date.now()}));
+function keptForm(){ try{ const f=JSON.parse(get(FORM_KEY)||'null'); return f&&Date.now()-f.at<3600000?f:null; }catch(e){ return null; } }
+function resumeForm(){ const f=keptForm(); if(!f) return false; skippedInstall=true;
+  if(f.scr==='signup'&&(f.email||f.gcn)){ showSignUp('',true); return true; }
+  if(f.scr==='code'){ showSignupCode(f.email); return true; }
+  if(f.scr==='reset'){ showCode(f.email); return true; }
+  return false; }
 
 /* ---------- start ---------- */
 (function boot(){
@@ -190,8 +204,8 @@ async function startLeague(){ if(!slug) return startHome(); if(wantInstallScreen
       if(session) showNewPassword(); else showSignIn('That link has expired or was already used. Tap "Forgot your password?" below to get a new one.'); },2500);
     return; }
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});   // always pick up the newest alert helper
-  navigator.serviceWorker && navigator.serviceWorker.addEventListener('message',e=>{ const u=e.data&&e.data.open; if(u){ const q=new URL(u,location.href).searchParams; if(q.get('t')){ openTourn=q.get('t'); openWhat=q.get('v'); } } refresh(); });
-  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&(data||slug)){ refresh(); watchOpenNote(); } });
+  navigator.serviceWorker && navigator.serviceWorker.addEventListener('message',e=>{ const u=e.data&&e.data.open; if(u){ const q=new URL(u,location.href).searchParams; if(q.get('t')){ openTourn=q.get('t'); openWhat=q.get('v'); } } if(!typing()) refresh(); });
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&(data||slug)&&!typing()){ refresh(); watchOpenNote(); } });
   watchOpenNote();
   if(!slug) return startHome();
   useLeague(slug);
@@ -200,7 +214,7 @@ async function startLeague(){ if(!slug) return startHome(); if(wantInstallScreen
 
 // No league link: sign in first, then the app finds the golfer's league from his login
 async function startHome(){ if(!(window.LEAGUE_CONFIG||{}).live && wantInstallScreen()) return showInstall();   // live site: no club link = a club visiting, so no golfer-app install screen
-  const {data:{session}}=await sb.auth.getSession(); if(session) goHome(); else showChooser(); }
+  const {data:{session}}=await sb.auth.getSession(); if(session) goHome(); else if(!resumeForm()) showChooser(); }
 // Live site main page (what a club sees at the web address): welcome, demo video, what's included, Sign up / Sign in.
 // Golfers never need this page: they get the app from their club's tournament or league link.
 const LP_CARDS=[
@@ -286,7 +300,7 @@ function pickLeague(s){ data=null; useLeague(s); startLeague(); }
 async function takeOpenNote(){ try{ if(!('caches' in window)) return false; const c=await caches.open('ml-open'), r=await c.match('/__open'); if(!r) return false;
   await c.delete('/__open'); const q=new URL(await r.text(),location.href).searchParams; if(q.get('t')){ openTourn=q.get('t'); openWhat=q.get('v'); return true; } }catch(e){} return false; }
 // On iPhone the app comes to the front BEFORE the tapped alert has written its note, so keep looking for a few seconds
-function watchOpenNote(){ [400,1000,2000,3500,6000].forEach(ms=>setTimeout(async()=>{ if(await takeOpenNote()) refresh(); },ms)); }
+function watchOpenNote(){ [400,1000,2000,3500,6000].forEach(ms=>setTimeout(async()=>{ if(!typing()&&await takeOpenNote()) refresh(); },ms)); }
 async function refresh(){ if(!slug) return goHome();
   await takeOpenNote();
   const {data:d,error}=await sb.rpc('golfer_data',{s:slug});
@@ -296,7 +310,7 @@ async function refresh(){ if(!slug) return goHome();
     if(!data){ $('app').innerHTML='<div class="card center">Can\'t load results. Please check your internet.<br><br><button class="btn" onclick="refresh()">Try Again</button></div>'; }
     return;
   }
-  data=d; me=d.me.id||'none'; myGcn=d.me.gcn; d.myRegs=d.myRegs||[];
+  keepForm(null); data=d; me=d.me.id||'none'; myGcn=d.me.gcn; d.myRegs=d.myRegs||[];
   // open on Tournaments when the golfer is registered in one that hasn't finished
   // Something was just posted for one of my tournaments (in the last 30 minutes) and I haven't seen it yet: open it.
   // This works even when the tapped alert doesn't tell the app where to go (iPhone).
@@ -328,7 +342,7 @@ async function claimAccount(){
 
 /* ---------- sign in / create account / forgot password ---------- */
 const pwBox=(id,ph,extra='')=>`<div style="position:relative"><input id="${id}" type="password" placeholder="${ph}" style="padding-right:60px" ${extra}><button type="button" onclick="const i=$('${id}');i.type=i.type==='password'?'text':'password'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:1.4rem">👁</button></div>`;
-async function showSignIn(msg,ok){
+async function showSignIn(msg,ok){ keepForm(null);
   $('tabs').style.display='none'; $('hdrBtn').innerHTML=getAppBtn();
   $('title').textContent='⛳ Score Flight';   // no league name before signing in: the login decides
   $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Welcome!</h2>
@@ -351,7 +365,7 @@ async function doSignIn(){
 }
 // Sign-up: the confirmation email has a 6-digit code the golfer types here (no link to tap)
 function showSignupCode(email,err,note){
-  $('tabs').style.display='none'; window._suEmail=email;
+  $('tabs').style.display='none'; window._suEmail=email; keepForm({scr:'code',email});
   $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">📧 Check your email</h2>
     <p class="muted" style="margin-top:0">${note?esc(note)+' ':''}We emailed a <b>6-digit code</b> to <b>${esc(email)}</b>. Open the email, then come back here and type the code.</p>
     ${err?`<div class="err">${err}</div>`:''}
@@ -368,17 +382,20 @@ async function doSignupCode(){ const email=window._suEmail, token=($('otp').valu
   refresh(); }
 async function resendSignupCode(){ const email=window._suEmail; const {error}=await sb.auth.resend({type:'signup',email});
   showSignupCode(email,error&&/seconds|rate/i.test(error.message)?'Please wait a minute before asking for another code.':'',error?'':'We sent a new code.'); }
-function showSignUp(msg){
-  $('tabs').style.display='none';
+function showSignUp(msg,back){
+  const f=keptForm()||{}, k=f.scr==='signup'?f:{}, pw=$('pw2')?[$('pw1').value,$('pw2').value]:['',''];   // keep what was typed when a message is shown
+  $('tabs').style.display='none'; $('title').textContent='⛳ Score Flight';
   $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Create your account</h2>
     <p class="muted" style="margin-top:0">Use the <b>email</b> and <b>Golf Canada #</b> the pro shop has for you. Only you will see your own scorecards and stats.</p>
-    ${msg?`<div class="err">${msg}</div>`:''}
+    ${msg?`<div class="err">${msg}</div>`:back?'<p style="background:var(--green-light);border-radius:12px;padding:12px;font-weight:600">Welcome back! Just finish below. For your safety, passwords are not kept.</p>':''}
     <label class="muted">Email</label><input id="em" type="email" autocomplete="username" autocapitalize="off"><br><br>
     <label class="muted">Golf Canada #</label><input id="gcn" inputmode="numeric" autocomplete="off"><br><br>
     <label class="muted">Choose a password (at least 8 characters)</label>${pwBox('pw1','','autocomplete="new-password"')}<br>
     <label class="muted">Type the password again</label>${pwBox('pw2','','autocomplete="new-password"')}<br>
     <button class="btn" onclick="doSignUp()">Create My Account</button></div>
     <button class="btn ghost" onclick="showSignIn()">◀ Back to sign in</button>`;
+  $('em').value=k.email||''; $('gcn').value=k.gcn||''; $('pw1').value=pw[0]; $('pw2').value=pw[1];
+  const keep=()=>keepForm({scr:'signup',email:$('em').value,gcn:$('gcn').value}); $('em').oninput=$('gcn').oninput=$('em').onchange=$('gcn').onchange=keep;
 }
 async function doSignUp(){
   const email=$('em').value.trim(), gcn=$('gcn').value.replace(/\D/g,''), p1=$('pw1').value, p2=$('pw2').value;
@@ -422,7 +439,7 @@ function showCode(email,msg){
     <button class="btn" onclick="doCode()">Continue</button></div>
     <button class="btn ghost" onclick="doForgotAgain()">Send me a new code</button>
     <button class="btn ghost" onclick="showSignIn()">◀ Back to sign in</button>`;
-  window._resetEmail=email; setTimeout(()=>{ const i=$('otp'); if(i) i.focus(); },50);
+  window._resetEmail=email; keepForm({scr:'reset',email}); setTimeout(()=>{ const i=$('otp'); if(i) i.focus(); },50);
 }
 async function doCode(){ const email=window._resetEmail, token=($('otp').value||'').replace(/\D/g,''); if(token.length<6) return showCode(email,'Please type the whole code.');
   const {error}=await sb.auth.verifyOtp({email,token,type:'recovery'});
@@ -431,7 +448,7 @@ async function doCode(){ const email=window._resetEmail, token=($('otp').value||
 async function doForgotAgain(){ const email=window._resetEmail; const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:appUrl()});
   showCode(email,error&&/seconds|rate/i.test(error.message)?'Please wait a minute before asking for another code.':''); }
 var pwShown=false;
-function showNewPassword(msg){ pwShown=true; const hd=document.querySelector('header'); if(hd) hd.style.display='';
+function showNewPassword(msg){ pwShown=true; keepForm(null); const hd=document.querySelector('header'); if(hd) hd.style.display='';
   $('tabs').style.display='none';
   $('app').innerHTML=`<div class="card" style="margin-top:20px"><h2 style="margin-top:0">Choose a new password</h2>${msg?`<div class="err">${msg}</div>`:''}
     <label class="muted">New password (at least 8 characters)</label>${pwBox('pw1','','autocomplete="new-password"')}<br>
