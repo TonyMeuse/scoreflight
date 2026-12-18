@@ -10,10 +10,10 @@
 <meta name="apple-mobile-web-app-title" content="Pro Shop">
 <meta name="application-name" content="Pro Shop">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261218085437';</script>
+<script>window.APP_VERSION='20261218122101';</script>
 <script src="update-check.js"></script>
-<script src="desktop-install.js?v=20261218085437"></script>
-<script src="config.js?v=20261218085437"></script>
+<script src="desktop-install.js?v=20261218122101"></script>
+<script src="config.js?v=20261218122101"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -73,7 +73,8 @@
 <div id="print"></div>
 <script>
 /* The pro shop's page: register golfers for tournaments. Golfers registered here show up right away in the
-   league program, which makes the flights and the draw. One pro shop code opens every tournament. */
+   league program, which makes the flights and the draw. The pro shop signs in with its own
+   email and password (made by the club's admin in Setup); the database finds the club from that login. */
 const $=id=>document.getElementById(id), app=()=>$('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function parseIndex(v){ v=String(v??'').trim(); if(v==='') return null; const plus=v.startsWith('+'); const n=parseFloat(v.replace('+','').replace(',','.')); if(isNaN(n)) return null; return plus?-n:n; }
@@ -84,40 +85,43 @@ function tTime(hhmm,add){ const [h,m]=String(hhmm||'08:00').split(':').map(Numbe
 function togglePw(b){ const i=b.previousElementSibling; i.type=i.type==='password'?'text':'password'; }
 
 const cfg=window.LEAGUE_CONFIG||{};
-const S={ slug:null, code:null, league:'', list:null, t:null, dir:null, q:'', rq:'', view:'all', keep:new Set(), adding:false, last:null, busy:0 };
+const S={ in:false, league:'', list:null, t:null, dir:null, q:'', rq:'', view:'all', keep:new Set(), adding:false, last:null, busy:0 };
 let sb=null;
 const store={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
 window.isBusySaving=()=>S.busy>0;
 
-function boot(){
+async function boot(){
   if(!window.supabase||!cfg.supabaseUrl){ app().innerHTML='<div class="card">Could not connect. Please check the internet and reload.</div>'; return; }
-  sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{persistSession:false}});
-  S.slug=new URLSearchParams(location.search).get('l')||store.get('ml.shop.slug');
-  if(!S.slug){ showCode(); return; }
-  store.set('ml.shop.slug',S.slug);
-  S.code=store.get('ml.shop.code.'+S.slug);
-  if(S.code) showList(); else showCode();
+  for(const k of ['ml.shop.slug',...Object.keys(localStorage).filter(k=>k.startsWith('ml.shop.code.'))]) store.set(k,null);   // the old shared code is no longer used
+  // its own sign-in, separate from an admin signed in on the same computer
+  sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{storageKey:'sf-shop-auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  const {data:{session}}=await sb.auth.getSession();
+  S.in=!!session; if(S.in) showList(); else showSignIn();
 }
 function header(){
   $('who').textContent='';
-  $('hdrBtns').innerHTML=S.code?`${S.t||S.lg?'<button class="btn ghost small" onclick="showList()">◀ Back</button> ':''}<button class="btn ghost small" onclick="signOut()">Lock</button>`:'';
+  $('hdrBtns').innerHTML=S.in?`${S.t||S.lg?'<button class="btn ghost small" onclick="showList()">◀ Back</button> ':''}<button class="btn ghost small" onclick="signOut()">Sign Out</button>`:'';
 }
-function showCode(msg){ S.onList=false; S.lg=false;
+function showSignIn(msg,email){ S.onList=false; S.lg=false; S.in=false; S.dir=null; S.lw=null;
   S.t=null; header(); $('title').textContent='🏌️ Score Flight · Pro Shop';
   app().innerHTML=`<div class="card" style="max-width:520px;margin:30px auto 14px">${msg?`<div class="bad">${esc(msg)}</div>`:''}
-    <h2 style="margin-top:0">Pro shop code</h2><p class="muted">Type the pro shop code from the league admin. This computer remembers it.</p>
-    <span class="pwwrap" style="width:100%"><input id="code" type="password" style="width:100%;padding-right:56px" autocomplete="off" onkeydown="if(event.key==='Enter')enterCode()"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br><br>
-    <button class="btn big" style="width:100%" onclick="enterCode()">Open</button></div><div id="instCard" data-sfi-key="sf.inst.shop" style="max-width:520px;margin:0 auto 30px"></div>`;
+    <h2 style="margin-top:0">Pro shop sign in</h2><p class="muted">Use the pro shop email and password from your club's admin. This computer stays signed in.</p>
+    <form onsubmit="doSignIn();return false">
+    <label for="em">Email</label><input id="em" type="email" style="width:100%" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(email||'')}"><br><br>
+    <label for="pw">Password</label><span class="pwwrap" style="width:100%"><input id="pw" type="password" style="width:100%;padding-right:56px" autocomplete="current-password"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br><br>
+    <button id="goIn" class="btn big" style="width:100%">Sign In</button></form></div><div id="instCard" data-sfi-key="sf.inst.shop" style="max-width:520px;margin:0 auto 30px"></div>`;
   if(window.sfInstallCard) sfInstallCard(document.getElementById('instCard'),'Score Flight Pro Shop','sf.inst.shop',true);
-  $('code').focus();
+  $(email?'pw':'em').focus();
 }
-async function enterCode(){ const v=$('code').value.trim(); if(!v) return;
-  if(!S.slug){ const f=await sb.rpc('shop_find',{code:v});
-    if(f.error||!f.data){ showCode(f.error&&!/wrong code/i.test(f.error.message)?'Could not reach the database. Please check the internet.':'That pro shop code is not right. Ask the league admin.'); return; }
-    S.slug=f.data; store.set('ml.shop.slug',S.slug); }
-  S.code=v; const ok=await showList(); if(ok) store.set('ml.shop.code.'+S.slug,v); }
-function signOut(){ if(!confirm('Lock this page? The pro shop code will be needed to open it again.')) return; store.set('ml.shop.code.'+S.slug,null); S.code=null; S.t=null; showCode(); }
-async function rpc(fn,args){ const r=await sb.rpc(fn,{s:S.slug,code:S.code,...args}); if(r.error&&/wrong code/i.test(r.error.message)){ store.set('ml.shop.code.'+S.slug,null); S.code=null; showCode('That pro shop code is not right (or it was changed). Please type it again.'); throw r.error; } return r; }
+async function doSignIn(){ const email=$('em').value.trim(), password=$('pw').value; if(!email||!password) return;
+  $('goIn').disabled=true; $('goIn').textContent='Signing in…';
+  const {error}=await sb.auth.signInWithPassword({email,password});
+  if(error) return showSignIn(/invalid/i.test(error.message)?'That email or password is not right. Your club\'s admin can set a new password.':error.status===429?'Too many tries. Please wait a few minutes.':'Could not sign in. Please check the internet.',email);
+  S.in=true; showList(); }
+async function signOut(){ if(!confirm('Sign out? The pro shop email and password will be needed to open it again.')) return; await sb.auth.signOut({scope:'local'}); showSignIn(); }
+// Every request: the database finds the club from the login. Signed out, or the login was changed or removed: back to sign-in.
+async function rpc(fn,args){ const r=await sb.rpc(fn,{s:'',code:'',...args});
+  if(r.error&&(r.error.code==='42501'||/jwt/i.test(r.error.message))){ if(S.in){ S.in=false; await sb.auth.signOut({scope:'local'}); showSignIn('This is not a pro shop login, or your club\'s admin changed it. Please sign in again.'); } throw r.error; } return r; }
 
 /* ---------- list of tournaments ---------- */
 // quiet = the automatic refresh: no "Loading…", and the page is only redrawn when something changed
@@ -429,7 +433,7 @@ async function addTest(n){
   { const k=Math.min(list.length,2+Math.floor(Math.random()*2)); [...list].sort(()=>Math.random()-0.5).slice(0,k).forEach(p=>{ p.paid=false; }); }   // only 2 or 3 have not paid
   S.busy++; let bad=0;
   try{ for(let i=0;i<list.length;i+=5){ $('title').textContent=`🧪 Adding test players… ${i}/${list.length}`;
-      const rs=await Promise.all(list.slice(i,i+5).map(p=>{ const {id,waiting,regAt,...data}=p; return sb.rpc('shop_reg_set',{s:S.slug,code:S.code,tid:S.t.id,p:id,pdata:data}); }));
+      const rs=await Promise.all(list.slice(i,i+5).map(p=>{ const {id,waiting,regAt,...data}=p; return rpc('shop_reg_set',{tid:S.t.id,p:id,pdata:data}).catch(()=>({error:1})); }));
       bad+=rs.filter(r=>r.error).length; } }
   finally{ S.busy--; }
   if(bad) alert(`${bad} test players could not be added. Please check the internet.`);
@@ -438,7 +442,7 @@ async function removeTest(){ const ids=Object.values(S.t.players).filter(p=>p.te
   if(!confirm(`Remove all ${ids.length} test players from ${S.t.name}?\n\nReal golfers stay.`)) return;
   S.busy++;
   try{ for(let i=0;i<ids.length;i+=5){ $('title').textContent=`🗑 Removing test players… ${i}/${ids.length}`;
-      await Promise.all(ids.slice(i,i+5).map(id=>sb.rpc('shop_reg_del',{s:S.slug,code:S.code,tid:S.t.id,p:id}))); } }
+      await Promise.all(ids.slice(i,i+5).map(id=>rpc('shop_reg_del',{tid:S.t.id,p:id}).catch(()=>{}))); } }
   finally{ S.busy--; }
   for(const o of Object.values(S.t.players)) if(o.partner&&ids.includes(o.partner)&&!o.test){ delete o.partner; await save(o); }
   await refresh(true); }
@@ -451,9 +455,9 @@ async function refresh(force){ if(!S.t) return; const id=S.t.id;
   if(document.getElementById('payPop')) return;   // never redraw behind an open popup
   render(); window.scrollTo(0,y);
   if(fid){ const q=$(fid); if(q){ q.focus(); q.setSelectionRange(pos,pos); } } }
-setInterval(()=>{ if(document.hidden||S.busy) return; if(S.t) refresh(false); else if(S.lg) refreshLW(); else if(S.onList&&S.code) showList(true); },15000);
+setInterval(()=>{ if(document.hidden||S.busy) return; if(S.t) refresh(false); else if(S.lg) refreshLW(); else if(S.onList&&S.in) showList(true); },15000);
 // coming back to the window: catch up right away (new tournaments, new registrations)
-window.addEventListener('focus',()=>{ if(S.busy) return; if(S.t) refresh(false); else if(S.lg) refreshLW(); else if(S.onList&&S.code) showList(true); });
+window.addEventListener('focus',()=>{ if(S.busy) return; if(S.t) refresh(false); else if(S.lg) refreshLW(); else if(S.onList&&S.in) showList(true); });
 
 
 boot();

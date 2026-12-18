@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261218085437';</script>
+<script>window.APP_VERSION='20261218122101';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261218085437"></script>
-<script src="desktop-install.js?v=20261218085437"></script>
-<script src="install-steps.js?v=20261218085437"></script>
+<script src="config.js?v=20261218122101"></script>
+<script src="desktop-install.js?v=20261218122101"></script>
+<script src="install-steps.js?v=20261218122101"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -491,7 +491,7 @@ async function menuLoadList(inp){
     +(kept?`\n${kept} already have a score tonight, so they keep tonight's handicap`:'')
     +(missing.length?`\n\n⚠️ ${missing.length} roster golfer${missing.length===1?' was':'s were'} not in the list (kept their old handicap):\n${missing.slice(0,15).join(', ')}${missing.length>15?' …':''}`:''));
 }
-// Pro Shop: the pro shop registers golfers on its own computer. Here the admin sets its code and sends it the app.
+// Pro Shop: the pro shop registers golfers on its own computer. Here the admin makes its login and sends it the app.
 function showSetup(){ document.getElementById('nav').style.display='none';
   app().innerHTML=`<div class="card" style="max-width:600px;margin:30px auto">
     <h2 style="margin-top:0">⚙️ Setup</h2>
@@ -499,17 +499,14 @@ function showSetup(){ document.getElementById('nav').style.display='none';
     <h3 style="margin:18px 0 8px">💻 Score Flight on this computer</h3>
     <div id="setupInst"></div>
     <h3 style="margin:26px 0 4px">🏌️ Pro shop</h3>
-    <p style="margin:0 0 6px">The pro shop signs golfers up for league nights and tournaments on its own computer, with its own code. It can't change your settings.</p>
-    <h3 style="margin:14px 0 6px;font-size:1rem">1. Pro shop code <span id="shopCodeState" class="muted" style="font-weight:600;font-size:.95rem"></span></h3>
-    <p class="muted" style="margin:0 0 8px">The pro shop types it once, the first time.</p>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <span class="pwwrap" style="display:inline-block;width:260px;max-width:100%"><input id="shopCode" type="password" style="width:100%;padding-right:60px" autocomplete="off" placeholder="Type a code" onkeydown="if(event.key==='Enter')saveShopCode()"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span>
-      <button class="btn" onclick="saveShopCode()">Save Code</button></div>
+    <p style="margin:0 0 6px">The pro shop signs golfers up for league nights and tournaments on its own computer, with its own login. It can't change your settings.</p>
+    <h3 style="margin:14px 0 6px;font-size:1rem">1. Pro shop login</h3>
+    <div id="shopLogin"><p class="muted" style="margin:0">Loading…</p></div>
     <h3 style="margin:22px 0 6px;font-size:1rem">2. Send it to the pro shop</h3>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="emailShopLink()">✉️ Email it to the pro shop</button>
       <button class="btn ghost" onclick="copyShopLink(this)">📋 Copy link</button>
       <button class="btn ghost" onclick="location.href=shopUrl()">Open it here</button></div>
-    <p class="muted" style="margin:8px 0 0">${LIVE?'The email tells them how to install Score Flight on the pro shop computer, choose <b>Pro Shop</b> and type the code.':'They open the link on the pro shop computer, type the code and press <b>Install</b>.'}</p>
+    <p class="muted" style="margin:8px 0 0">${LIVE?'The email tells them how to install Score Flight on the pro shop computer, choose <b>Pro Shop</b> and sign in. You give them the password yourself.':'They open the link on the pro shop computer, sign in and press <b>Install</b>. You give them the password yourself.'}</p>
     <h3 style="margin:28px 0 4px">📲 Golfer App</h3>
     <p style="margin:0 0 10px">Golfers see league results, their tournaments, tee times and their own stats on their phone. Print the QR code sheet and post it at the course: they point their phone's camera at it to get the app.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="printQR()">🖨 Print QR Code Sheet</button>
@@ -517,7 +514,7 @@ function showSetup(){ document.getElementById('nav').style.display='none';
       <button class="btn ghost" onclick="window.open(golferUrl(),'_blank')">Open it</button></div>
     <p class="muted" style="margin:8px 0 0">Each golfer signs up once in the app with their email and Golf Canada # (both must match your golfer list). <b id="acctCount"></b></p>
     <br><button class="btn ghost" style="width:100%" onclick="goArea('home')">◀ Back to menu</button></div>`;
-  setupInstall(); shopCodeState();
+  setupInstall(); loadShopLogin();
   sb.rpc('golfer_account_count',{lid:league.id}).then(({data})=>{ const e=document.getElementById('acctCount'); if(e&&data!=null) e.textContent=`${data} golfer${data===1?' has':'s have'} an account so far.`; });
   scrollTo(0,0); }
 // Setup page, step "Score Flight on this computer": the download (live) or Install card (demo); a plain note where there is nothing to install
@@ -527,13 +524,35 @@ function setupInstall(){ const e=document.getElementById('setupInst'); if(!e) re
   if(window.sfInstallCard) sfInstallCard(e,'Score Flight Admin','sf.inst.setup',LIVE?'plain':false);
   e.querySelectorAll('.sfi-no').forEach(b=>b.remove());
   if(!e.innerHTML.trim()) e.innerHTML='<p class="muted" style="margin:0">Open this page on the club\'s computer to install Score Flight there.</p>'; }
-function shopCodeState(){ sb.rpc('shop_has_code',{lid:league.id}).then(({data})=>{ const e=document.getElementById('shopCodeState'); if(e) e.textContent=data?'✓ set (type a new one to change it)':'(not set yet)'; }); }
+// The pro shop's own login (email + password). Made by the "shop-login" server function; only this club's admin can.
+let shopEmail='';
+async function loadShopLogin(){ const {data,error}=await sb.from('shop_logins').select('email').eq('league_id',league.id).maybeSingle();
+  const e=document.getElementById('shopLogin'); if(!e) return;
+  if(error){ console.error(error); e.innerHTML='<p class="muted" style="margin:0">Could not load the pro shop login. Please check the internet.</p>'; return; }
+  shopEmail=data?data.email:''; if(!shopEmail) return shopLoginForm();
+  e.innerHTML=`<p style="margin:0 0 10px">✓ <b>${esc(shopEmail)}</b></p><div style="display:flex;gap:10px;flex-wrap:wrap">
+    <button class="btn ghost" onclick="shopLoginForm()">Change email or password</button><button class="btn ghost" onclick="removeShopLogin(this)">Remove</button></div>`; }
+function shopLoginForm(){ const e=document.getElementById('shopLogin'); if(!e) return;
+  e.innerHTML=`<p class="muted" style="margin:0 0 8px">${shopEmail?'Computers signed in with the old password are signed out.':'The pro shop signs in once; its computer stays signed in. Use an email that is not already used for an admin or golfer login.'}</p>
+    <label for="shopEm">Pro shop email</label><input id="shopEm" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%" value="${esc(shopEmail)}"><br><br>
+    <label for="shopPw">${shopEmail?'New password':'Password'} (at least 8 characters)</label><span class="pwwrap" style="display:block"><input id="shopPw" type="password" autocomplete="new-password" style="width:100%;padding-right:60px" onkeydown="if(event.key==='Enter')saveShopLogin(document.getElementById('shopGo'))"><button type="button" class="eye" onclick="togglePw(this)">👁</button></span><br>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button id="shopGo" class="btn" onclick="saveShopLogin(this)">Save Login</button>${shopEmail?'<button class="btn ghost" onclick="loadShopLogin()">Cancel</button>':''}</div>`; }
+async function shopLoginCall(body){ const {error}=await sb.functions.invoke('shop-login',{body:{leagueId:league.id,...body}});
+  if(!error) return null; let m='Could not reach Score Flight. Please check the internet.'; try{ m=(await error.context.json()).error||m; }catch(e){} return m; }
+async function saveShopLogin(b){ const email=document.getElementById('shopEm').value.trim(), password=document.getElementById('shopPw').value;
+  if(!/^\S+@\S+\.\S+$/.test(email)) return alert('Please type a valid email address.');
+  if(password.length<8) return alert('The password needs at least 8 characters.');
+  if(b.disabled) return; b.disabled=true; b.textContent='Saving…';
+  const m=await shopLoginCall({action:'set',email,password}); if(m){ b.disabled=false; b.textContent='Save Login'; return alert(m); }
+  await loadShopLogin(); alert('Pro shop login saved. Give the email and password to the pro shop.'); }
+async function removeShopLogin(b){ if(!confirm('Remove the pro shop login?\n\nThe pro shop is signed out and cannot sign in until you make a new login. Registered golfers stay.')) return;
+  b.disabled=true; const m=await shopLoginCall({action:'remove'}); if(m) alert(m); loadShopLogin(); }
 async function copyShopLink(b){ try{ await navigator.clipboard.writeText(shopUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',shopUrl()); }
   setTimeout(()=>{ if(b.isConnected) b.textContent='📋 Copy link'; },2500); }
 function emailShopLink(){   // opens the admin's own email program with the link and the steps, ready to send
   const body=LIVE
-    ?`Here is the Score Flight Pro Shop link for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link and press "Get the Score Flight program" at the bottom. Install it like any program.\n2. Open Score Flight and choose Pro Shop.\n3. Type the pro shop code I give you. The computer remembers it.`
-    :`Here is the Score Flight Pro Shop page for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link (Google Chrome or Microsoft Edge work best).\n2. Type the pro shop code I give you. The computer remembers it.\n3. Press Install, so the Pro Shop opens from the desktop from now on.`;
+    ?`Here is the Score Flight Pro Shop link for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link and press "Get the Score Flight program" at the bottom. Install it like any program.\n2. Open Score Flight and choose Pro Shop.\n3. Sign in with ${shopEmail?`the email ${shopEmail}`:'the pro shop email'} and the password I give you. The computer stays signed in.`
+    :`Here is the Score Flight Pro Shop page for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link (Google Chrome or Microsoft Edge work best).\n2. Sign in with ${shopEmail?`the email ${shopEmail}`:'the pro shop email'} and the password I give you. The computer stays signed in.\n3. Press Install, so the Pro Shop opens from the desktop from now on.`;
   location.href='mailto:?subject='+encodeURIComponent('Score Flight Pro Shop')+'&body='+encodeURIComponent(body);
 }
 async function copyGolferLink(b){ try{ await navigator.clipboard.writeText(golferUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',golferUrl()); }
@@ -888,11 +907,7 @@ function resultsHTML(res){
   return h;
 }
 function golferUrl(){ return new URL('./',location.href).href+'?l='+league.slug; }
-function shopUrl(){ return new URL('./proshop.html',location.href).href+'?l='+league.slug; }
-async function saveShopCode(){ const v=document.getElementById('shopCode').value.trim();
-  if(v.length<4) return alert('Please type a code of at least 4 characters.');
-  const {error}=await sb.rpc('shop_set_code',{lid:league.id,code:v}); if(error){ console.error(error); return alert('Could not save the code. Please check the internet.'); }
-  document.getElementById('shopCode').value=''; shopCodeState(); alert('Pro shop code saved. Give it to the pro shop.'); }
+function shopUrl(){ return new URL('./proshop.html',location.href).href; }
 function busy(msg){ document.getElementById('app').innerHTML=`<div class="card empty">${esc(msg)}</div>`; }
 // Saves the week to History, posts it for golfers, and alerts the golfers who played.
 async function publishWeek(){
@@ -1490,6 +1505,8 @@ async function afterLogin(showList){
   if(!ls.length){   // no club: make sure the login still exists (a deleted account can stay "signed in" on this computer)
     const {data:u,error:ue}=await sb.auth.getUser();
     if(ue||!u||!u.user){ await sb.auth.signOut(); return showStart(); }
+    const {data:shopOf}=await sb.rpc('shop_me');   // the pro shop's login, typed on the Admin page by mistake
+    if(shopOf){ await sb.auth.signOut({scope:'local'}); return showLogin(`That is the pro shop login for ${shopOf}. Open Pro Shop instead, or sign in here with the admin login.`); }
     const signUpName=((u.user.user_metadata||{}).club_name||'').trim();   // name typed when the account was made
     if(LIVE){   // live site: a club pays first; the subscribe page asks for the club name if we don't have it
       const st=await billingStatus().catch(()=>null);
@@ -1687,6 +1704,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261218085437"></script>
+<script src="tournament.js?v=20261218122101"></script>
 </body>
 </html>
