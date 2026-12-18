@@ -11,11 +11,11 @@
 <meta name="application-name" content="Score Flight Admin">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.APP_VERSION='20261218134618';</script>
+<script>window.APP_VERSION='20261218135247';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261218134618"></script>
-<script src="desktop-install.js?v=20261218134618"></script>
-<script src="install-steps.js?v=20261218134618"></script>
+<script src="config.js?v=20261218135247"></script>
+<script src="desktop-install.js?v=20261218135247"></script>
+<script src="install-steps.js?v=20261218135247"></script>
 <style>
   :root{
     --green:#1f6b3a; --green-dark:#154d29; --green-light:#e4f2e8;
@@ -506,6 +506,7 @@ function showSetup(){ document.getElementById('nav').style.display='none';
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="emailShopLink()">✉️ Email it to the pro shop</button>
       <button class="btn ghost" onclick="copyShopLink(this)">📋 Copy link</button>
       <button class="btn ghost" onclick="location.href=shopUrl()">Open it here</button></div>
+    <div id="shopMail"></div>
     <p class="muted" style="margin:8px 0 0">${LIVE?'The email tells them how to install Score Flight on the pro shop computer, choose <b>Pro Shop</b> and sign in. You give them the password yourself.':'They open the link on the pro shop computer, sign in and press <b>Install</b>. You give them the password yourself.'}</p>
     <h3 style="margin:28px 0 4px">📲 Golfer App</h3>
     <p style="margin:0 0 10px">Golfers see league results, their tournaments, tee times and their own stats on their phone. Print the QR code sheet and post it at the course: they point their phone's camera at it to get the app.</p>
@@ -550,11 +551,24 @@ async function removeShopLogin(b){ if(!confirm('Remove the pro shop login?\n\nTh
   b.disabled=true; const m=await shopLoginCall({action:'remove'}); if(m) alert(m); loadShopLogin(); }
 async function copyShopLink(b){ try{ await navigator.clipboard.writeText(shopUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',shopUrl()); }
   setTimeout(()=>{ if(b.isConnected) b.textContent='📋 Copy link'; },2500); }
-function emailShopLink(){   // opens the admin's own email program with the link and the steps, ready to send
-  const body=LIVE
+// Many computers have no email program (Gmail in the browser), and then a plain email link does nothing: ask which email they use
+function emailShopLink(){ const e=document.getElementById('shopMail'); if(!e) return;
+  if(e.innerHTML){ e.innerHTML=''; return; }
+  e.innerHTML=`<p style="margin:14px 0 8px"><b>Which email do you use?</b></p><div style="display:flex;gap:10px;flex-wrap:wrap">
+    <button class="btn ghost" onclick="sendShopMail('gmail')">Gmail</button>
+    <button class="btn ghost" onclick="sendShopMail('outlook')">Outlook.com / Hotmail</button>
+    <button class="btn ghost" onclick="sendShopMail('app')">Email program on this computer</button>
+    <button class="btn ghost" onclick="copyShopMail(this)">Other: copy the message</button></div>`; }
+function sendShopMail(w){ const s=encodeURIComponent('Score Flight Pro Shop'), b=encodeURIComponent(shopMailText());
+  if(w==='gmail') window.open(`https://mail.google.com/mail/?view=cm&fs=1&su=${s}&body=${b}`,'_blank');
+  else if(w==='outlook') window.open(`https://outlook.live.com/mail/0/deeplink/compose?subject=${s}&body=${b}`,'_blank');
+  else location.href=`mailto:?subject=${s}&body=${b}`; }
+async function copyShopMail(b){ try{ await navigator.clipboard.writeText(shopMailText()); b.textContent='✓ Copied. Paste it in a new email.'; }catch(e){ prompt('Copy this message:',shopMailText()); }
+  setTimeout(()=>{ if(b.isConnected) b.textContent='Other: copy the message'; },5000); }
+function shopMailText(){
+  return LIVE
     ?`Here is the Score Flight Pro Shop link for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link and press "Get the Score Flight program" at the bottom. Install it like any program.\n2. Open Score Flight and choose Pro Shop.\n3. Sign in with ${shopEmail?`the email ${shopEmail}`:'the pro shop email'} and the password I give you. The computer stays signed in.`
     :`Here is the Score Flight Pro Shop page for ${lgName()||'our club'}:\n\n${shopUrl()}\n\nOn the pro shop computer:\n1. Open the link (Google Chrome or Microsoft Edge work best).\n2. Sign in with ${shopEmail?`the email ${shopEmail}`:'the pro shop email'} and the password I give you. The computer stays signed in.\n3. Press Install, so the Pro Shop opens from the desktop from now on.`;
-  location.href='mailto:?subject='+encodeURIComponent('Score Flight Pro Shop')+'&body='+encodeURIComponent(body);
 }
 async function copyGolferLink(b){ try{ await navigator.clipboard.writeText(golferUrl()); b.textContent='✓ Link copied'; }catch(e){ prompt('Copy this link:',golferUrl()); }
   setTimeout(()=>{ if(b.isConnected) b.textContent='📋 Copy link'; },2500); }
@@ -1703,6 +1717,6 @@ function setNavH(){ const nav=document.getElementById('nav'); if(nav) document.d
   showStart();
 })();
 </script>
-<script src="tournament.js?v=20261218134618"></script>
+<script src="tournament.js?v=20261218135247"></script>
 </body>
 </html>
