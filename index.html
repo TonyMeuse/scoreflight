@@ -12,10 +12,10 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script>window.APP_VERSION='20261217210817';</script>
+<script>window.APP_VERSION='20261217211432';</script>
 <script src="update-check.js"></script>
-<script src="config.js?v=20261217210817"></script>
-<script src="install-steps.js?v=20261217210817"></script>
+<script src="config.js?v=20261217211432"></script>
+<script src="install-steps.js?v=20261217211432"></script>
 <style>
   :root{--green:#1f6b3a;--green-dark:#154d29;--green-light:#e4f2e8;--gold:#c99a2e;--gold-light:#fbf3df;--red:#b3261e;
         --ink:#1b1f1c;--muted:#5b665e;--line:#d6ddd8;--bg:#f4f6f3;--card:#fff}
@@ -122,6 +122,7 @@ const myName=()=>data&&data.me?data.me.name:'';
 
 /* ---------- "Get the app" screen (add to Home Screen) ---------- */
 var UA=navigator.userAgent;
+var inApp=/ScoreFlightGolfApp\//.test(UA);   // inside the Score Flight Golf phone app (App Store / Google Play)
 var onIOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 var onAndroid=/Android/i.test(UA);
 var installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -129,7 +130,7 @@ var installEvt=null;   // Android/Chrome: lets us show a real "Install App" butt
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEvt=e; if($('installBox')) drawInstallBox(); });
 window.addEventListener('appinstalled',()=>{ installEvt=null; if($('installBox')) installDone(); });
 var skippedInstall=false;   // only for this visit: the steps show again next time until installed
-var canInstall=()=>(onIOS||onAndroid) && !installed();
+var canInstall=()=>(onIOS||onAndroid) && !installed() && !inApp;
 var getAppBtn=()=>canInstall()?`<button onclick="showInstall()" style="background:#fff;color:var(--green)">📲 Get App</button>`:'';
 function wantInstallScreen(){ return canInstall() && !skippedInstall; }
 var instName='your league';
@@ -246,6 +247,7 @@ function showLanding(){
 }
 // Front page with no club link: is this a golf course or a golfer?
 function showChooser(){
+  if(inApp) return showSignIn();   // the phone app is only for golfers
   if((window.LEAGUE_CONFIG||{}).live) return showLanding();   // live site: the public main page for clubs
   $('tabs').style.display='none'; $('hdrBtn').innerHTML=getAppBtn();
   $('title').textContent='⛳ Score Flight';
@@ -443,7 +445,7 @@ async function doNewPassword(){ const p1=$('pw1').value, p2=$('pw2').value;
 async function signOut(){ try{ await sb.auth.signOut(); }catch(e){} data=null; me=null; showSignIn('You are signed out.',true); }
 function showAccount(){
   $('app').innerHTML=`<h2>${esc(myName())}</h2><div class="card"><p style="margin-top:0">Signed in to <b>${esc(data.name)}</b>. Only you can see your scorecards and stats.</p>
-    <button class="btn ghost" onclick="showAlertsScreen()">🔔 Alerts</button><br><button class="btn ghost" onclick="showNewPassword()">Change my password</button><br>
+    ${inApp?'':'<button class="btn ghost" onclick="showAlertsScreen()">🔔 Alerts</button><br>'}<button class="btn ghost" onclick="showNewPassword()">Change my password</button><br>
     <button class="btn ghost" onclick="signOut()">Sign out</button></div><button class="btn ghost" onclick="draw()">◀ Back</button>`; scrollTo(0,0); }
 // Asked once, the first time a golfer opens the app and picks their name
 function showAskAlerts(){
@@ -479,7 +481,7 @@ function draw(){
     window.scrollTo(0,0); pendingJump=null; },50));   // opened from an alert / a new post: show the tournament from the very top
   setTimeout(setHdrHeight,0);
   $('hdrBtn').innerHTML=(canInstall()?`<button onclick="showInstall()" style="background:#fff;color:var(--green);margin-right:6px">📲 Get App</button>`:'')
-    +`<button id="bell" onclick="showAlertsScreen()" style="margin-right:6px">🔔</button>`
+    +(inApp?'':`<button id="bell" onclick="showAlertsScreen()" style="margin-right:6px">🔔</button>`)
     +`<button onclick="showAccount()">${esc(myName().split(' ')[0])} ▾</button>`;
   updateBell();
   const hasT=true;   // the Tournaments tab is always there (it says so when the golfer is not registered in one)
@@ -669,6 +671,7 @@ function swReady(){ if(!('serviceWorker' in navigator)) return Promise.resolve(n
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 async function alertState(){
+  if(inApp) return 'app';   // the phone app: alerts come through the app itself (not web alerts)
   if(isIOS && !isStandalone()) return 'needs-home';
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!cfg.vapidPublicKey) return 'unsupported';
   if(Notification.permission==='denied') return 'blocked';
